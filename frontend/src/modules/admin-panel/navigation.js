@@ -8,7 +8,6 @@ import {
   Crown,
   Droplet,
   FileCheck2,
-  FileText,
   FlaskConical,
   Globe,
   HandCoins,
@@ -85,7 +84,6 @@ export const NAV_GROUPS = [
       { to: 'settings', label: 'Settings', icon: Settings, permission: 'settings.view' },
       { to: 'staff', label: 'Admin staff', icon: ShieldCheck, permission: 'staff.view' },
       { to: 'roles', label: 'Roles & permissions', icon: ScrollText, permission: 'staff.view' },
-      { to: 'audit-log', label: 'Audit log', icon: FileText, permission: 'audit.view' },
     ],
   },
 ]
