@@ -24,6 +24,12 @@ const errorText = (e: unknown) => {
   return err?.fieldErrors ? Object.values(err.fieldErrors)[0] : err?.message || 'Something went wrong.';
 };
 
+/** Ambulance payment choices: both are settled after the trip. */
+const PAY_OPTIONS = [
+  ['cash', 'Cash to the driver', 'Pay the driver at the hospital'],
+  ['online', 'Pay online after the trip', 'UPI, card or net banking in the app'],
+] as const;
+
 /** Status label shown in the Bookings tab. */
 const STATUS_LABEL: Record<AmbulanceBooking['status'], string> = {
   searching: 'Finding ambulance',
@@ -57,6 +63,7 @@ export function AmbulanceBookScreen({ navigation }: any) {
   const [type, setType] = useState(ambulanceTypes.find((x) => x.id === 'bls')?.id ?? ambulanceTypes[0]?.id);
   const [hospital, setHospital] = useState(hospitals[0]?.id);
   const [condition, setCondition] = useState<string | null>(null);
+  const [payMethod, setPayMethod] = useState<'online' | 'cash'>('cash');
   const [pickHospital, setPickHospital] = useState(false);
   /** A hospital found through the map search (not in our list); the server looks up its position from the place id. */
   const [placeHospital, setPlaceHospital] = useState<{ placeId: string; name: string; area: string } | null>(null);
@@ -208,6 +215,7 @@ export function AmbulanceBookScreen({ navigation }: any) {
         ...(placeHospital ? { hospitalPlaceId: placeHospital.placeId } : { hospital: h.id }),
         pickup: { address: pinAddress ?? (addr ? `${addr.line}, ${addr.area}, ${addr.city}` : 'Current location'), location: pin ?? loc ?? undefined },
         patient: { condition: condition ?? '' },
+        paymentMethod: payMethod,
       };
       // An emergency booking shouldn't fail on a blip: try once more if the server couldn't be reached.
       // If the first try did go through, the retry gets ACTIVE_BOOKING, which offers to open that booking.
@@ -225,7 +233,7 @@ export function AmbulanceBookScreen({ navigation }: any) {
         status: STATUS_LABEL[b.status],
         amount: null,
         createdAt: Date.now(),
-        meta: { serverId: b.id, typeId: t.id, hospitalId: placeHospital ? undefined : h.id, condition, pickup: b.pickup.address, stage: b.status },
+        meta: { serverId: b.id, typeId: t.id, hospitalId: placeHospital ? undefined : h.id, condition, pickup: b.pickup.address, stage: b.status, method: payMethod },
       });
       notify({ title: 'Ambulance requested', text: `Finding the nearest ${t.short} ambulance`, service: 'ambulance' });
       navigation.replace('AmbulanceSearching', { id: b.code });
@@ -328,9 +336,21 @@ export function AmbulanceBookScreen({ navigation }: any) {
               <Chip key={c} label={c} active={condition === c} onPress={() => setCondition(condition === c ? null : c)} />
             ))}
           </View>
+          <T w="extrabold" size={15}>Payment</T>
+          <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, paddingVertical: 4 }}>
+            {PAY_OPTIONS.map(([id, label, note]) => (
+              <Pressable key={id} onPress={() => setPayMethod(id)} accessibilityRole="radio" accessibilityState={{ checked: payMethod === id }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <T w="semibold" size={14}>{label}</T>
+                  <T size={12} color={colors.muted}>{note}</T>
+                </View>
+                <RadioDot on={payMethod === id} />
+              </Pressable>
+            ))}
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.tealTint }}>
             <ShieldCheck size={16} color={colors.teal} />
-            <T size={12} color={colors.muted} style={{ flex: 1 }}>Pay after the trip. In a life-threatening emergency, also call 112.</T>
+            <T size={12} color={colors.muted} style={{ flex: 1 }}>You pay only after the trip, and can change how until then. In a life-threatening emergency, also call 112.</T>
           </View>
         </ScrollView>
         <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 14, borderTopWidth: 1, borderTopColor: colors.line }}>
@@ -563,6 +583,26 @@ export function AmbulanceTrackingScreen({ navigation, route }: any) {
   const initials = driverName.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase();
   const canCancel = ['searching', 'accepted', 'arrived'].includes(status);
 
+  const switchPayment = () => {
+    if (!serverId || !b) return;
+    const next = b.paymentMethod === 'online' ? 'cash' : 'online';
+    Alert.alert('Change payment?', next === 'cash' ? 'Pay the driver in cash at the hospital instead?' : 'Pay online in the app after the trip instead of cash?', [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: next === 'cash' ? 'Pay cash' : 'Pay online',
+        onPress: async () => {
+          try {
+            const updated = await ambulanceApi.setPaymentMethod(serverId, next);
+            setB(updated);
+            sync(localId, updated);
+          } catch (e) {
+            Alert.alert('Could not change payment', errorText(e));
+          }
+        },
+      },
+    ]);
+  };
+
   const cancel = () =>
     Alert.alert('Cancel ambulance?', 'Only cancel if help is no longer needed.', [
       { text: 'Keep', style: 'cancel' },
@@ -641,6 +681,14 @@ export function AmbulanceTrackingScreen({ navigation, route }: any) {
           <Action label="Share trip" icon={<Share2 size={20} color={colors.teal} />} onPress={() => Alert.alert('Share trip', 'Sharing live location with your contacts is coming soon.')} />
           {canCancel ? <Action label="Cancel" icon={<XCircle size={20} color={colors.redText} />} onPress={cancel} /> : null}
         </View>
+        {b ? (
+          <Pressable onPress={switchPayment} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.md, backgroundColor: colors.surface2 ?? colors.tealTint }}>
+            <T size={13} color={colors.ink2} style={{ flex: 1 }}>
+              Payment: <T w="bold" size={13}>{b.paymentMethod === 'online' ? 'Online after the trip' : 'Cash to the driver'}</T> · {rupees(b.fare?.final ?? b.fare?.estimate ?? 0)}
+            </T>
+            <T w="bold" size={13} color={colors.teal}>Change</T>
+          </Pressable>
+        ) : null}
         <T size={12} color={colors.muted}>Calls go through Lifeline 360, so the driver doesn’t see your number.</T>
       </View>
     </View>
@@ -677,6 +725,22 @@ export function TripCompleteScreen({ navigation, route }: any) {
 
   const paid = b?.payment?.status === 'paid';
   const paidCash = paid && b?.payment?.method === 'cash';
+  const cashDue = !paid && b?.paymentMethod === 'cash';
+  // Until it's paid, keep checking: the driver records cash, or a payment confirms from the gateway.
+  useEffect(() => {
+    if (!serverId || paid) return;
+    const t = setInterval(load, 6000);
+    return () => clearInterval(t);
+  }, [serverId, paid]);
+
+  const payOnlineInstead = async () => {
+    if (!serverId) return;
+    try {
+      setB(await ambulanceApi.setPaymentMethod(serverId, 'online'));
+    } catch (e) {
+      Alert.alert('Could not change payment', errorText(e));
+    }
+  };
 
   const applyCoupon = async () => {
     if (!serverId) return;
@@ -724,13 +788,30 @@ export function TripCompleteScreen({ navigation, route }: any) {
         </View>
         <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, padding: 16, borderWidth: 1, borderColor: colors.line, gap: 6 }}>
           <T w="bold" size={15} style={{ marginBottom: 4 }}>Fare</T>
-          <Row l={b?.ambulanceTypeName ?? 'Ambulance'} r={rupees(fare)} />
-          {b?.distanceKm != null ? <Row l="Distance (straight line)" r={`${b.distanceKm} km`} /> : null}
+          {b?.fare?.breakdown ? (
+            <>
+              <Row l={`${b?.ambulanceTypeName ?? 'Ambulance'} · base fare`} r={rupees(b.fare.breakdown.base)} />
+              <Row l={`Distance${b.distanceKm != null ? ` (${b.distanceKm} km)` : ''}`} r={rupees(b.fare.breakdown.distance)} />
+            </>
+          ) : (
+            <>
+              <Row l={b?.ambulanceTypeName ?? 'Ambulance'} r={rupees(fare)} />
+              {b?.distanceKm != null ? <Row l="Distance" r={`${b.distanceKm} km`} /> : null}
+            </>
+          )}
           {quote?.discount ? <Row l={`Coupon ${quote.couponCode}`} r={`− ${rupees(quote.discount)}`} /> : null}
           {paid && b?.payment?.discount ? <Row l="Coupon discount" r={`− ${rupees(b.payment.discount)}`} /> : null}
           <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 6 }} />
           <Row l={paidCash ? 'Paid in cash to the driver' : paid ? 'Paid online' : 'Amount due'} r={rupees(paid ? b?.payment?.amount ?? fare : due)} bold />
-          {!paid && b ? (
+          {cashDue ? (
+            <>
+              <View style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.tealTint, marginTop: 8 }}>
+                <T w="semibold" size={13}>Pay {rupees(fare)} in cash to {b?.driver?.name ?? 'the driver'}</T>
+                <T size={12} color={colors.muted}>This updates to “Paid” once the driver confirms it.</T>
+              </View>
+              <Button title="Pay online instead" variant="ghost" style={{ marginTop: 4 }} onPress={payOnlineInstead} />
+            </>
+          ) : !paid && b ? (
             <>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 8 }}>
                 <View style={{ flex: 1 }}>
@@ -753,7 +834,7 @@ export function TripCompleteScreen({ navigation, route }: any) {
           </View>
           {stars ? <T size={13} color={colors.green} w="semibold">Thanks for your feedback</T> : null}
         </View>
-        <Button title={paid ? 'Done' : 'Pay later'} variant={paid ? 'primary' : 'ghost'} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })} />
+        <Button title={paid || cashDue ? 'Done' : 'Pay later'} variant={paid || cashDue ? 'primary' : 'ghost'} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] })} />
       </ScrollView>
     </View>
   );

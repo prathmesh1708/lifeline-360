@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { io } from 'socket.io-client'
+import { REALTIME } from '@/lib/realtime'
 import { Radio, RefreshCw } from 'lucide-react'
 import { bloodRequestsApi, doctorAppointmentsApi, labBookingsApi, medicineOrdersApi, nursingBookingsApi, operationsApi } from '../../services/adminApi'
 import { useList } from '../../hooks/useList'
@@ -35,7 +36,7 @@ export function LiveOperationsPage() {
     load()
     const refresh = setInterval(load, 30000)
     const clock = setInterval(() => tick((t) => t + 1), 15000) // keep "x min ago" fresh
-    const socket = io({ path: '/api/socket.io', withCredentials: true, transports: ['websocket', 'polling'] })
+    const socket = io({ path: '/api/socket.io', withCredentials: true, transports: ['websocket', 'polling'], autoConnect: REALTIME })
     socket.on('connect', () => setConnected(true))
     socket.on('disconnect', () => setConnected(false))
     socket.on('ops:booking', (b) =>

@@ -62,6 +62,9 @@ const WEB_EDITED = new Set([
   'user-app:api/catalog.ts',
   'user-app:api/phase9.ts',
   'user-app:data/catalog.ts',
+  // sockets honour REALTIME (off on Vercel, which cannot hold WebSockets)
+  'user-app:api/ambulance.ts',
+  'driver-app:api/dispatch.ts',
 ])
 
 const MAP = {

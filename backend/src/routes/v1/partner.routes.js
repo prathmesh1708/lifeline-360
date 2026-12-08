@@ -2,7 +2,7 @@ import { Router } from 'express'
 import * as partner from '../../controllers/partner/partner.controller.js'
 import { protect, requireRole } from '../../middleware/authMiddleware.js'
 import { uploadDocument } from '../../middleware/upload.js'
-import { earnings } from '../../controllers/driver/earnings.controller.js'
+import { earnings, payments } from '../../controllers/driver/earnings.controller.js'
 import * as vendorCtl from '../../controllers/partner/vendor.controller.js'
 import * as ct from '../../controllers/partner/caretaker.controller.js'
 import { availabilitySchema, availableSchema, checkInSchema, completeSchema, declineSchema, shiftSchema } from '../../validation/nursingSchemas.js'
@@ -25,6 +25,7 @@ router.post('/documents/:type', uploadDocument, partner.uploadDocument)
 router.post('/submit', partner.submit)
 router.get('/files/:id', partner.file)
 router.get('/earnings', earnings)
+router.get('/payments', payments)
 
 // Pharmacies (Phase 7)
 router.get('/vendor/store', vendorCtl.getStore)

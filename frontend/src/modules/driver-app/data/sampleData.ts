@@ -43,6 +43,10 @@ export interface EmergencyRequest {
   hospitalDistanceKm: number;
   estimatedFare: number;
   driverShare?: number;
+  /** Platform commission % on this trip (earnings = the rest). */
+  commissionPercent?: number;
+  /** The customer's choice: online in their app, or cash to the driver. */
+  paymentMethod?: 'online' | 'cash';
   serviceType: string;
   createdAt: number;
   /** When the server stops waiting for this driver (live offers only). */
@@ -69,6 +73,9 @@ export interface TripRecord {
   status: 'completed' | 'cancelled';
   serviceType: string;
   paymentMode: 'Online' | 'Cash';
+  /** Whether the customer has paid yet (online trips are paid in the customer app after completion). */
+  paymentStatus?: 'paid' | 'due';
+  fareBreakdown?: { base: number; distance: number };
 }
 
 export interface TransactionRecord {

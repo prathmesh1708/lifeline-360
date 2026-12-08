@@ -29,7 +29,8 @@ export const createMedicineOrderSchema = z
       pincode: z.string().trim().regex(/^(\d{6})?$/, 'Pincode is 6 digits').default(''),
       location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
     }),
-    paymentMethod: z.enum(['cod', 'online']).default('cod'),
+    // 'cash' is accepted as the same thing as cash on delivery (every other service calls it cash).
+    paymentMethod: z.preprocess((v) => (v === 'cash' ? 'cod' : v), z.enum(['cod', 'online'])).default('cod'),
     prescriptionFileId: objectId.optional(),
     prescriptionNote: z.string().trim().max(300).optional(),
   })

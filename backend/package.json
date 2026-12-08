@@ -15,7 +15,8 @@
     "test": "node --test tests/unit",
     "test:api": "node tests/run-api-tests.mjs",
     "backup": "bash scripts/backup-db.sh",
-    "migrate:logins": "node src/scripts/migrateLoginCollections.js"
+    "migrate:logins": "node src/scripts/migrateLoginCollections.js",
+    "migrate:payments": "node src/scripts/backfillPaymentDetails.js"
   },
   "keywords": [],
   "author": "",

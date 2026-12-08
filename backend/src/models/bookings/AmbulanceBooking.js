@@ -71,7 +71,11 @@ const ambulanceBookingSchema = new Schema(
       commission: Number,
       commissionPercent: Number,
       driverShare: Number,
+      /** Split of the final fare, set when the trip completes (shown on both apps). */
+      breakdown: { base: Number, distance: Number },
     },
+    /** How the customer chose to pay when booking; they can switch until it's paid. */
+    paymentMethod: { type: String, enum: ['online', 'cash'], default: 'cash' },
     /** Set once the customer pays (online or cash to the driver) — Phase 6. */
     payment: {
       status: { type: String, enum: ['due', 'paid'] },

@@ -54,11 +54,11 @@ export function nextStage(stage: TripStage): TripStage {
 export const DRIVER_SHARE = 0.8;
 export const driverShareOf = (fare: number) => Math.round(fare * DRIVER_SHARE);
 
-/** Splits a fare into the three lines shown on the trip summary; always sums to the fare. */
-export function fareBreakdown(fare: number) {
+/** Splits a fare into base + distance for the trip summary (the server's split once the trip is complete). */
+export function fareBreakdown(fare: number, server?: { base: number; distance: number }) {
+  if (server) return server;
   const base = Math.min(600, fare);
-  const distance = Math.round((fare - base) * 0.65);
-  return { base, distance, equipment: fare - base - distance };
+  return { base, distance: fare - base };
 }
 
 interface ActiveTripState {
@@ -266,6 +266,11 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
       },
       'trip:update': (t: ServerTrip) => {
         showTrip(t);
+      },
+      // The customer paid a finished trip in their app.
+      'trip:paid': (p: { id: string; code: string; method: 'online' | 'cash'; amount: number }) => {
+        setTrips((prev) => prev.map((t) => (t.id === String(p.id) ? { ...t, paymentStatus: 'paid', paymentMode: p.method === 'cash' ? 'Cash' : 'Online' } : t)));
+        if (p.method === 'online') Alert.alert('Payment received', `${p.code}: the customer paid ₹${Number(p.amount).toLocaleString('en-IN')} online.`);
       },
       // ETA along the road route after each GPS fix.
       'trip:progress': (p: TripProgress) =>

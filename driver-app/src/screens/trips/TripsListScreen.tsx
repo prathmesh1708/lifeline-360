@@ -85,7 +85,7 @@ export default function TripsListScreen() {
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <T size={11} color={colors.muted}>
-                {item.date} · {item.distanceKm} km · {item.paymentMode}
+                {item.date} · {item.distanceKm} km · {item.paymentMode}{item.status === 'completed' && item.paymentStatus === 'due' ? ' · Payment due' : ''}
               </T>
               <Badge label="Completed" variant="success" />
             </View>

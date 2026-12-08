@@ -100,7 +100,7 @@ export default function TripDetailScreen() {
               Payment Mode
             </T>
             <T w="bold" size={12} color={colors.ink}>
-              {trip.paymentMode} (Settled)
+              {trip.paymentMode} ({trip.paymentStatus === 'due' ? 'Awaiting customer' : 'Settled'})
             </T>
           </View>
         </Card>

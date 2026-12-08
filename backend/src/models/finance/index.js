@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { registerPaymentModels } from './payments.js'
 import { ACCOUNT_MODEL_NAMES, refByRoleField } from '../auth/accounts.js'
 
 const { Schema } = mongoose
@@ -30,12 +31,21 @@ const paymentSchema = new Schema(
     refunds: [{ amount: Number, reason: String, providerRefundId: String, at: { type: Date, default: Date.now }, by: { type: Schema.Types.ObjectId, ref: 'AdminUser' } }],
     refundedAmount: { type: Number, default: 0 },
     failureReason: String,
+    /** Cash: the partner login that took it (driver, vendor, caretaker, lab) — whose balance it counts against. */
+    collectedBy: { type: Schema.Types.ObjectId, ref: (doc) => (doc?.collectedByRole === 'admin' ? 'AdminUser' : refByRoleField('collectedByRole')(doc)) },
+    collectedByRole: { type: String, enum: ['driver', 'vendor', 'caretaker', 'lab', 'admin'] },
   },
-  { timestamps: true }
+  // `service` doubles as the discriminator key: each service has its own payment
+  // schema (see ./payments.js) but all live in the one `payments` collection.
+  { timestamps: true, discriminatorKey: 'service' }
 )
 paymentSchema.index({ service: 1, bookingId: 1, status: 1 })
 paymentSchema.index({ createdAt: -1 })
 export const Payment = mongoose.model('Payment', paymentSchema)
+const registered = registerPaymentModels(Payment)
+/** Per-service payment models (AmbulancePayment, LabPayment, …) — same collection, own `details`. */
+export const PAYMENT_MODELS = registered.models
+export const paymentModelFor = registered.modelFor
 
 /**
  * A partner's money movements. Balance = sum of `amount`:

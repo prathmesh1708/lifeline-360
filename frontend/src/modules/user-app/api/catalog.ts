@@ -22,16 +22,28 @@ const ORIGIN = API_URL.replace(/\/api\/v1$/, '');
 
 type Snapshot = Record<string, any[]> & { version: string };
 
-/** Start-up settings from /public/bootstrap (service on/off etc.). */
+/** A banner the admin set up in Admin → App content → Banners. */
+export type AppBanner = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  imageUrl?: string;
+  placement?: string;
+  linkType?: 'none' | 'service' | 'url';
+  linkValue?: string;
+};
+
+/** Start-up settings from /public/bootstrap (service on/off, banners etc.). */
 export const appConfig: {
   services: Record<string, boolean>;
   settings: Record<string, unknown>;
-} = { services: {}, settings: {} };
+  banners: AppBanner[];
+} = { services: {}, settings: {}, banners: [] };
 
 /** True unless the admin switched this service off (Admin → Settings → Services on / off). */
 export const serviceOn = (key: string) => appConfig.services[key] !== false;
 
-const fullUrl = (u?: string) =>
+export const fullUrl = (u?: string) =>
   !u ? '' : u.startsWith('/') ? `${ORIGIN}${u}` : u;
 const replace = <T>(target: T[], next: T[]) => {
   if (next.length) target.splice(0, target.length, ...next);
@@ -230,15 +242,23 @@ async function load() {
         data: {
           services: Record<string, boolean>;
           settings: Record<string, unknown>;
+          banners?: AppBanner[];
         };
       }>('GET', '/public/bootstrap?app=user', undefined, false),
     ]);
     const config = {
       services: boot.data.services,
       settings: boot.data.settings,
+      banners: (boot.data.banners ?? []).map(b => ({ ...b, imageUrl: fullUrl(b.imageUrl) })),
     };
+    const configChanged = JSON.stringify(config) !== JSON.stringify({ services: appConfig.services, settings: appConfig.settings, banners: appConfig.banners });
     Object.assign(appConfig, config);
     if (catalog.data.version !== cachedVersion) applySafely(catalog.data);
+    else if (configChanged) {
+      // Banners or service switches changed: redraw screens that read appConfig.
+      catalogVersion++;
+      listeners.forEach(fn => fn());
+    }
     await AsyncStorage.setItem(
       CACHE_KEY,
       JSON.stringify({ catalog: catalog.data, config }),

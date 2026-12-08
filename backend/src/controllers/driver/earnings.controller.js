@@ -1,4 +1,4 @@
-import { LedgerEntry, Payout } from '../../models/finance/index.js'
+import { LedgerEntry, Payment, Payout } from '../../models/finance/index.js'
 import { balanceOf } from '../../services/ledger.service.js'
 
 const startOfDay = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
@@ -28,6 +28,36 @@ export async function earnings(req, res) {
       days,
       entries: entries.map((e) => ({ id: e._id, kind: e.kind, amount: e.amount, bookingCode: e.bookingCode, gross: e.gross, commission: e.commission, commissionPercent: e.commissionPercent, note: e.note, at: e.createdAt })),
       payouts: payouts.map((p) => ({ id: p._id, amount: p.amount, status: p.status, reference: p.reference, bankLast4: p.bank?.last4, at: p.createdAt, paidAt: p.paidAt })),
+    },
+  })
+}
+
+/** Which bookings belong to a partner, per login role. */
+const JOBS = {
+  driver: { service: 'ambulance', model: () => import('../../models/bookings/AmbulanceBooking.js'), field: 'driver' },
+  vendor: { service: 'medicine', model: () => import('../../models/bookings/MedicineOrder.js'), field: 'vendor' },
+  caretaker: { service: 'nursing', model: () => import('../../models/bookings/NursingBooking.js'), field: 'caretaker' },
+  lab: { service: 'lab', model: () => import('../../models/bookings/LabBooking.js'), field: 'labUser' },
+}
+
+/**
+ * GET /api/v1/driver/payments (and /partner/payments) — customer payments for this
+ * partner's jobs: cash they collected and online payments settled through the app.
+ */
+export async function payments(req, res) {
+  const role = req.user.role
+  const job = JOBS[role]
+  if (!job) return res.json({ success: true, data: { items: [], totals: { online: 0, cash: 0 } } })
+  const { default: Booking } = await job.model()
+  const ids = await Booking.find({ [job.field]: req.user._id }).sort({ createdAt: -1 }).limit(300).distinct('_id')
+  const items = await Payment.find({ service: job.service, bookingId: { $in: ids }, status: { $ne: 'created' } }).sort({ createdAt: -1 }).limit(100).lean()
+  const totals = { online: 0, cash: 0 }
+  for (const p of items) if (p.status !== 'refunded') totals[p.method] = (totals[p.method] || 0) + p.amount - (p.refundedAmount || 0)
+  res.json({
+    success: true,
+    data: {
+      items: items.map((p) => ({ id: p._id, bookingId: p.bookingId, bookingCode: p.bookingCode, method: p.method, status: p.status, amount: p.amount, discount: p.discount, refundedAmount: p.refundedAmount, paidAt: p.paidAt, details: p.details })),
+      totals,
     },
   })
 }

@@ -26,7 +26,9 @@ export type AmbulanceBooking = {
   /** The driver's current route (to the pickup, then to the hospital). */
   liveRoute?: (RouteInfo & { leg: 'to_pickup' | 'to_hospital'; computedAt: string }) | null;
   eta?: { minutes: number; distanceKm: number; at: string } | null;
-  fare: { estimate: number; min: number; max: number; final?: number };
+  fare: { estimate: number; min: number; max: number; final?: number; breakdown?: { base: number; distance: number } };
+  /** How the customer will pay: online in the app after the trip, or cash to the driver. */
+  paymentMethod?: 'online' | 'cash';
   patient: { name?: string; condition?: string };
   driver: { name: string; plate?: string; vehicleModel?: string } | null;
   driverLocation: (LatLng & { heading?: number; at: string }) | null;
@@ -48,10 +50,13 @@ export const ambulanceApi = {
     hospital?: string;
     pickup: { address: string; landmark?: string; location?: LatLng };
     patient?: { name?: string; condition?: string };
+    paymentMethod?: 'online' | 'cash';
   }) => api<{ data: AmbulanceBooking }>('POST', '/app/ambulance/bookings', body).then((r) => r.data),
   list: () => api<{ data: AmbulanceBooking[] }>('GET', '/app/ambulance/bookings').then((r) => r.data),
   get: (id: string) => api<{ data: AmbulanceBooking }>('GET', `/app/ambulance/bookings/${id}`).then((r) => r.data),
   cancel: (id: string, reason = '') => api<{ data: AmbulanceBooking }>('POST', `/app/ambulance/bookings/${id}/cancel`, { reason }).then((r) => r.data),
+  setPaymentMethod: (id: string, paymentMethod: 'online' | 'cash') =>
+    api<{ data: AmbulanceBooking }>('PATCH', `/app/ambulance/bookings/${id}/payment-method`, { paymentMethod }).then((r) => r.data),
   retry: (id: string) => api<{ data: AmbulanceBooking }>('POST', `/app/ambulance/bookings/${id}/retry`).then((r) => r.data),
 };
 

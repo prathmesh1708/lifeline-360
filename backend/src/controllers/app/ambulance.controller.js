@@ -1,6 +1,6 @@
 import AmbulanceBooking from '../../models/bookings/AmbulanceBooking.js'
 import { AmbulanceType, Hospital } from '../../models/catalog/index.js'
-import { bookingOut, cancelBooking, createBooking, estimateFare, retryDispatch } from '../../services/dispatch.service.js'
+import { bookingOut, cancelBooking, createBooking, estimateFare, retryDispatch, setPaymentMethod } from '../../services/dispatch.service.js'
 import { isPoint } from '../../services/geo.js'
 import { computeRoute, placeDetails } from '../../services/maps.service.js'
 import { getSetting } from '../../services/settings.service.js'
@@ -54,6 +54,12 @@ export async function list(req, res) {
 export async function getOne(req, res) {
   const b = await AmbulanceBooking.findOne({ _id: req.params.id, customer: req.user._id })
   if (!b) throw new ApiError(404, 'Booking not found')
+  res.json({ success: true, data: bookingOut(b, 'customer') })
+}
+
+/** PATCH /api/v1/app/ambulance/bookings/:id/payment-method  { paymentMethod: 'online' | 'cash' } */
+export async function paymentMethod(req, res) {
+  const b = await setPaymentMethod(req.params.id, req.user._id, req.body.paymentMethod)
   res.json({ success: true, data: bookingOut(b, 'customer') })
 }
 

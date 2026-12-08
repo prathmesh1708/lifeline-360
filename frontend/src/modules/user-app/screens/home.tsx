@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Dimensions, FlatList, Image, ImageSourcePropType, Pressable, ScrollView, StatusBar, TextInput, View } from '@/modules/app-kit/rn';
+import { Dimensions, FlatList, Image, ImageSourcePropType, Linking, Pressable, ScrollView, StatusBar, TextInput, View } from '@/modules/app-kit/rn';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { ArrowRight, Bell, Calendar, ChevronDown, ChevronRight, MapPin, Mic, Search, X } from 'lucide-react';
 import T from '../components/T';
@@ -8,7 +8,7 @@ import { AppBar, Avatar, EmptyState, SearchBox, SectionHeader, ServiceBadge } fr
 import { DuoIcon, Fade, LifelineMark, ProductThumb } from '../components/brand';
 import { colors, radius, service, shadow } from '../theme';
 import { doctors, images, labItems, medicines, medTint } from '../data/catalog';
-import { serviceOn } from '../api/catalog';
+import { appConfig, serviceOn, type AppBanner } from '../api/catalog';
 import { useStore } from '../store/AppStore';
 import { firstName, greeting, rupees, timeAgo } from '../utils/format';
 import { useCatalogVersion } from '../api/catalog';
@@ -18,6 +18,40 @@ import { currentLocation } from '../api/ambulance';
 const { width: W } = Dimensions.get('window');
 
 /* ------------------------------------------------------------------ Home */
+
+type HomeBanner = {
+  key: string;
+  img?: ImageSourcePropType;
+  /** Admin-uploaded poster: shown full-bleed, as designed. */
+  poster?: ImageSourcePropType;
+  tint: string;
+  tint2: string;
+  title: string;
+  accent: string;
+  text: string;
+  cta: string;
+  go?: () => void;
+};
+
+/** Where each admin "Open a service" choice leads in the app. */
+const SERVICE_SCREENS: Record<string, [string, object?]> = {
+  doctor: ['FindDoctor', {}],
+  medicine: ['MedicineStore'],
+  lab: ['LabHome'],
+  nursing: ['NursingHome'],
+  ambulance: ['AmbulanceBook'],
+  blood: ['BloodRequest'],
+  membership: ['MembershipPlans'],
+};
+
+function bannerAction(b: AppBanner, navigation: any): (() => void) | undefined {
+  if (b.linkType === 'url' && b.linkValue) return () => Linking.openURL(b.linkValue!);
+  if (b.linkType === 'service' && b.linkValue && SERVICE_SCREENS[b.linkValue] && serviceOn(b.linkValue)) {
+    const [screen, params] = SERVICE_SCREENS[b.linkValue];
+    return () => navigation.navigate(screen, params);
+  }
+  return undefined;
+}
 
 export function HomeScreen({ navigation }: any) {
   const catalogVersion = useCatalogVersion();
@@ -53,11 +87,28 @@ export function HomeScreen({ navigation }: any) {
   const activeOrder = bookings.find((b) => b.service === 'medicine' && !['Delivered', 'Cancelled'].includes(b.status));
   const readyReport = bookings.find((b) => b.service === 'lab' && b.status === 'Report ready');
 
-  const banners = [
+  const builtInBanners: HomeBanner[] = [
     { key: 'hero', img: images.heroCare, tint: '#D4EFE9', tint2: '#ECF8F5', title: 'Care made', accent: 'simple', text: 'Doctors, medicines and lab tests, right at your doorstep.', cta: 'Explore services', go: () => navigation.navigate('FindDoctor', {}) },
     { key: 'member', img: images.bannerFamily, tint: '#FFEFC2', tint2: '#FFF8E4', title: 'One membership,', accent: 'whole family', text: 'Consultation, lab and priority benefits together.', cta: 'View plans', go: () => navigation.navigate('MembershipPlans') },
     { key: 'lab', img: images.bannerLab, tint: '#D9E6FB', tint2: '#EEF4FD', title: 'Lab tests', accent: 'at home', text: 'Sample pickup from home, digital reports in the app.', cta: 'Book a test', go: () => navigation.navigate('LabHome') },
   ];
+  // Banners from Admin → App content → Banners replace the built-in ones when any are live.
+  const banners: HomeBanner[] = useMemo(() => {
+    const live = appConfig.banners.filter((b) => (b.placement || 'home') === 'home');
+    if (!live.length) return builtInBanners;
+    return live.map((b) => ({
+      key: `admin-${b.id}`,
+      poster: b.imageUrl ? { uri: b.imageUrl } : undefined,
+      tint: '#D4EFE9',
+      tint2: '#ECF8F5',
+      title: b.title,
+      accent: '',
+      text: b.subtitle || '',
+      cta: 'Learn more',
+      go: bannerAction(b, navigation),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalogVersion, navigation]);
   const [slide, setSlide] = useState(0);
   const cardW = Math.min(W, 430) - 36;
 
@@ -138,10 +189,15 @@ export function HomeScreen({ navigation }: any) {
           contentContainerStyle={{ paddingHorizontal: 18, gap: 10, marginTop: 18 }}
           keyExtractor={(b) => b.key}
           onMomentumScrollEnd={(e) => setSlide(Math.round(e.nativeEvent.contentOffset.x / (cardW + 10)))}
-          renderItem={({ item }) => (
+          renderItem={({ item }) =>
+            item.poster ? (
+              <Pressable onPress={item.go} disabled={!item.go} accessibilityRole={item.go ? 'button' : 'image'} accessibilityLabel={item.title} style={{ width: cardW, height: 158, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: item.tint, ...shadow.card }}>
+                <Image source={item.poster} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              </Pressable>
+            ) : (
             <Pressable onPress={item.go} accessibilityRole="button" accessibilityLabel={item.cta} style={{ width: cardW, height: 158, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: item.tint, ...shadow.card }}>
               <Fade color={item.tint2} to={item.tint} fromOpacity={1} toOpacity={1} />
-              <Image source={item.img} style={{ position: 'absolute', right: 0, top: 0, width: '60%', height: '100%' }} resizeMode="cover" />
+              {item.img ? <Image source={item.img} style={{ position: 'absolute', right: 0, top: 0, width: '60%', height: '100%' }} resizeMode="cover" /> : null}
               <Fade color={item.tint2} stops={[0.38, 0.72]} />
               <View style={{ position: 'absolute', left: 18, top: 18, bottom: 18, width: 180, justifyContent: 'space-between' }}>
                 <View style={{ gap: 6 }}>
@@ -152,15 +208,18 @@ export function HomeScreen({ navigation }: any) {
                     {item.text}
                   </T>
                 </View>
+                {item.go ? (
                 <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.teal, ...shadow.card }}>
                   <T w="bold" size={12} color={colors.white}>
                     {item.cta}
                   </T>
                   <ArrowRight size={13} color={colors.white} strokeWidth={2.6} />
                 </View>
+                ) : null}
               </View>
             </Pressable>
-          )}
+            )
+          }
         />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 10 }}>
           {banners.map((b, k) => (

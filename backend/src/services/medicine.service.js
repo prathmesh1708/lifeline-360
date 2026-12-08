@@ -429,7 +429,7 @@ export async function markDelivered(vendorId, orderId, { cashCollected, otp } = 
     await VendorItem.updateOne({ vendor: vendorId, medicine: it.medicine }, [{ $set: { stock: { $max: [0, { $subtract: ['$stock', it.qty] }] } } }], { updatePipeline: true })
   }
   if (cash) {
-    await recordCashPayment({ customerId: o.customer, service: 'medicine', bookingId: o._id, bookingCode: o.code, amount: o.totals.total })
+    await recordCashPayment({ customerId: o.customer, service: 'medicine', bookingId: o._id, bookingCode: o.code, amount: o.totals.total, collectedBy: vendorId, collectedByRole: 'vendor' })
     return MedicineOrder.findById(o._id).then(async (x) => (await notify(x), x))
   }
   await notify(o)

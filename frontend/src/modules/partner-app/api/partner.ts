@@ -1,6 +1,7 @@
 import { Alert } from '@/modules/app-kit/rn';
 import { launchCamera, launchImageLibrary, type Asset } from '@/modules/app-kit/native/image-picker';
 import { io, type Socket } from 'socket.io-client';
+import { REALTIME } from '@/lib/realtime';
 import { ApiError, api, loadSession } from './client';
 import { API_URL } from './config';
 import { formFile } from '@/modules/app-kit/config';
@@ -150,6 +151,7 @@ export function connectPartnerLive(handlers: Record<string, (data: any) => void>
     partnerSocket = io(API_URL.replace(/\/api\/v1$/, ''), {
       path: '/api/socket.io',
       transports: ['websocket', 'polling'],
+      autoConnect: REALTIME,
       auth: (cb) => {
         loadSession().then((s) => cb({ token: s?.accessToken }));
       },

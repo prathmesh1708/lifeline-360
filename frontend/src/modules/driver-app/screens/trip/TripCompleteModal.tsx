@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView, Pressable } from '@/modules/app-kit/rn';
 import { useNavigation } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
-import { CheckCircle2, Star, Check, DollarSign } from 'lucide-react';
+import { CheckCircle2, Star, DollarSign } from 'lucide-react';
 import { AppBar, Button, Card } from '../../components/ui';
 import T from '../../components/T';
 import { colors, radius } from '../../theme';
@@ -16,7 +16,13 @@ export default function TripCompleteModal() {
   const { activeTrip, completeTrip } = useDriverStore();
   const req = activeTrip.request;
 
-  const [cashCollected, setCashCollected] = useState(false);
+  const method = req?.paymentMethod ?? 'cash';
+  const [cashCollected, setCashCollected] = useState(method === 'cash');
+  // The customer can switch method until the trip is closed — follow it unless the driver already chose.
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    if (!touched) setCashCollected(method === 'cash');
+  }, [method, touched]);
   const [rating, setRating] = useState(5);
 
   if (!req) return null;
@@ -24,6 +30,11 @@ export default function TripCompleteModal() {
   const totalFare = req.estimatedFare;
   const driverShare = req.driverShare ?? driverShareOf(totalFare);
   const parts = fareBreakdown(totalFare);
+  const sharePercent = req.commissionPercent != null ? 100 - req.commissionPercent : Math.round((driverShare / Math.max(1, totalFare)) * 100);
+  const choose = (cash: boolean) => {
+    setTouched(true);
+    setCashCollected(cash);
+  };
 
   const handleFinish = async () => {
     if (await completeTrip(cashCollected, rating)) {
@@ -72,18 +83,10 @@ export default function TripCompleteModal() {
           </View>
           <View style={styles.billRow}>
             <T size={13} color={colors.muted}>
-              Transit Distance ({req.distanceKm + req.hospitalDistanceKm} km)
+              Transit Distance ({req.hospitalDistanceKm} km)
             </T>
             <T size={13} color={colors.ink}>
               {rupees(parts.distance)}
-            </T>
-          </View>
-          <View style={styles.billRow}>
-            <T size={13} color={colors.muted}>
-              ALS Equipment & Paramedic Kit
-            </T>
-            <T size={13} color={colors.ink}>
-              {rupees(parts.equipment)}
             </T>
           </View>
           <View style={{ height: 1, backgroundColor: colors.lineStrong, marginVertical: 8 }} />
@@ -97,7 +100,7 @@ export default function TripCompleteModal() {
           </View>
           <View style={[styles.billRow, { marginTop: 6 }]}>
             <T w="bold" size={14} color={colors.teal}>
-              Your Earnings (80%)
+              Your Earnings ({sharePercent}%)
             </T>
             <T w="bold" size={16} color={colors.teal}>
               {rupees(driverShare)}
@@ -105,49 +108,35 @@ export default function TripCompleteModal() {
           </View>
         </Card>
 
-        {/* Payment Confirmation */}
+        {/* Payment: the customer chose this in their app (they can switch until the trip is done) */}
         <Card style={{ marginBottom: 16 }}>
-          <T w="bold" size={14} style={{ marginBottom: 8 }}>
-            Payment Method
+          <T w="bold" size={14} style={{ marginBottom: 4 }}>
+            Payment
+          </T>
+          <T size={12} color={colors.muted} style={{ marginBottom: 10 }}>
+            Customer chose: {method === 'cash' ? 'Cash to the driver' : 'Pay online in the app'}
           </T>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable
-              onPress={() => setCashCollected(false)}
-              style={{
-                flex: 1,
-                padding: 12,
-                borderRadius: radius.md,
-                borderWidth: 1.5,
-                borderColor: !cashCollected ? colors.teal : colors.lineStrong,
-                backgroundColor: !cashCollected ? colors.tealTint : colors.surface2,
-                alignItems: 'center',
-              }}>
-              <T w={!cashCollected ? 'bold' : 'medium'} size={13} color={!cashCollected ? colors.tealDark : colors.ink}>
-                Online (App)
-              </T>
-              <T size={11} color={colors.muted} style={{ marginTop: 2 }}>
-                Auto-settled to wallet
-              </T>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setCashCollected(true)}
-              style={{
-                flex: 1,
-                padding: 12,
-                borderRadius: radius.md,
-                borderWidth: 1.5,
-                borderColor: cashCollected ? colors.teal : colors.lineStrong,
-                backgroundColor: cashCollected ? colors.tealTint : colors.surface2,
-                alignItems: 'center',
-              }}>
-              <T w={cashCollected ? 'bold' : 'medium'} size={13} color={cashCollected ? colors.tealDark : colors.ink}>
-                Cash Collected
-              </T>
-              <T size={11} color={colors.muted} style={{ marginTop: 2 }}>
-                Collected at ER
-              </T>
-            </Pressable>
+            <PayOption
+              selected={!cashCollected}
+              title={method === 'cash' ? 'Not collected' : 'Online (App)'}
+              note={method === 'cash' ? 'Customer will pay in the app' : 'Customer pays after you finish'}
+              onPress={() => choose(false)}
+            />
+            <PayOption
+              selected={cashCollected}
+              title={`Cash ${rupees(totalFare)}`}
+              note={method === 'cash' ? 'Collected at ER' : 'Customer paid cash instead'}
+              onPress={() => choose(true)}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 10 }}>
+            <DollarSign size={14} color={colors.muted} style={{ marginTop: 2 }} />
+            <T size={11} color={colors.muted} style={{ flex: 1 }}>
+              {cashCollected
+                ? `You keep the ${rupees(totalFare)} cash; the platform's ${rupees(totalFare - driverShare)} is taken from your next earnings.`
+                : 'Your earnings are added now. You\'ll see “Settled” in Trip history once the customer pays.'}
+            </T>
           </View>
         </Card>
 
@@ -181,6 +170,29 @@ export default function TripCompleteModal() {
         />
       </ScrollView>
     </View>
+  );
+}
+
+function PayOption({ selected, title, note, onPress }: { selected: boolean; title: string; note: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flex: 1,
+        padding: 12,
+        borderRadius: radius.md,
+        borderWidth: 1.5,
+        borderColor: selected ? colors.teal : colors.lineStrong,
+        backgroundColor: selected ? colors.tealTint : colors.surface2,
+        alignItems: 'center',
+      }}>
+      <T w={selected ? 'bold' : 'medium'} size={13} color={selected ? colors.tealDark : colors.ink}>
+        {title}
+      </T>
+      <T size={11} color={colors.muted} style={{ marginTop: 2, textAlign: 'center' }}>
+        {note}
+      </T>
+    </Pressable>
   );
 }
 

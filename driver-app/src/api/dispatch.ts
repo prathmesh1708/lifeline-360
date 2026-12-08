@@ -23,7 +23,10 @@ export type ServerTrip = {
   pickup: { address: string; landmark?: string; location?: { lat: number; lng: number } };
   hospital: { code?: string; name: string; address?: string; location?: { lat: number; lng: number } };
   distanceKm?: number;
-  fare: { estimate: number; driverShare: number };
+  fare: { estimate: number; final?: number; driverShare: number; commissionPercent?: number; breakdown?: { base: number; distance: number } };
+  /** How the customer chose to pay (they can switch until it's paid). */
+  paymentMethod?: 'online' | 'cash';
+  payment?: { status: 'due' | 'paid'; method?: 'online' | 'cash'; amount?: number } | null;
   patient: { name?: string; age?: number; gender?: string; condition?: string };
   paymentCollected?: boolean;
   createdAt: string;
@@ -73,6 +76,8 @@ export function toEmergencyRequest(t: ServerTrip): EmergencyRequest {
     hospitalDistanceKm: t.distanceKm ?? 0,
     estimatedFare: t.fare?.estimate ?? 0,
     driverShare: t.fare?.driverShare,
+    commissionPercent: t.fare?.commissionPercent,
+    paymentMethod: t.paymentMethod ?? 'cash',
     serviceType: t.ambulanceTypeName || t.ambulanceType,
     createdAt: Date.parse(t.createdAt) || Date.now(),
     expiresAt: t.offer?.expiresAt ? Date.parse(t.offer.expiresAt) : undefined,
@@ -116,7 +121,9 @@ export function toTripRecord(t: ServerTrip): TripRecord {
     durationMins: Math.max(1, Math.round((end - start) / 60000)),
     status: t.status === 'completed' ? 'completed' : 'cancelled',
     serviceType: t.ambulanceTypeName || t.ambulanceType,
-    paymentMode: t.paymentCollected ? 'Cash' : 'Online',
+    paymentMode: (t.payment?.method ?? (t.paymentCollected ? 'cash' : t.paymentMethod)) === 'cash' ? 'Cash' : 'Online',
+    paymentStatus: t.payment?.status === 'paid' ? 'paid' : 'due',
+    fareBreakdown: t.fare?.breakdown,
   };
 }
 

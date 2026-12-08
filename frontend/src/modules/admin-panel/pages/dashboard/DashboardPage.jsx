@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Ambulance, FileCheck2, HeartHandshake, Inbox, Pill, UserPlus, Users, ShieldCheck } from 'lucide-react'
+import { Ambulance, FileCheck2, HeartHandshake, Pill, UserPlus, Users, ShieldCheck } from 'lucide-react'
 import { useAdminAuth } from '../../context/AuthContext'
 import { dashboardApi } from '../../services/adminApi'
 import { Alert, Card, PageHeader, Spinner, formatDateTime } from '../../components/common/ui'
@@ -45,7 +45,6 @@ export default function DashboardPage() {
             <Stat icon={HeartHandshake} label="Caretakers" value={data.users.caretakers} />
             <Stat icon={UserPlus} label="New sign-ups (24 h)" value={data.users.newToday} />
             <Stat icon={ShieldCheck} label="Active admin staff" value={data.staff} />
-            <Stat icon={Inbox} label="New website enquiries" value={data.newEnquiries ?? 0} />
             <Stat icon={FileCheck2} label="Partners waiting for KYC" value={data.kycPending ?? 0} />
           </div>
           <Card className="mt-6">

@@ -58,6 +58,9 @@ r = await j('GET', '/partner/vendor/orders', null, T(v1)); ok('pharmacy never se
 r = await j('POST', `/partner/vendor/orders/${o1.id}/delivered`, { cashCollected: true, otp: otp1 === '1111' ? '2222' : '1111' }, T(v1)); ok('wrong delivery code refused', r.s === 422 && r.b.fieldErrors?.otp, r.b)
 r = await j('POST', `/partner/vendor/orders/${o1.id}/delivered`, { cashCollected: true, otp: otp1 }, T(v1)); const d1 = r.b.data
 ok('delivered with cash', d1?.status === 'delivered' && d1.payment?.status === 'paid' && d1.payment.method === 'cash', r.b)
+r = await j('GET', '/partner/payments', null, T(v1)); const vp = r.b.data?.items?.find((x) => x.bookingCode === d1.code)
+ok('pharmacy lists the cash payment with its items', vp?.method === 'cash' && vp.details?.items?.length >= 1 && r.b.data.totals.cash >= vp.amount, r.b.data)
+r = await A('GET', `/payments?service=medicine&search=${d1.code}`); ok('medicine payment knows which pharmacy took the cash', r.b.data?.[0]?.collectedByRole === 'vendor' && r.b.data[0].details?.vendor?.name, r.b.data?.[0])
 r = await j('GET', '/partner/earnings', null, T(v1)); const e1 = r.b.data
 ok('vendor ledger: earning minus cash held', e1 && typeof e1.balance === 'number' && e1.balance < 0, e1)
 r = await j('GET', '/partner/vendor/catalogue', null, T(v1)); const m1 = r.b.data.items.find((x) => x.id === 'm1')
@@ -157,5 +160,9 @@ r = await j('POST', '/app/medicine/orders', { items: [{ medicine: 'm1', qty: 1 }
 await waitOffer(v1, o6.id); console.log('… waiting 62s for the accept window')
 await sleep(62000); ok('unanswered offer moves to V2', Boolean(await waitOffer(v2, o6.id)))
 await j('POST', `/app/medicine/orders/${o6.id}/cancel`, {}, T(cust)); await A('PATCH', '/settings', { values: { 'ops.orderAcceptMinutes': 5 } })
+
+r = await j('POST', '/app/medicine/orders', { items: [{ medicine: 'm1', qty: 1 }], address: ADDR, paymentMethod: 'cash' }, T(cust)); ok("'cash' accepted as cash on delivery", r.s === 201 && r.b.data.paymentMethod === 'cod', r.b)
+if (r.b.data?.id) await j('POST', `/app/medicine/orders/${r.b.data.id}/cancel`, {}, T(cust))
+r = await j('POST', '/app/medicine/orders', { items: [{ medicine: 'm1', qty: 1 }], address: ADDR, paymentMethod: 'card' }, T(cust)); ok('unknown medicine payment method rejected', r.s === 422, r.b)
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0)

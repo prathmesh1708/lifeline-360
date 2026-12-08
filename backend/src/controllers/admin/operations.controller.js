@@ -213,7 +213,7 @@ export async function labCash(req, res) {
   const b = await LabBooking.findById(req.params.id)
   if (!b) throw new ApiError(404, 'Booking not found')
   if (b.status === 'cancelled') throw new ApiError(409, 'This booking was cancelled')
-  await recordCashPayment({ customerId: b.customer, service: 'lab', bookingId: b._id, bookingCode: b.code, amount: b.totals.total })
+  await recordCashPayment({ customerId: b.customer, service: 'lab', bookingId: b._id, bookingCode: b.code, amount: b.totals.total, collectedBy: req.admin._id, collectedByRole: 'admin' })
   await audit(req, { action: 'operations.lab_cash', entity: 'LabBooking', entityId: b._id, meta: { code: b.code, amount: b.totals.total } })
   res.json({ success: true, data: labOut(await withCustomer(LabBooking.findById(b._id)), 'admin') })
 }
@@ -283,7 +283,7 @@ export async function doctorCash(req, res) {
   const a = await DoctorAppointment.findById(req.params.id)
   if (!a) throw new ApiError(404, 'Appointment not found')
   if (a.status === 'cancelled') throw new ApiError(409, 'This appointment was cancelled')
-  await recordCashPayment({ customerId: a.customer, service: 'doctor', bookingId: a._id, bookingCode: a.code, amount: a.total })
+  await recordCashPayment({ customerId: a.customer, service: 'doctor', bookingId: a._id, bookingCode: a.code, amount: a.total, collectedBy: req.admin._id, collectedByRole: 'admin' })
   await audit(req, { action: 'operations.doctor_cash', entity: 'DoctorAppointment', entityId: a._id, meta: { code: a.code, amount: a.total } })
   res.json({ success: true, data: appointmentOut(await withCustomer(DoctorAppointment.findById(a._id)), 'admin') })
 }

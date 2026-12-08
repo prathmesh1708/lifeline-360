@@ -400,7 +400,7 @@ export async function completeBooking(caretakerId, bookingId, { otp, cashCollect
   if (!b) throw new ApiError(409, 'This booking has moved on — refresh', { code: 'STALE' })
   await recordJobEarning({ user: caretakerId, role: 'caretaker', service: 'nursing', bookingId: b._id, bookingCode: b.code, gross: b.amount, percent: b.commissionPercent, commission: b.commission, cashCollected: cash })
   if (cash) {
-    await recordCashPayment({ customerId: b.customer, service: 'nursing', bookingId: b._id, bookingCode: b.code, amount: b.amount })
+    await recordCashPayment({ customerId: b.customer, service: 'nursing', bookingId: b._id, bookingCode: b.code, amount: b.amount, collectedBy: caretakerId, collectedByRole: 'caretaker' })
     const fresh = await NursingBooking.findById(b._id)
     await notify(fresh)
     return fresh

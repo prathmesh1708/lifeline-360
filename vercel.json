@@ -29,5 +29,8 @@
         "service": "frontend"
       }
     }
+  ],
+  "regions": [
+    "bom1"
   ]
 }

@@ -6,7 +6,7 @@ import DoctorAppointment from '../models/bookings/DoctorAppointment.js'
 import Membership from '../models/finance/Membership.js'
 import { activateMembership } from './membership.service.js'
 import { notify } from './notify.service.js'
-import { Coupon, CouponRedemption, Payment } from '../models/finance/index.js'
+import { Coupon, CouponRedemption, Payment, paymentModelFor } from '../models/finance/index.js'
 import { createOrder, providerName, refund, verifyCheckout } from './paymentProvider.js'
 import { emitToBooking, emitToOps, emitToUser } from '../sockets/index.js'
 import { ApiError } from '../utils/ApiError.js'
@@ -16,13 +16,42 @@ import { ApiError } from '../utils/ApiError.js'
  * booking and how to mark it paid; ambulance is the first. Later phases
  * (medicine, nursing, lab, membership) add theirs to PAYABLES.
  */
+/** What each service's payment records about the thing paid for (its `details`). */
+export const snapshot = {
+  ambulance: (b) => ({
+    vehicleType: b.ambulanceType,
+    vehicleTypeName: b.ambulanceTypeName,
+    distanceKm: b.distanceKm,
+    breakdown: b.fare?.breakdown,
+    driver: b.driver ? { id: b.driver, name: b.driverSnapshot?.name } : undefined,
+    hospital: { code: b.hospital?.code, name: b.hospital?.name },
+    pickup: b.pickup?.address,
+  }),
+  medicine: (o) => ({
+    items: (o.items || []).filter((i) => !i.unavailable).map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
+    itemsTotal: o.totals?.items,
+    deliveryFee: o.totals?.deliveryFee,
+    vendor: o.vendor ? { id: o.vendor, name: o.vendorSnapshot?.name } : undefined,
+  }),
+  nursing: (b) => ({ serviceName: b.service?.name, caretaker: b.caretaker ? { id: b.caretaker, name: b.caretakerSnapshot?.name } : undefined, shiftHours: b.hours, startDate: b.startAt, days: b.days }),
+  lab: (b) => ({
+    lab: b.labUser ? { id: b.labUser, name: b.labName } : b.lab?.name ? { name: b.lab.name } : undefined,
+    tests: (b.items || []).map((i) => ({ name: i.name, price: i.price })),
+    collectionType: 'home',
+    slotDate: b.slotDate,
+    slot: b.slotLabel,
+  }),
+  doctor: (a) => ({ doctor: { name: a.doctor?.name }, specialty: a.doctor?.role, mode: a.mode, date: a.date, time: a.time }),
+  membership: (m) => ({ plan: m.plan?.code, planName: m.plan?.name }),
+}
+
 const PAYABLES = {
   ambulance: {
     async load(bookingId, customerId) {
       const b = await AmbulanceBooking.findOne({ _id: bookingId, customer: customerId })
       if (!b) throw new ApiError(404, 'Booking not found')
       if (b.status !== 'completed') throw new ApiError(409, 'You can pay once the trip is complete', { code: 'NOT_PAYABLE' })
-      return { code: b.code, amount: b.fare?.final ?? b.fare?.estimate, paid: b.payment?.status === 'paid' }
+      return { code: b.code, amount: b.fare?.final ?? b.fare?.estimate, paid: b.payment?.status === 'paid', details: snapshot.ambulance(b) }
     },
     async markPaid(bookingId, payment) {
       const b = await AmbulanceBooking.findByIdAndUpdate(
@@ -33,6 +62,8 @@ const PAYABLES = {
       if (b) {
         emitToUser(String(b.customer), 'booking:paid', { id: String(b._id), code: b.code })
         emitToBooking(String(b._id), 'booking:paid', { id: String(b._id) })
+        // The driver's trip summary flips from "awaiting customer" to paid.
+        if (b.driver) emitToUser(String(b.driver), 'trip:paid', { id: String(b._id), code: b.code, method: payment.method, amount: payment.amount })
       }
     },
   },
@@ -44,7 +75,7 @@ PAYABLES.medicine = {
     const o = await MedicineOrder.findOne({ _id: orderId, customer: customerId })
     if (!o) throw new ApiError(404, 'Order not found')
     if (o.status !== 'delivered') throw new ApiError(409, 'You can pay once the order is delivered', { code: 'NOT_PAYABLE' })
-    return { code: o.code, amount: o.totals?.total, paid: o.payment?.status === 'paid' }
+    return { code: o.code, amount: o.totals?.total, paid: o.payment?.status === 'paid', details: snapshot.medicine(o) }
   },
   async markPaid(orderId, payment) {
     const o = await MedicineOrder.findByIdAndUpdate(
@@ -62,7 +93,7 @@ PAYABLES.nursing = {
     const b = await NursingBooking.findOne({ _id: bookingId, customer: customerId })
     if (!b) throw new ApiError(404, 'Booking not found')
     if (b.status !== 'completed') throw new ApiError(409, 'You can pay once the shift is complete', { code: 'NOT_PAYABLE' })
-    return { code: b.code, amount: b.amount, paid: b.payment?.status === 'paid' }
+    return { code: b.code, amount: b.amount, paid: b.payment?.status === 'paid', details: snapshot.nursing(b) }
   },
   async markPaid(bookingId, payment) {
     const b = await NursingBooking.findByIdAndUpdate(
@@ -80,7 +111,7 @@ PAYABLES.lab = {
     const b = await LabBooking.findOne({ _id: bookingId, customer: customerId })
     if (!b) throw new ApiError(404, 'Booking not found')
     if (b.status === 'cancelled') throw new ApiError(409, 'This booking was cancelled', { code: 'NOT_PAYABLE' })
-    return { code: b.code, amount: b.totals?.total, paid: b.payment?.status === 'paid' }
+    return { code: b.code, amount: b.totals?.total, paid: b.payment?.status === 'paid', details: snapshot.lab(b) }
   },
   async markPaid(bookingId, payment) {
     const b = await LabBooking.findByIdAndUpdate(bookingId, { payment: { status: 'paid', method: payment.method, paymentId: payment._id, amount: payment.amount, discount: payment.discount } }, { returnDocument: 'after' })
@@ -99,7 +130,7 @@ PAYABLES.doctor = {
     const a = await DoctorAppointment.findOne({ _id: id, customer: customerId })
     if (!a) throw new ApiError(404, 'Appointment not found')
     if (a.status === 'cancelled') throw new ApiError(409, 'This appointment was cancelled', { code: 'NOT_PAYABLE' })
-    return { code: a.code, amount: a.total, paid: a.payment?.status === 'paid' }
+    return { code: a.code, amount: a.total, paid: a.payment?.status === 'paid', details: snapshot.doctor(a) }
   },
   async markPaid(id, payment) {
     const a = await DoctorAppointment.findByIdAndUpdate(id, { payment: { status: 'paid', method: payment.method, paymentId: payment._id, amount: payment.amount, discount: payment.discount } }, { returnDocument: 'after' })
@@ -113,7 +144,7 @@ PAYABLES.membership = {
     const m = await Membership.findOne({ _id: id, customer: customerId })
     if (!m) throw new ApiError(404, 'Membership not found')
     if (m.status !== 'pending') return { code: m.memberId, amount: m.plan.price, paid: true }
-    return { code: m.memberId, amount: m.plan.price, paid: false }
+    return { code: m.memberId, amount: m.plan.price, paid: false, details: snapshot.membership(m) }
   },
   markPaid: (id, payment) => activateMembership(id, payment),
 }
@@ -154,14 +185,14 @@ export async function quote({ customerId, service, bookingId, couponCode }) {
   const item = await payable(service).load(bookingId, customerId)
   if (item.paid) throw new ApiError(409, 'This booking is already paid', { code: 'ALREADY_PAID' })
   const { coupon, discount } = await evaluateCoupon(couponCode, { customerId, service, amount: item.amount })
-  return { bookingCode: item.code, gross: item.amount, discount, amount: item.amount - discount, couponCode: coupon?.code ?? null, coupon }
+  return { bookingCode: item.code, gross: item.amount, discount, amount: item.amount - discount, couponCode: coupon?.code ?? null, coupon, details: item.details }
 }
 
 /** Creates the gateway order and a `created` payment. The app opens checkout with the result. */
 export async function startPayment({ customerId, service, bookingId, couponCode }) {
   const q = await quote({ customerId, service, bookingId, couponCode })
   const order = await createOrder({ amount: q.amount, receipt: q.bookingCode, notes: { service, bookingId: String(bookingId) } })
-  const payment = await Payment.create({
+  const payment = await paymentModelFor(service).create({
     customer: customerId,
     service,
     bookingId,
@@ -173,6 +204,7 @@ export async function startPayment({ customerId, service, bookingId, couponCode 
     discount: q.discount,
     couponCode: q.couponCode ?? undefined,
     providerOrderId: order.orderId,
+    details: q.details,
   })
   return { paymentId: payment._id, ...order, amount: q.amount, gross: q.gross, discount: q.discount, bookingCode: q.bookingCode }
 }
@@ -229,10 +261,24 @@ export async function confirmPayment({ customerId, paymentId, providerPaymentId,
 }
 
 /** Driver/partner says the customer paid them cash: record it as a paid cash payment. */
-export async function recordCashPayment({ customerId, service, bookingId, bookingCode, amount }) {
+export async function recordCashPayment({ customerId, service, bookingId, bookingCode, amount, collectedBy, collectedByRole, details }) {
   const existing = await Payment.findOne({ service, bookingId, status: 'paid' })
   if (existing) return existing
-  const payment = await Payment.create({ customer: customerId, service, bookingId, bookingCode, method: 'cash', provider: 'cash', status: 'paid', amount, grossAmount: amount, paidAt: new Date() })
+  const payment = await paymentModelFor(service).create({
+    customer: customerId,
+    service,
+    bookingId,
+    bookingCode,
+    method: 'cash',
+    provider: 'cash',
+    status: 'paid',
+    amount,
+    grossAmount: amount,
+    paidAt: new Date(),
+    collectedBy,
+    collectedByRole,
+    details: details ?? (await PAYABLES[service]?.load(bookingId, customerId).catch(() => null))?.details,
+  })
   await payable(service).markPaid(bookingId, payment)
   return payment
 }

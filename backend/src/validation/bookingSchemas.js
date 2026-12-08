@@ -34,8 +34,11 @@ export const createAmbulanceSchema = z
         phone: z.string().trim().max(20).default(''),
       })
       .default({}),
+    paymentMethod: z.enum(['online', 'cash'], { error: 'Choose how you will pay' }).default('cash'),
   })
   .refine((v) => v.hospital || v.hospitalPlaceId || v.hospitalName, { path: ['hospital'], message: 'Choose where the patient should go' })
+
+export const ambulancePaymentMethodSchema = z.object({ paymentMethod: z.enum(['online', 'cash'], { error: 'Choose how you will pay' }) })
 
 export const reasonSchema = z.object({ reason: z.string().trim().max(300).default('') })
 export const requiredReasonSchema = z.object({ reason: z.string({ error: 'Give a reason' }).trim().min(3, 'Give a reason').max(300) })

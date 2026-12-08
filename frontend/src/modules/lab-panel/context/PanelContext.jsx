@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
+import { REALTIME } from '@/lib/realtime'
 import { authApi, getSession, inboxApi, partnerApi, publicApi, saveSession, setExpiredHandler } from '../api'
 
 /**
@@ -80,7 +81,7 @@ export function PanelProvider({ children }) {
     if (status !== 'in') return undefined
     const token = getSession()?.accessToken
     if (!token) return undefined
-    const socket = io({ path: '/api/socket.io', auth: { token }, transports: ['websocket', 'polling'] })
+    const socket = io({ path: '/api/socket.io', auth: { token }, transports: ['websocket', 'polling'], autoConnect: REALTIME })
     socketRef.current = socket
     socket.on('labpanel:update', () => setTick((t) => t + 1))
     socket.on('notification', (n) => {

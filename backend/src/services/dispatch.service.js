@@ -62,7 +62,8 @@ export function bookingOut(b, viewer = 'customer') {
     tripRoute: b.tripRoute?.distanceMeters != null ? b.tripRoute : null,
     liveRoute: b.liveRoute?.leg ? b.liveRoute : null,
     eta: b.eta?.minutes != null ? b.eta : null,
-    fare: viewer === 'driver' ? { estimate: b.fare?.estimate, final: b.fare?.final, driverShare: b.fare?.driverShare } : b.fare,
+    fare: viewer === 'driver' ? { estimate: b.fare?.estimate, final: b.fare?.final, driverShare: b.fare?.driverShare, commissionPercent: b.fare?.commissionPercent, breakdown: b.fare?.breakdown } : b.fare,
+    paymentMethod: b.paymentMethod || 'cash',
     payment: b.payment?.status ? { status: b.payment.status, method: b.payment.method, amount: b.payment.amount } : null,
     timeline: b.timeline,
     createdAt: b.createdAt,
@@ -162,6 +163,7 @@ export async function createBooking({ customerId, input, source = 'app' }) {
     distanceKm: km == null ? undefined : Math.round(km * 10) / 10,
     tripRoute: tripRoute || undefined,
     fare: { ...fare, commissionPercent: percent, driverShare: split(fare.estimate, percent).share },
+    paymentMethod: input.paymentMethod === 'online' ? 'online' : 'cash',
     source,
     timeline: [{ status: 'searching', by: source }],
   })
@@ -338,6 +340,7 @@ export async function advanceTrip(driverId, bookingId, { paymentCollected } = {}
   const next = TRIP_FLOW[i + 1]
   const update = { status: next, $push: { timeline: { status: next, by: 'driver' } } }
   let earning = null
+  let cashCollected = false
   if (['reached', 'completed'].includes(next)) {
     update.$unset = { liveRoute: 1, eta: 1 }
   }
@@ -349,8 +352,14 @@ export async function advanceTrip(driverId, bookingId, { paymentCollected } = {}
     update['fare.commissionPercent'] = percent
     update['fare.commission'] = earning.commission
     update['fare.driverShare'] = earning.share
-    update.paymentCollected = Boolean(paymentCollected)
-    update.payment = { status: 'due' }
+    // Cash bookings: collected unless the driver says the customer couldn't pay (then it's due online).
+    // Online bookings: the driver can still record cash if the customer paid that way instead.
+    cashCollected = current.payment?.status === 'paid' ? false : current.paymentMethod === 'online' ? paymentCollected === true : paymentCollected !== false
+    const type = await AmbulanceType.findOne({ code: current.ambulanceType }).select('baseFare').lean()
+    const base = Math.min(type?.baseFare || 0, final)
+    update['fare.breakdown'] = { base, distance: final - base }
+    update.paymentCollected = cashCollected
+    if (current.payment?.status !== 'paid') update.payment = { status: 'due' }
   }
   // Conditional on the current status, so a double tap can't skip a stage.
   const booking = await AmbulanceBooking.findOneAndUpdate({ _id: bookingId, driver: driverId, status: current.status }, update, { returnDocument: 'after' })
@@ -366,16 +375,32 @@ export async function advanceTrip(driverId, bookingId, { paymentCollected } = {}
       bookingCode: booking.code,
       gross: earning.final,
       percent: earning.percent,
-      cashCollected: Boolean(paymentCollected),
+      cashCollected,
     })
-    if (paymentCollected) {
-      await recordCashPayment({ customerId: booking.customer, service: 'ambulance', bookingId: booking._id, bookingCode: booking.code, amount: earning.final })
+    if (cashCollected) {
+      await recordCashPayment({ customerId: booking.customer, service: 'ambulance', bookingId: booking._id, bookingCode: booking.code, amount: earning.final, collectedBy: driverId, collectedByRole: 'driver' })
       return AmbulanceBooking.findById(booking._id).then((b) => (notifyAll(b), b))
     }
   }
   notifyAll(booking)
   if (next === 'arrived' || next === 'on_board') refreshLiveRoute(booking._id, { force: true })
   return booking
+}
+
+/** Customer switches how they'll pay (online ↔ cash to the driver) any time before it's paid. */
+export async function setPaymentMethod(bookingId, customerId, paymentMethod) {
+  const b = await AmbulanceBooking.findOneAndUpdate(
+    { _id: bookingId, customer: customerId, status: { $ne: 'cancelled' }, 'payment.status': { $ne: 'paid' } },
+    { paymentMethod },
+    { returnDocument: 'after' }
+  )
+  if (!b) {
+    const exists = await AmbulanceBooking.exists({ _id: bookingId, customer: customerId })
+    if (!exists) throw new ApiError(404, 'Booking not found')
+    throw new ApiError(409, 'This booking is already paid or closed', { code: 'NOT_CHANGEABLE' })
+  }
+  emitLive(b)
+  return b
 }
 
 /** Cancel by customer (before the patient is on board) or admin (any active trip). */

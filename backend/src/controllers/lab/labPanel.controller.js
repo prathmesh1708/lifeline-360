@@ -363,7 +363,7 @@ export async function cash(req, res) {
   if (b.status === 'cancelled') throw new ApiError(409, 'This booking was cancelled')
   if (b.payment?.status === 'paid') throw new ApiError(409, 'This booking is already paid', { code: 'ALREADY_PAID' })
   if (['booked'].includes(b.status)) throw new ApiError(409, 'Record cash when the collector visits', { code: 'NOT_YET' })
-  await recordCashPayment({ customerId: b.customer, service: 'lab', bookingId: b._id, bookingCode: b.code, amount: b.totals.total })
+  await recordCashPayment({ customerId: b.customer, service: 'lab', bookingId: b._id, bookingCode: b.code, amount: b.totals.total, collectedBy: b.labUser ?? req.user._id, collectedByRole: 'lab' })
   const fresh = await LabBooking.findById(b._id)
   // A report already uploaded before the cash was recorded: settle the ledger now.
   if (fresh.status === 'report_ready') await recordLabEarning(fresh)

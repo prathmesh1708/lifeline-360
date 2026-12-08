@@ -1,6 +1,7 @@
 import { PermissionsAndroid, Platform } from '@/modules/app-kit/rn';
 import Geolocation from '@/modules/app-kit/native/geolocation';
 import { io, type Socket } from 'socket.io-client';
+import { REALTIME } from '@/lib/realtime';
 import { api, loadSession } from './client';
 import { API_URL } from './config';
 import type { EmergencyRequest, TripRecord } from '../data/sampleData';
@@ -23,7 +24,10 @@ export type ServerTrip = {
   pickup: { address: string; landmark?: string; location?: { lat: number; lng: number } };
   hospital: { code?: string; name: string; address?: string; location?: { lat: number; lng: number } };
   distanceKm?: number;
-  fare: { estimate: number; driverShare: number };
+  fare: { estimate: number; final?: number; driverShare: number; commissionPercent?: number; breakdown?: { base: number; distance: number } };
+  /** How the customer chose to pay (they can switch until it's paid). */
+  paymentMethod?: 'online' | 'cash';
+  payment?: { status: 'due' | 'paid'; method?: 'online' | 'cash'; amount?: number } | null;
   patient: { name?: string; age?: number; gender?: string; condition?: string };
   paymentCollected?: boolean;
   createdAt: string;
@@ -73,6 +77,8 @@ export function toEmergencyRequest(t: ServerTrip): EmergencyRequest {
     hospitalDistanceKm: t.distanceKm ?? 0,
     estimatedFare: t.fare?.estimate ?? 0,
     driverShare: t.fare?.driverShare,
+    commissionPercent: t.fare?.commissionPercent,
+    paymentMethod: t.paymentMethod ?? 'cash',
     serviceType: t.ambulanceTypeName || t.ambulanceType,
     createdAt: Date.parse(t.createdAt) || Date.now(),
     expiresAt: t.offer?.expiresAt ? Date.parse(t.offer.expiresAt) : undefined,
@@ -116,7 +122,9 @@ export function toTripRecord(t: ServerTrip): TripRecord {
     durationMins: Math.max(1, Math.round((end - start) / 60000)),
     status: t.status === 'completed' ? 'completed' : 'cancelled',
     serviceType: t.ambulanceTypeName || t.ambulanceType,
-    paymentMode: t.paymentCollected ? 'Cash' : 'Online',
+    paymentMode: (t.payment?.method ?? (t.paymentCollected ? 'cash' : t.paymentMethod)) === 'cash' ? 'Cash' : 'Online',
+    paymentStatus: t.payment?.status === 'paid' ? 'paid' : 'due',
+    fareBreakdown: t.fare?.breakdown,
   };
 }
 
@@ -132,6 +140,7 @@ export function connectLive(handlers: Record<string, (data: any) => void>) {
     socket = io(API_URL.replace(/\/api\/v1$/, ''), {
       path: '/api/socket.io',
       transports: ['websocket', 'polling'],
+      autoConnect: REALTIME,
       auth: (cb) => {
         loadSession().then((s) => cb({ token: s?.accessToken }));
       },

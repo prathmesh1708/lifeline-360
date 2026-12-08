@@ -113,4 +113,64 @@ r = await A('GET', '/payments'); ok('content editor cannot see payments', r.s ==
 r = await A('GET', '/coupons'); ok('content editor manages coupons', r.s === 200)
 Object.assign(jar, saved)
 r = await A('GET', '/audit-logs?action=payments'); ok('money actions audited', r.b.meta.total >= 4, r.b.meta)
+// ---------- ambulance payment method chosen by the customer; per-service payment schema
+{
+  const c3 = await signIn('9877777777', 'user')
+  const b = (await j('POST', '/app/ambulance/bookings', { ambulanceType: 'als', hospital: 'kalindi-care', pickup: { address: 'Phase 6 method test, Connaught Place', location: PICKUP }, paymentMethod: 'online' }, T(c3))).b.data
+  ok('booking keeps the chosen payment method', b?.paymentMethod === 'online', b)
+  r = await j('PATCH', `/app/ambulance/bookings/${b.id}/payment-method`, { paymentMethod: 'cash' }, T(c3)); ok('customer switches to cash', r.b.data?.paymentMethod === 'cash', r.b)
+  r = await j('PATCH', `/app/ambulance/bookings/${b.id}/payment-method`, { paymentMethod: 'card' }, T(c3)); ok('unknown method rejected', r.s === 422)
+  for (let i = 0; i < 20 && !(await j('GET', '/driver/state', null, T(drv))).b.data.offer; i++) await sleep(200)
+  await j('POST', `/driver/offers/${b.id}/accept`, null, T(drv))
+  for (let i = 0; i < 3; i++) await j('POST', `/driver/trips/${b.id}/advance`, {}, T(drv))
+  r = await j('POST', `/driver/trips/${b.id}/advance`, {}, T(drv))
+  ok('cash booking: completing records the cash', r.b.data?.status === 'completed' && r.b.data.paymentCollected && r.b.data.fare.breakdown?.base + r.b.data.fare.breakdown?.distance === r.b.data.fare.final, r.b.data)
+  r = await j('GET', `/app/ambulance/bookings/${b.id}`, null, T(c3)); ok('customer sees it paid in cash', r.b.data.payment?.status === 'paid' && r.b.data.payment.method === 'cash', r.b.data.payment)
+  r = await j('PATCH', `/app/ambulance/bookings/${b.id}/payment-method`, { paymentMethod: 'online' }, T(c3)); ok('cannot switch once paid', r.s === 409)
+  r = await A('GET', `/payments?service=ambulance&search=${b.code}`)
+  const p = r.b.data?.[0]
+  ok('ambulance payment carries its own details', p?.method === 'cash' && p.collectedByRole === 'driver' && String(p.collectedBy) === String(drvId) && p.details?.hospital?.code === 'kalindi-care' && p.details.breakdown?.base != null, p)
+  r = await j('GET', '/driver/payments', null, T(drv)); ok('driver lists payments for their trips', r.b.data?.items?.some((x) => x.bookingCode === b.code && x.method === 'cash'), r.b)
+}
+
+// ---------- every ambulance completion path, and the driver hears about online payments
+{
+  const { io } = await import('socket.io-client')
+  const c4 = await signIn('9878888888', 'user')
+  const run = async (paymentMethod, done) => {
+    const b = (await j('POST', '/app/ambulance/bookings', { ambulanceType: 'als', hospital: 'kalindi-care', pickup: { address: 'Phase 6 path test, Connaught Place', location: PICKUP }, ...(paymentMethod ? { paymentMethod } : {}) }, T(c4))).b.data
+    for (let i = 0; i < 20 && !(await j('GET', '/driver/state', null, T(drv))).b.data.offer; i++) await sleep(200)
+    await j('POST', `/driver/offers/${b.id}/accept`, null, T(drv))
+    for (let i = 0; i < 3; i++) await j('POST', `/driver/trips/${b.id}/advance`, {}, T(drv))
+    return (await j('POST', `/driver/trips/${b.id}/advance`, done, T(drv))).b.data
+  }
+  let t = await run(undefined, {})
+  ok('no choice sent → cash by default, collected on completion', t?.paymentMethod === 'cash' && t.paymentCollected === true, t)
+  t = await run('cash', { paymentCollected: false })
+  ok('cash booking, driver says not collected → stays due', t?.paymentCollected === false && (await j('GET', `/app/ambulance/bookings/${t.id}`, null, T(c4))).b.data.payment?.status === 'due', t)
+  const cashNotTaken = t
+  t = await run('online', { paymentCollected: true })
+  ok('online booking, customer paid cash instead → cash recorded', t?.paymentCollected === true && (await j('GET', `/app/ambulance/bookings/${t.id}`, null, T(c4))).b.data.payment?.method === 'cash', t)
+  t = await run('online', {})
+  ok('online booking completes with payment due', t?.paymentCollected === false && t.paymentMethod === 'online', t)
+  r = await j('GET', `/app/ambulance/bookings/${t.id}`, null, T(c4)); ok('customer sees online amount due', r.b.data.payment?.status === 'due' && r.b.data.paymentMethod === 'online', r.b.data)
+
+  const ORIGIN = B.replace(/\/api\/v1$/, '')
+  const sock = io(ORIGIN, { path: '/api/socket.io', auth: { token: drv }, transports: ['websocket'] })
+  const heard = new Promise((res) => { sock.on('trip:paid', res); setTimeout(() => res(null), 5000) })
+  await new Promise((res) => { sock.on('connect', res); setTimeout(res, 3000) })
+  const st = (await j('POST', '/app/payments/start', { service: 'ambulance', bookingId: t.id }, T(c4))).b.data
+  r = await j('POST', `/app/payments/${st.paymentId}/confirm`, { providerPaymentId: 'mock_pay_path', signature: 'mock_success' }, T(c4)); ok('online payment after the trip', r.b.data?.status === 'paid', r.b)
+  const ev = await heard
+  sock.close()
+  ok('driver gets trip:paid', ev && String(ev.id) === String(t.id) && ev.method === 'online' && ev.amount === t.fare.final, ev)
+  r = await A('GET', `/payments?service=ambulance&search=${t.code}`); const op = r.b.data?.[0]
+  ok('online ambulance payment stores its details', op?.method === 'online' && op.details?.hospital?.code === 'kalindi-care' && op.details.breakdown?.distance != null && op.details.driver?.name && !op.collectedBy, op)
+  r = await j('GET', '/driver/trips', null, T(drv)); const tr = r.b.data.find((x) => x.id === t.id)
+  ok('driver trip history shows it paid online', tr?.payment?.status === 'paid' && tr.payment.method === 'online', tr)
+
+  r = await j('POST', '/app/payments/start', { service: 'ambulance', bookingId: cashNotTaken.id }, T(c4)); ok('uncollected cash trip can still be paid online', r.s === 201, r.b)
+  r = await j('PATCH', `/app/ambulance/bookings/${t.id}/payment-method`, { paymentMethod: 'cash' }, T(other)); ok('another customer cannot change the method', r.s === 404, r.b)
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED')

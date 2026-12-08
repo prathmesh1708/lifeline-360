@@ -129,35 +129,41 @@ export function PricingPage() {
 
 const PAY_STATUS = { paid: ['Paid', 'green'], refunded: ['Refunded', 'gray'], partially_refunded: ['Part refunded', 'amber'], failed: ['Failed', 'red'] }
 
+/** One-line summary of a payment's service-specific details (AmbulancePayment, LabPayment, …). */
+function paymentDetails(p) {
+  const d = p.details
+  if (!d) return ''
+  switch (p.service) {
+    case 'ambulance':
+      return [d.vehicleTypeName, d.distanceKm != null ? `${d.distanceKm} km` : '', d.hospital?.name ? `→ ${d.hospital.name}` : '', d.driver?.name ? `Driver ${d.driver.name}` : ''].filter(Boolean).join(' · ')
+    case 'medicine':
+      return [`${d.items?.length ?? 0} item(s)`, d.deliveryFee ? `delivery ${rupees(d.deliveryFee)}` : '', d.vendor?.name].filter(Boolean).join(' · ')
+    case 'nursing':
+      return [d.serviceName, d.days ? `${d.days} day(s) × ${d.shiftHours} h` : '', d.caretaker?.name].filter(Boolean).join(' · ')
+    case 'lab':
+      return [d.tests?.map((t) => t.name).join(', '), d.lab?.name, d.slotDate].filter(Boolean).join(' · ')
+    case 'doctor':
+      return [d.doctor?.name, d.specialty, d.mode, d.date && `${d.date} ${d.time ?? ''}`].filter(Boolean).join(' · ')
+    case 'membership':
+      return d.planName || d.plan || ''
+    default:
+      return ''
+  }
+}
+
 function PaymentsTab() {
-  const { can } = useAdminAuth()
   const [method, setMethod] = useState('')
   const fetcher = useCallback((q) => paymentsApi.list({ ...q, ...(method ? { method } : {}) }), [method])
   const list = useList(fetcher)
-  const [refunding, setRefunding] = useState(null)
-  const [form, setForm] = useState({ amount: '', reason: '' })
-  const [state, setState] = useState({ busy: false, error: '', fieldErrors: {} })
   const totals = list.meta?.totals || {}
-  const doRefund = async () => {
-    setState({ busy: true, error: '', fieldErrors: {} })
-    try {
-      await paymentsApi.refund(refunding.id, { ...(form.amount ? { amount: Number(form.amount) } : {}), reason: form.reason })
-      setRefunding(null)
-      list.reload()
-    } catch (e) {
-      setState({ busy: false, error: e.fieldErrors ? '' : e.message, fieldErrors: e.fieldErrors || {} })
-      return
-    }
-    setState({ busy: false, error: '', fieldErrors: {} })
-  }
   const columns = [
     { key: 'when', header: 'Paid', className: 'whitespace-nowrap', render: (p) => formatDateTime(p.paidAt || p.createdAt) },
     { key: 'booking', header: 'Booking', render: (p) => (<div><p className="font-medium text-ink-900">{p.bookingCode}</p><p className="text-xs text-ink-500">{serviceLabel(p.service)}</p></div>) },
+    { key: 'details', header: 'Details', render: (p) => <span className="text-xs text-ink-600">{paymentDetails(p) || '—'}</span> },
     { key: 'customer', header: 'Customer', render: (p) => (<div><p>{p.customer?.name || '—'}</p><p className="text-xs text-ink-500 tabular-nums">{p.customer?.phone}</p></div>) },
-    { key: 'method', header: 'Method', render: (p) => (p.method === 'cash' ? 'Cash to partner' : p.provider === 'mock' ? 'Online (test)' : 'Online') },
+    { key: 'method', header: 'Method', render: (p) => (p.method === 'cash' ? (p.collectedByRole === 'admin' ? 'Cash (recorded by staff)' : 'Cash to partner') : p.provider === 'mock' ? 'Online (test)' : 'Online') },
     { key: 'amount', header: 'Amount', render: (p) => (<div className="tabular-nums"><p className="font-semibold">{rupees(p.amount)}</p>{p.discount ? <p className="text-xs text-ink-500">{p.couponCode} −{rupees(p.discount)}</p> : null}{p.refundedAmount ? <p className="text-xs text-danger">refunded {rupees(p.refundedAmount)}</p> : null}</div>) },
     { key: 'status', header: 'Status', render: (p) => <Badge tone={PAY_STATUS[p.status]?.[1]}>{PAY_STATUS[p.status]?.[0] ?? p.status}</Badge> },
-    { key: 'actions', header: <span className="sr-only">Refund</span>, className: 'text-right', render: (p) => (can('payments.payout') && p.method === 'online' && ['paid', 'partially_refunded'].includes(p.status) ? <Btn variant="secondary" onClick={() => { setForm({ amount: '', reason: '' }); setState({ busy: false, error: '', fieldErrors: {} }); setRefunding(p) }}>Refund</Btn> : null) },
   ]
   return (
     <>
@@ -184,14 +190,6 @@ function PaymentsTab() {
         </select>
       </div>
       <DataTable columns={columns} rows={list.rows} loading={list.loading} error={list.error} meta={list.meta} page={list.page} onPage={list.setPage} empty="No payments yet." />
-      <Modal open={Boolean(refunding)} onClose={() => setRefunding(null)} title={`Refund ${refunding?.bookingCode ?? ''}`} footer={<><Btn variant="secondary" onClick={() => setRefunding(null)}>Cancel</Btn><Btn variant="danger" loading={state.busy} onClick={doRefund}>Refund</Btn></>}>
-        <div className="space-y-4">
-          <Alert>{state.error}</Alert>
-          <p className="text-sm text-ink-600">Paid {rupees(refunding?.amount)}{refunding?.refundedAmount ? `, already refunded ${rupees(refunding.refundedAmount)}` : ''}. The money goes back to the customer’s original payment method.</p>
-          <Field label="Amount (leave empty to refund everything left)" type="number" min={1} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} error={state.fieldErrors.amount} />
-          <Field label="Reason (kept in the audit log)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} error={state.fieldErrors.reason} />
-        </div>
-      </Modal>
     </>
   )
 }
