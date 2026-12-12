@@ -13,7 +13,7 @@ import { emitToUser } from '../sockets/index.js'
  */
 
 const BUILT_IN = new Map(NOTIFICATION_TEMPLATES.map((t) => [t.key, t]))
-const APP_FOR = { customer: 'user', driver: 'driver', vendor: 'partner', caretaker: 'partner', partner: 'partner', blood_bank: 'bloodbank', lab: 'lab' }
+const APP_FOR = { customer: 'user', driver: 'driver', vendor: 'partner', caretaker: 'partner', partner: 'partner', blood_bank: 'bloodbank', lab: 'lab', hospital: 'hospital' }
 
 let overrides = null
 let overridesAt = 0

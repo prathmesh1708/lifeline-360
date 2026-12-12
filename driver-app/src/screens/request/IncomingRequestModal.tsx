@@ -72,7 +72,7 @@ export default function IncomingRequestModal() {
         <View style={styles.badgeContainer}>
           <ShieldAlert size={18} color={colors.red} />
           <T w="extrabold" size={13} color={colors.redText}>
-            PRIORITY EMERGENCY DISPATCH
+            {incomingRequest.sos ? 'SOS · PATIENT PRESSED EMERGENCY' : 'PRIORITY EMERGENCY DISPATCH'}
           </T>
         </View>
         <Pressable onPress={handleDecline} hitSlop={10} style={styles.declineIcon}>
@@ -84,8 +84,10 @@ export default function IncomingRequestModal() {
         {/* Central 30-sec Countdown Ring */}
         <View style={{ alignItems: 'center', marginVertical: 14 }}>
           <CountdownRing seconds={secondsLeft} maxSeconds={maxSeconds} size={110} />
-          <T size={12} color={colors.navyMuted} style={{ marginTop: 8 }}>
-            Swipe below before timer expires
+          <T size={12} color={colors.navyMuted} style={{ marginTop: 8 }} center>
+            {incomingRequest.sos
+              ? 'Sent to every free ambulance nearby — the first to accept takes it'
+              : 'Swipe below before timer expires'}
           </T>
         </View>
 

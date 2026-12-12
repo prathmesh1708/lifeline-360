@@ -4,6 +4,7 @@ import {
   BadgePercent,
   BarChart3,
   BookOpen,
+  Building2,
   CalendarCheck,
   Crown,
   Droplet,
@@ -20,6 +21,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Siren,
   Smartphone,
   Users,
   Wallet,
@@ -36,6 +38,7 @@ export const NAV_GROUPS = [
     label: 'Overview',
     items: [
       { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
+      { to: 'emergency', label: 'Emergency (SOS)', icon: Siren, permission: 'operations.view' },
       { to: 'operations', label: 'Live operations', icon: Activity, permission: 'operations.view' },
     ],
   },
@@ -48,6 +51,7 @@ export const NAV_GROUPS = [
       { to: 'caretakers', label: 'Nurses & caretakers', icon: HeartHandshake, permission: 'caretakers.view' },
       { to: 'labs', label: 'Laboratories', icon: FlaskConical, permission: 'labs.view' },
       { to: 'blood-banks', label: 'Blood banks', icon: Droplet, permission: 'bloodBanks.view' },
+      { to: 'hospitals-partners', label: 'Hospitals', icon: Building2, permission: 'hospitals.view' },
       { to: 'kyc', label: 'KYC queue', icon: FileCheck2, permission: 'kyc.view' },
     ],
   },
@@ -56,7 +60,7 @@ export const NAV_GROUPS = [
     items: [
       { to: 'bookings', label: 'Bookings & orders', icon: CalendarCheck, permission: 'bookings.view' },
       { to: 'catalog', label: 'Catalogue', icon: BookOpen, permission: 'catalog.view' },
-      { to: 'hospitals', label: 'Hospitals & blood banks', icon: MapIcon, permission: 'catalog.view' },
+      { to: 'hospitals', label: 'Hospital & blood bank directory', icon: MapIcon, permission: 'catalog.view' },
       { to: 'membership', label: 'Membership', icon: Crown, permission: 'membership.view' },
     ],
   },
@@ -83,7 +87,7 @@ export const NAV_GROUPS = [
     items: [
       { to: 'settings', label: 'Settings', icon: Settings, permission: 'settings.view' },
       { to: 'staff', label: 'Admin staff', icon: ShieldCheck, permission: 'staff.view' },
-      { to: 'roles', label: 'Roles & permissions', icon: ScrollText, permission: 'staff.view' },
+      { to: 'roles', label: 'Roles & permissions', icon: ScrollText, permission: ['staff.view', 'roles.write'] },
     ],
   },
 ]

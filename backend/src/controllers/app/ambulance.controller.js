@@ -1,6 +1,6 @@
 import AmbulanceBooking from '../../models/bookings/AmbulanceBooking.js'
 import { AmbulanceType, Hospital } from '../../models/catalog/index.js'
-import { bookingOut, cancelBooking, createBooking, estimateFare, retryDispatch, setPaymentMethod } from '../../services/dispatch.service.js'
+import { bookingOut, cancelBooking, createBooking, createSosBooking, estimateFare, retryDispatch, setPaymentMethod } from '../../services/dispatch.service.js'
 import { isPoint } from '../../services/geo.js'
 import { computeRoute, placeDetails } from '../../services/maps.service.js'
 import { getSetting } from '../../services/settings.service.js'
@@ -41,6 +41,18 @@ export async function estimate(req, res) {
 export async function create(req, res) {
   await ensureServiceOn()
   const booking = await createBooking({ customerId: req.user._id, input: req.body })
+  res.status(201).json({ success: true, data: bookingOut(booking, 'customer') })
+}
+
+/**
+ * POST /api/v1/app/ambulance/sos — the emergency button.
+ * One tap, no form: nearest emergency hospital as the destination and every
+ * free ambulance nearby alerted at once. Tapping again returns the trip that
+ * is already running instead of an error.
+ */
+export async function sos(req, res) {
+  await ensureServiceOn()
+  const booking = await createSosBooking({ customerId: req.user._id, ...req.body })
   res.status(201).json({ success: true, data: bookingOut(booking, 'customer') })
 }
 

@@ -6,6 +6,7 @@ import T from '../components/T';
 import { meApi } from '../api/me';
 import { AppBar, Avatar, EmptyState, SearchBox, SectionHeader, ServiceBadge } from '../components/ui';
 import { DuoIcon, Fade, LifelineMark, ProductThumb } from '../components/brand';
+import { SosButton } from '../components/SosButton';
 import { colors, radius, service, shadow } from '../theme';
 import { doctors, images, labItems, medicines, medTint } from '../data/catalog';
 import { appConfig, serviceOn, type AppBanner } from '../api/catalog';
@@ -231,7 +232,7 @@ export function HomeScreen({ navigation }: any) {
           {/* Main services */}
           <SectionHeader title="Our services" style={{ marginTop: 18 }} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, marginTop: 12 }}>
-            {serviceOn('doctor') ? <PhotoService title="Consult a doctor" sub="Clinic or video" img={images.svcDoctor} k="doctor" onPress={() => navigation.navigate('FindDoctor', {})} /> : null}
+            {serviceOn('ayushman') ? <PhotoService title="Hospitals" sub="Ayushman empanelled" img={images.svcHospital} k="hospital" onPress={() => navigation.navigate('HospitalHome')} /> : null}
             {serviceOn('medicine') ? <PhotoService title="Order medicines" sub="Upload prescription" img={images.svcMeds} k="medicine" onPress={() => navigation.navigate('MedicineStore')} /> : null}
             {serviceOn('lab') ? <PhotoService title="Lab tests" sub="Sample pickup at home" img={images.svcLab} k="lab" onPress={() => navigation.navigate('LabHome')} /> : null}
             {serviceOn('nursing') ? <PhotoService title="Nursing care" sub="Caretakers at home" img={images.svcNurse} k="nursing" onPress={() => navigation.navigate('NursingHome')} /> : null}
@@ -315,6 +316,9 @@ export function HomeScreen({ navigation }: any) {
             </View>
           ) : null}
 
+          {/* Emergency: one hold alerts every free ambulance nearby — no form, no hospital to pick. */}
+          {serviceOn('ambulance') ? <SosButton navigation={navigation} /> : null}
+
           {/* Popular checkups */}
           <SectionHeader title="Popular health checkups" action="See all" onAction={() => navigation.navigate('LabHome')} style={{ marginTop: 24 }} />
         </View>
@@ -350,7 +354,7 @@ export function HomeScreen({ navigation }: any) {
   );
 }
 
-function PhotoService({ title, sub, img, k, onPress }: { title: string; sub: string; img: ImageSourcePropType; k: 'doctor' | 'medicine' | 'lab' | 'nursing'; onPress: () => void }) {
+function PhotoService({ title, sub, img, k, onPress }: { title: string; sub: string; img: ImageSourcePropType; k: 'hospital' | 'medicine' | 'lab' | 'nursing'; onPress: () => void }) {
   const s = service[k];
   return (
     <Pressable

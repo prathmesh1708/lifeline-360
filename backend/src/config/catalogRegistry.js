@@ -34,6 +34,19 @@ const location = z
   .partial()
   .optional()
 const common = { code, active: z.boolean().default(true), sortOrder: z.coerce.number().int().min(0).max(99999).default(0) }
+/**
+ * A hospital's beds. A bare number is read as the total, so directory rows
+ * loaded from a spreadsheet (or seeded before free counts existed) still work;
+ * registered hospitals keep `available` and `icu` current from their panel.
+ */
+const beds = z.preprocess(
+  (v) => (v == null || v === '' ? { total: 0 } : typeof v === 'object' ? v : { total: v }),
+  z.object({
+    total: count,
+    available: count,
+    icu: count,
+  })
+)
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
 
 const priceNotAboveMrp = (v, ctx) => {
@@ -196,11 +209,18 @@ export const CATALOG = {
       address: text(300),
       location,
       phone: text(40),
-      beds: count,
+      beds: beds,
       specialities: strings(40),
       emergency24x7: z.boolean().default(false),
       bloodBank: z.boolean().default(false),
       ayushman: z.boolean().default(false),
+      ayushmanCode: text(40),
+      category: text(40),
+      pincode: text(10),
+      emergencyPhone: text(40),
+      accreditation: text(80),
+      about: text(1000),
+      accepting: z.boolean().optional(),
     }),
     searchFields: ['code', 'name', 'city', 'area', 'state'],
     filterFields: ['city', 'state', 'ayushman'],

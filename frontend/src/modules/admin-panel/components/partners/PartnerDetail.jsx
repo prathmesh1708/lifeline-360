@@ -4,7 +4,7 @@ import { useAdminAuth } from '../../context/AuthContext'
 import { partnersApi } from '../../services/adminApi'
 import { Alert, Badge, Btn, Field, Modal, Spinner, formatDateTime } from '../common/ui'
 
-export const ROLE_LABELS = { driver: 'Driver', vendor: 'Medicine vendor', caretaker: 'Nurse / caretaker', blood_bank: 'Blood bank', lab: 'Laboratory' }
+export const ROLE_LABELS = { driver: 'Driver', vendor: 'Medicine vendor', caretaker: 'Nurse / caretaker', blood_bank: 'Blood bank', lab: 'Laboratory', hospital: 'Hospital' }
 export const STATUS = {
   draft: ['Signing up', 'gray'],
   pending: ['Waiting for review', 'amber'],
@@ -19,7 +19,7 @@ const DOC_STATE = {
   rejected: ['Rejected', 'red'],
   expired: ['Expired', 'red'],
 }
-const WRITE = { driver: 'drivers.write', vendor: 'vendors.write', caretaker: 'caretakers.write', blood_bank: 'bloodBanks.write', lab: 'labs.write' }
+const WRITE = { driver: 'drivers.write', vendor: 'vendors.write', caretaker: 'caretakers.write', blood_bank: 'bloodBanks.write', lab: 'labs.write', hospital: 'hospitals.write' }
 
 export const StatusBadge = ({ status }) => <Badge tone={STATUS[status]?.[1]}>{STATUS[status]?.[0] ?? status}</Badge>
 
@@ -67,6 +67,25 @@ function profileRows(p) {
       ['Hours', d.opensAt ? `${d.opensAt} – ${d.closesAt}` : '—'],
       ['Home collection', d.homeCollection === false ? 'Paused' : `Within ${d.collectionRadiusKm ?? 10} km · ${d.slotCapacity ?? 10} bookings per slot`],
       ['Collection team', `${(d.collectors || []).length} collector(s)`],
+    ]
+  }
+  if (p.role === 'hospital') {
+    const loc = d.location?.lat != null ? `${d.location.lat}, ${d.location.lng}` : ''
+    const a = d.ayushman || {}
+    return [
+      ['Type', d.category || '—'],
+      ['Clinical establishment reg.', d.registrationNo || '—'],
+      ['PM-JAY empanelment', a.empanelled === false ? 'Not empanelled' : a.hospitalCode ? `Code ${a.hospitalCode}` : <span key="noayush" className="font-semibold text-danger">Code missing — ask the hospital to add it before approving.</span>],
+      ['Medical superintendent', d.inCharge || '—'],
+      ['Accreditation', d.accreditation || '—'],
+      ['Contact phone / email (public)', [d.phone, d.email].filter(Boolean).join(' · ') || '—'],
+      ['Emergency number', d.emergencyPhone || '—'],
+      ['Address', [d.address, p.area, p.city, d.state, d.pincode].filter(Boolean).join(', ') || '—'],
+      ['Map position', loc ? <a key="map" className="text-brand-700 underline" href={`https://www.google.com/maps?q=${loc}`} target="_blank" rel="noreferrer">{loc}</a> : '—'],
+      ['Specialities', join(d.specialities)],
+      ['Beds', d.bedCount ? `${d.bedCount} total` : '—'],
+      ['Emergency / blood bank', [d.emergency24x7 === false ? null : '24×7 emergency', d.bloodBank ? 'Has a blood bank' : null].filter(Boolean).join(' · ') || '—'],
+      ['Catalogue listing', d.hospitalCode ? `Live as ${d.hospitalCode}` : 'Created when approved'],
     ]
   }
   if (p.role === 'blood_bank') {

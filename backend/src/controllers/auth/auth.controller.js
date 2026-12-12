@@ -12,11 +12,11 @@ const blocked = () => new ApiError(403, 'Your account has been blocked. Contact 
 const accountsFor = (app, phone) => Promise.all(APP_ACCOUNT_ROLES[app].map((role) => accountModel(role).findOne({ phone })))
 
 /** Panels whose profile has a public contact phone that people may mistake for the login number. */
-const CONTACT_PHONE_ROLES = ['lab', 'blood_bank']
+const CONTACT_PHONE_ROLES = ['lab', 'blood_bank', 'hospital']
 
 /**
- * Signing in with a lab's / blood bank's *contact* number (the one patients
- * see) instead of its login number would silently start a second, empty
+ * Signing in with a lab's / blood bank's / hospital's *contact* number (the
+ * one patients see) instead of its login number would silently start a second, empty
  * registration. When the number is another partner's contact phone and this
  * login has nothing of its own yet, say which login to use instead. Runs after
  * the OTP check, so only the holder of that phone learns the hint.

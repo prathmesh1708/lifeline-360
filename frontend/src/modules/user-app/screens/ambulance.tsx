@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Easing, Modal, Pressable, ScrollView, StatusBar, View } from '@/modules/app-kit/rn';
+import { ActivityIndicator, Alert, Animated, Easing, Linking, Modal, Pressable, ScrollView, StatusBar, View } from '@/modules/app-kit/rn';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { ArrowLeft, Check, ChevronDown, Hospital, LocateFixed, MapPin, MessageSquare, Phone, Share2, ShieldCheck, Siren, Star, X, XCircle } from 'lucide-react';
 import T from '../components/T';
@@ -438,6 +438,8 @@ export function AmbulanceSearchingScreen({ navigation, route }: any) {
   const sync = useSyncLocal();
   const [noDriver, setNoDriver] = useState(false);
   const [busy, setBusy] = useState(false);
+  // An SOS from the emergency button reads differently: no booking was made, help is being called.
+  const [sos, setSos] = useState<boolean>(Boolean(local?.meta?.emergency));
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -453,6 +455,7 @@ export function AmbulanceSearchingScreen({ navigation, route }: any) {
       (b) => {
         if (local) sync(localId, b);
         setNoDriver(b.status === 'no_driver');
+        if (b.emergency) setSos(true);
         if (['accepted', 'arrived', 'on_board', 'reached'].includes(b.status)) navigation.replace('AmbulanceTracking', { id: localId });
         else if (b.status === 'completed') navigation.replace('TripComplete', { id: localId });
         else if (b.status === 'cancelled') navigation.goBack();
@@ -514,13 +517,22 @@ export function AmbulanceSearchingScreen({ navigation, route }: any) {
           <T size={14} color={colors.ink2} center style={{ marginTop: 8 }} lh={20}>Our team has been alerted. Try again, or call 112 if this is life-threatening.</T>
           <Button title="Try again" variant="danger" loading={busy} style={{ marginTop: 28, alignSelf: 'stretch' }} onPress={retry} />
         </>
+      ) : sos ? (
+        <>
+          <T w="extrabold" size={22} center style={{ marginTop: 20 }}>Help is on its way</T>
+          <T size={14} color={colors.ink2} center style={{ marginTop: 8 }} lh={20}>
+            Every free ambulance near you has been alerted — the first to accept comes straight to you. Stay on this screen.
+          </T>
+        </>
       ) : (
         <>
           <T w="extrabold" size={22} center style={{ marginTop: 20 }}>Finding the nearest ambulance</T>
           <T size={14} color={colors.ink2} center style={{ marginTop: 8 }} lh={20}>Alerting ambulances near you. This usually takes under a minute.</T>
         </>
       )}
-      <Button title="Cancel request" variant="ghost" disabled={busy} style={{ marginTop: noDriver ? 8 : 32, alignSelf: 'stretch' }} onPress={cancel} />
+      {/* Always within reach while we search: an app can fail, 112 should not have to wait for it. */}
+      <Button title="Call 112 now" variant="danger" style={{ marginTop: 24, alignSelf: 'stretch' }} onPress={() => Linking.openURL('tel:112')} />
+      <Button title="Cancel request" variant="ghost" disabled={busy} style={{ marginTop: 8, alignSelf: 'stretch' }} onPress={cancel} />
     </View>
   );
 }

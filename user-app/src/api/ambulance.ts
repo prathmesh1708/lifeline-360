@@ -16,6 +16,8 @@ export type AmbulanceBooking = {
   id: string;
   code: string;
   status: AmbulanceStatus;
+  /** Raised by the emergency button rather than the booking form. */
+  emergency?: boolean;
   ambulanceType: string;
   ambulanceTypeName: string;
   pickup: { address: string; landmark?: string; location?: LatLng };
@@ -52,6 +54,13 @@ export const ambulanceApi = {
     patient?: { name?: string; condition?: string };
     paymentMethod?: 'online' | 'cash';
   }) => api<{ data: AmbulanceBooking }>('POST', '/app/ambulance/bookings', body).then((r) => r.data),
+  /**
+   * The emergency button: no form, no choices. The server picks the ambulance
+   * type and the nearest emergency hospital and alerts every free ambulance
+   * near you at once. Tapping again returns the trip already running.
+   */
+  sos: (body: { location?: LatLng; address?: string; phone?: string }) =>
+    api<{ data: AmbulanceBooking }>('POST', '/app/ambulance/sos', body).then((r) => r.data),
   list: () => api<{ data: AmbulanceBooking[] }>('GET', '/app/ambulance/bookings').then((r) => r.data),
   get: (id: string) => api<{ data: AmbulanceBooking }>('GET', `/app/ambulance/bookings/${id}`).then((r) => r.data),
   cancel: (id: string, reason = '') => api<{ data: AmbulanceBooking }>('POST', `/app/ambulance/bookings/${id}/cancel`, { reason }).then((r) => r.data),
@@ -118,6 +127,17 @@ export function followBooking(id: string, onBooking: (b: AmbulanceBooking) => vo
 }
 
 /* ---------------------------------------------------------------- GPS */
+
+/**
+ * A location fix for the emergency button. Never waits longer than `timeout` —
+ * an SOS goes out with whatever we have, and the address fills in afterwards.
+ */
+export async function quickLocation(timeout = 2500): Promise<LatLng | null> {
+  return Promise.race([
+    currentLocation(),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), timeout)),
+  ]);
+}
 
 /** One location fix for the pickup point. Resolves null if refused or unavailable (booking still works). */
 export async function currentLocation(): Promise<LatLng | null> {

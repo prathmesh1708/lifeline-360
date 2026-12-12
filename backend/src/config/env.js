@@ -71,8 +71,33 @@ export const env = {
   },
 
   sms: {
-    /** 'console' | 'msg91' | 'twilio' */
+    /** 'console' | 'smsindiahub' | 'msg91' | 'twilio' */
     provider: (process.env.SMS_PROVIDER || 'console').toLowerCase(),
+    /**
+     * SMSIndiaHub (cloud.smsindiahub.in) — the live provider for this project.
+     * The message body must match the DLT-approved template character for
+     * character, or the operator drops it with ErrorCode 024 (template
+     * mismatch). Placeholders {brand}, {company}, {otp} and {sender} fill the
+     * three ##var## fields and the sender-id suffix of the approved template.
+     */
+    smsindiahub: {
+      apiKey: process.env.SMSINDIAHUB_API_KEY || '',
+      senderId: process.env.SMSINDIAHUB_SENDER_ID || '',
+      /** 'Trans' for OTP / transactional, 'Promo' for marketing. */
+      channel: process.env.SMSINDIAHUB_CHANNEL || 'Trans',
+      /** 0 = plain GSM text, 8 = Unicode. */
+      dcs: process.env.SMSINDIAHUB_DCS || '0',
+      route: process.env.SMSINDIAHUB_ROUTE || '',
+      /** DLT principal-entity id (the DLT-EntityId on the Manage SenderId page). */
+      peId: process.env.SMSINDIAHUB_PE_ID || '',
+      /** DLT template id of the approved OTP template. */
+      dltTemplateId: process.env.SMSINDIAHUB_DLT_TEMPLATE_ID || '',
+      brand: process.env.SMSINDIAHUB_BRAND || 'Lifeline 360',
+      company: process.env.SMSINDIAHUB_COMPANY || 'Lifeline 360',
+      otpTemplate:
+        process.env.SMSINDIAHUB_OTP_TEMPLATE ||
+        'Welcome to {brand}, powered by {company}. Your OTP for registration {otp}. This OTP is valid for 10 minutes. Please do not share it with anyone.{sender}',
+    },
     msg91: {
       authKey: process.env.MSG91_AUTH_KEY || '',
       otpTemplateId: process.env.MSG91_OTP_TEMPLATE_ID || '',
@@ -167,6 +192,12 @@ export const env = {
     googleApiKey: process.env.GOOGLE_MAPS_API_KEY || '',
   },
 
+  /** Reading prescription photos with Claude (vision). Empty key = pharmacists read them by hand. */
+  rx: {
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
+    model: process.env.RX_READ_MODEL || 'claude-opus-5-5',
+  },
+
   rateLimit: {
     windowMs: toInt(process.env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
     /** Submissions per IP per window. The legacy PHP allowed 1 per 300s. */
@@ -197,7 +228,10 @@ export function assertProductionConfig() {
   const problems = []
   if (env.auth.accessSecret.startsWith('dev_') || env.auth.accessSecret.length < 32) problems.push('JWT_ACCESS_SECRET must be a long random value (32+ characters).')
   if (env.auth.encryptionKey.startsWith('dev_') || env.auth.encryptionKey.length < 32) problems.push('ENCRYPTION_KEY must be a long random value (32+ characters).')
-  if (env.sms.provider === 'console') problems.push('SMS_PROVIDER is "console" — OTPs would be written to the server log. Use msg91 or twilio.')
+  if (env.sms.provider === 'console') problems.push('SMS_PROVIDER is "console" — OTPs would be written to the server log. Use smsindiahub, msg91 or twilio.')
+  if (env.sms.provider === 'smsindiahub' && !(env.sms.smsindiahub.apiKey && env.sms.smsindiahub.senderId))
+    problems.push('SMS_PROVIDER is "smsindiahub" but SMSINDIAHUB_API_KEY / SMSINDIAHUB_SENDER_ID are missing.')
+  if (env.otp.fixedForAll) problems.push('OTP_FIXED_FOR_ALL=true accepts one fixed code for every number — anyone could sign in as anyone.')
   if (env.payments.provider === 'mock') problems.push('PAYMENT_PROVIDER is "mock" — set razorpay with live keys.')
   if (env.otp.devCode && !env.otp.testPhones.length) problems.push('OTP_DEV_CODE is set without OTP_TEST_PHONES — remove it in production.')
   if (/localhost|127\.0\.0\.1/.test(env.mongodbUri)) problems.push('MONGODB_URI points at a local database.')
@@ -223,6 +257,22 @@ export function reportConfigWarnings() {
 
   if (env.sms.provider === 'console') {
     warnings.push('SMS_PROVIDER is "console" — OTPs are printed to this log, not texted.')
+  }
+
+  if (env.sms.provider === 'smsindiahub') {
+    const { apiKey, senderId, dltTemplateId, peId } = env.sms.smsindiahub
+    if (!apiKey) warnings.push('SMSINDIAHUB_API_KEY is empty — OTP texts will fail.')
+    if (!senderId) warnings.push('SMSINDIAHUB_SENDER_ID is empty — OTP texts will fail.')
+    if (!dltTemplateId || !peId) {
+      warnings.push('SMSINDIAHUB_DLT_TEMPLATE_ID / SMSINDIAHUB_PE_ID are not both set — operators may reject the text (DLT scrubbing).')
+    }
+    if (env.otp.ttlSeconds !== 600) {
+      warnings.push(`OTP_TTL_SECONDS is ${env.otp.ttlSeconds} but the approved DLT template says the code is valid for 10 minutes — set 600 so the text matches.`)
+    }
+  }
+
+  if (env.otp.fixedForAll) {
+    warnings.push('OTP_FIXED_FOR_ALL=true — every number accepts OTP_DEV_CODE and no text is sent. Turn it off to text real codes.')
   }
 
   if (env.payments.provider === 'mock') {

@@ -13,10 +13,17 @@ import ImageInput from '../common/ImageInput'
  * Table + add/edit dialog for one catalogue list, driven by a field config
  * (see catalogConfig.js). Field types:
  *   text, textarea, number, money, boolean, select (options or ref), tags (comma list),
- *   lines (one per line), image, color, location (lat/lng), stock (blood groups), packages (rows)
+ *   lines (one per line), image, color, location (lat/lng), stock (blood groups),
+ *   beds (hospital bed counts), packages (rows)
  */
 
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
+/** A hospital's bed counts, in the order they read (models/catalog Hospital.beds). */
+export const BED_FIELDS = [
+  { key: 'total', label: 'Beds in total', hint: 'Sanctioned' },
+  { key: 'available', label: 'Free now', hint: 'Patients see this' },
+  { key: 'icu', label: 'Free ICU', hint: 'Of the free beds' },
+]
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
 
 const blankFor = (f) => {
@@ -25,7 +32,20 @@ const blankFor = (f) => {
     case 'boolean': return false
     case 'number': case 'money': return ''
     case 'location': return { lat: '', lng: '' }
+    case 'beds':
+      return (
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium text-ink-700">{f.label}</legend>
+          <div className="grid grid-cols-3 gap-3">
+            {BED_FIELDS.map((b) => (
+              <Field key={b.key} label={b.label} type="number" min={0} value={value[b.key]} onChange={(e) => onChange({ ...value, [b.key]: e.target.value })} error={errors[`${f.key}.${b.key}`]} hint={b.hint} />
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-ink-500">Hospitals with their own panel keep the free counts up to date themselves — edit these only to correct them.</p>
+        </fieldset>
+      )
     case 'stock': return Object.fromEntries(BLOOD_GROUPS.map((g) => [g, 0]))
+    case 'beds': return Object.fromEntries(BED_FIELDS.map((b) => [b.key, 0]))
     case 'packages': return [{ code: 'p1', label: '', price: '', note: '' }]
     default: return ''
   }
@@ -37,7 +57,7 @@ const toFormValue = (f, v) => {
   if (f.type === 'tags') return v.join(', ')
   if (f.type === 'lines') return v.join('\n')
   if (f.type === 'location') return { lat: v.lat ?? '', lng: v.lng ?? '' }
-  if (f.type === 'stock') return { ...blankFor(f), ...v }
+  if (f.type === 'stock' || f.type === 'beds') return { ...blankFor(f), ...v }
   return v
 }
 

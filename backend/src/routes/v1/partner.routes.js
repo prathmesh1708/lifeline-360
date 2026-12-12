@@ -10,12 +10,13 @@ import { validate } from '../../middleware/validate.js'
 import { deliveredSchema, storeStatusSchema, vendorAcceptSchema, vendorItemSchema, vendorMedicineSchema, vendorRejectSchema } from '../../validation/medicineSchemas.js'
 
 /**
- * Driver app and Partner app (vendor / caretaker): profile, bank, KYC documents.
+ * Driver app, Partner app (vendor / caretaker) and the Blood Bank, Laboratory
+ * and Hospital panels: profile, bank, KYC documents.
  * Mounted at /api/v1/partner. The role comes from the app the person signed in to.
  */
 const router = Router()
 
-router.use(protect, requireRole('driver', 'vendor', 'caretaker', 'blood_bank', 'lab'))
+router.use(protect, requireRole('driver', 'vendor', 'caretaker', 'blood_bank', 'lab', 'hospital'))
 router.get('/me', partner.me)
 router.put('/profile', partner.updateProfile)
 router.put('/profile/draft', partner.saveDraft)

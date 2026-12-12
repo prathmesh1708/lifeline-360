@@ -20,12 +20,13 @@ import EnquiriesPage from './pages/enquiries/EnquiriesPage'
 import { CatalogPage, HospitalsPage, MembershipPage } from './pages/catalog/CatalogTabsPage'
 import { KycQueuePage, PartnersPage } from './pages/partners/PartnerPages'
 import { BookingsPage, LiveOperationsPage } from './pages/operations/OperationsPages'
+import { EmergencyPage } from './pages/operations/EmergencyPage'
 import { OffersPage, PaymentsPage, PricingPage } from './pages/finance/FinancePages'
 import ComingSoonPage from './pages/placeholder/ComingSoonPage'
 import NotificationsPage from './pages/engagement/NotificationsPage'
 import SupportPage from './pages/engagement/SupportPage'
 import ReportsPage from './pages/reports/ReportsPage'
-import { BloodBanksPage, LabsPage } from './pages/panels/PartnerPanels'
+import { BloodBanksPage, HospitalPartnersPage, LabsPage } from './pages/panels/PartnerPanels'
 import ForbiddenPage from './pages/placeholder/ForbiddenPage'
 
 function RequireAuth({ children }) {
@@ -69,7 +70,7 @@ export default function AdminRoutes() {
           <Route path="dashboard" element={<Can permission="dashboard.view"><DashboardPage /></Can>} />
           <Route path="users" element={<Can permission="users.view"><UsersPage /></Can>} />
           <Route path="staff" element={<Can permission="staff.view"><StaffPage /></Can>} />
-          <Route path="roles" element={<Can permission="staff.view"><RolesPage /></Can>} />
+          <Route path="roles" element={<Can permission={['staff.view', 'roles.write']}><RolesPage /></Can>} />
           <Route path="audit-log" element={<Can permission="audit.view"><AuditLogPage /></Can>} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="settings" element={<Can permission="settings.view"><SettingsPage /></Can>} />
@@ -82,6 +83,7 @@ export default function AdminRoutes() {
           <Route path="membership" element={<Can permission="membership.view"><MembershipPage /></Can>} />
           <Route path="kyc" element={<Can permission="kyc.view"><KycQueuePage /></Can>} />
           <Route path="operations" element={<Can permission="operations.view"><LiveOperationsPage /></Can>} />
+          <Route path="emergency" element={<Can permission="operations.view"><EmergencyPage /></Can>} />
           <Route path="bookings" element={<Can permission="bookings.view"><BookingsPage /></Can>} />
           <Route path="pricing" element={<Can permission="pricing.view"><PricingPage /></Can>} />
           <Route path="payments" element={<Can permission="payments.view"><PaymentsPage /></Can>} />
@@ -91,6 +93,7 @@ export default function AdminRoutes() {
           <Route path="reports" element={<Can permission="reports.view"><ReportsPage /></Can>} />
           <Route path="labs" element={<Can permission="labs.view"><LabsPage /></Can>} />
           <Route path="blood-banks" element={<Can permission="bloodBanks.view"><BloodBanksPage /></Can>} />
+          <Route path="hospitals-partners" element={<Can permission="hospitals.view"><HospitalPartnersPage /></Can>} />
           <Route path="drivers" element={<Can permission="drivers.view"><PartnersPage key="driver" role="driver" title="Drivers & fleet" description="Ambulance drivers and their vehicles. Open one to see documents, or to suspend or reinstate." /></Can>} />
           <Route path="vendors" element={<Can permission="vendors.view"><PartnersPage key="vendor" role="vendor" title="Medicine vendors" description="Pharmacies selling through Lifeline 360." /></Can>} />
           <Route path="caretakers" element={<Can permission="caretakers.view"><PartnersPage key="caretaker" role="caretaker" title="Nurses & caretakers" description="Home nursing and caretaker partners." /></Can>} />

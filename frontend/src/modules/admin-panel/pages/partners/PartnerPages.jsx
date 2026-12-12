@@ -7,8 +7,11 @@ import { useEditor } from '../../hooks/useEditor'
 import { DataTable, SearchBox } from '../../components/common/DataTable'
 import { Alert, Badge, Btn, Field, Modal, PageHeader, Switch, Tabs, formatDateTime } from '../../components/common/ui'
 import PartnerDetail, { ROLE_LABELS, STATUS, StatusBadge } from '../../components/partners/PartnerDetail'
+import AyushmanCards from '../../components/partners/AyushmanCards'
 
 const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))
+/** Document types are also set up for customers — that is where the Ayushman card is defined. */
+const DOC_TYPE_OPTIONS = [...ROLE_OPTIONS, { value: 'customer', label: 'Customer (Ayushman card)' }]
 
 /** Extra column per role: what identifies them at a glance. */
 const roleSummary = (p) => {
@@ -16,6 +19,7 @@ const roleSummary = (p) => {
   if (p.role === 'driver') return d.vehicle?.plate ? `${d.vehicle.type?.toUpperCase()} · ${d.vehicle.plate}` : '—'
   if (p.role === 'vendor') return d.ownerName ? `Owner: ${d.ownerName}` : '—'
   if (p.role === 'blood_bank') return d.licenceNo ? `Licence ${d.licenceNo}` : '—'
+  if (p.role === 'hospital') return d.registrationNo ? `Reg. ${d.registrationNo}${d.ayushman?.hospitalCode ? ` · PM-JAY ${d.ayushman.hospitalCode}` : ''}` : '—'
   if (p.role === 'lab') return d.registrationNo ? `Reg. ${d.registrationNo}${d.accreditation ? ` · NABL ${d.accreditation}` : ''}` : '—'
   return d.title || '—'
 }
@@ -134,7 +138,7 @@ function DocTypesManager() {
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <select aria-label="Partner type" className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm" value={role} onChange={(e) => setRole(e.target.value)}>
-          {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}s</option>)}
+          {DOC_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.value === 'customer' ? o.label : `${o.label}s`}</option>)}
         </select>
         {canWrite ? <Btn icon={Plus} onClick={() => ed.openNew()}>Add document</Btn> : null}
       </div>
@@ -150,7 +154,7 @@ function DocTypesManager() {
           <Alert>{Object.keys(ed.errors).length ? '' : ed.message}</Alert>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="For" as="select" value={ed.form.role} onChange={ed.set('role')} disabled={Boolean(ed.editing)}>
-              {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}s</option>)}
+              {DOC_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.value === 'customer' ? o.label : `${o.label}s`}</option>)}
             </Field>
             <Field label="Code" value={ed.form.code} onChange={ed.set('code')} error={ed.errors.code} hint="Short permanent id, e.g. fitness" disabled={Boolean(ed.editing)} />
           </div>
@@ -175,23 +179,29 @@ function DocTypesManager() {
   )
 }
 
-/** KYC queue: everything waiting for review across drivers, vendors and caretakers. */
+/** KYC queue: partners waiting for review, plus customers' Ayushman cards. */
 export function KycQueuePage() {
   const [tab, setTab] = useState('pending')
   return (
     <>
-      <PageHeader title="KYC queue" description="Check partners’ documents. Approve each document, then approve the partner — they can start work straight away." />
+      <PageHeader
+        title="KYC queue"
+        description="Check partners’ documents, then approve the partner — they can start work straight away. Customers’ Ayushman cards are verified here too; what is asked for is set in Document types."
+      />
       <Tabs
         value={tab}
         onChange={setTab}
         tabs={[
           { key: 'pending', label: 'Waiting for review' },
           { key: 'rejected', label: 'Sent back' },
+          { key: 'ayushman', label: 'Ayushman cards' },
           { key: 'types', label: 'Document types' },
         ]}
       />
       {tab === 'types' ? (
         <DocTypesManager />
+      ) : tab === 'ayushman' ? (
+        <AyushmanCards />
       ) : (
         <PartnerTable key={tab} params={{ status: tab }} showRole empty={tab === 'pending' ? 'Nothing to review. 🎉' : 'Nobody is fixing documents right now.'} />
       )}

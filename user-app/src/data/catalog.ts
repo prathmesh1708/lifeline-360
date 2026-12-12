@@ -14,6 +14,7 @@ export const images = {
   svcMeds: require('../assets/images/svc-meds.jpg'),
   svcLab: require('../assets/images/svc-lab.jpg'),
   svcNurse: require('../assets/images/svc-nurse.jpg'),
+  svcHospital: require('../assets/images/svc-hospital.jpg'),
   logo: require('../assets/images/logo-mark.png'),
 };
 

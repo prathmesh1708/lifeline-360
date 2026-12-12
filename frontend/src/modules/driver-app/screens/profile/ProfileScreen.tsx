@@ -66,7 +66,7 @@ export default function ProfileScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Star size={13} color={colors.amber} fill={colors.amber} />
                 <T w="bold" size={12}>
-                  {profile.rating}
+                  {profile.rating ? profile.rating.toFixed(1) : 'New'}
                 </T>
               </View>
               <T size={12} color={colors.muted}>

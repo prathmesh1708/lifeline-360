@@ -31,7 +31,9 @@ export type ServerTrip = {
   paymentCollected?: boolean;
   createdAt: string;
   timeline?: { status: string; at: string }[];
-  offer?: { expiresAt: string; seconds: number; distanceToPickupKm: number | null; etaMinutes: number | null };
+  offer?: { expiresAt: string; seconds: number; distanceToPickupKm: number | null; etaMinutes: number | null; sos?: boolean };
+  /** Raised by the customer's emergency button rather than the booking form. */
+  emergency?: boolean;
   tripRoute?: RouteInfo | null;
   liveRoute?: (RouteInfo & { leg: 'to_pickup' | 'to_hospital' }) | null;
   /** ETA to the current target from the live route. */
@@ -48,6 +50,8 @@ export const driverApi = {
   sendLocation: (loc: { lat: number; lng: number; heading?: number; accuracy?: number }) => api('POST', '/driver/location', loc),
   accept: (id: string) => api<{ data: ServerTrip }>('POST', `/driver/offers/${id}/accept`).then((r) => r.data),
   decline: (id: string, reason?: string) => api('POST', `/driver/offers/${id}/decline`, { reason: reason || '' }),
+  /** An SOS leaves with the nearest emergency hospital; set the real destination once you know. */
+  setHospital: (id: string, hospital: string) => api<{ data: ServerTrip }>('POST', `/driver/trips/${id}/hospital`, { hospital }).then((r) => r.data),
   advance: (id: string, paymentCollected?: boolean) =>
     api<{ data: ServerTrip }>('POST', `/driver/trips/${id}/advance`, paymentCollected === undefined ? {} : { paymentCollected }).then((r) => r.data),
   trips: () => api<{ data: ServerTrip[] }>('GET', '/driver/trips').then((r) => r.data),
@@ -62,7 +66,7 @@ export function toEmergencyRequest(t: ServerTrip): EmergencyRequest {
   return {
     id: t.id,
     bookingCode: t.code,
-    severity: SEVERITY[t.ambulanceType] ?? 'Urgent',
+    severity: t.emergency ? 'Critical' : SEVERITY[t.ambulanceType] ?? 'Urgent',
     patientName: t.patient?.name || 'Patient',
     patientAge: t.patient?.age ?? 0,
     patientGender: t.patient?.gender === 'Female' ? 'Female' : 'Male',
@@ -81,6 +85,7 @@ export function toEmergencyRequest(t: ServerTrip): EmergencyRequest {
     serviceType: t.ambulanceTypeName || t.ambulanceType,
     createdAt: Date.parse(t.createdAt) || Date.now(),
     expiresAt: t.offer?.expiresAt ? Date.parse(t.offer.expiresAt) : undefined,
+    sos: Boolean(t.offer?.sos || t.emergency),
     pickupLocation: t.pickup?.location,
     hospitalLocation: t.hospital?.location,
     tripRoute: t.tripRoute?.polyline ?? null,

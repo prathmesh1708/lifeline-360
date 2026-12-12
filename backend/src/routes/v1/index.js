@@ -8,6 +8,7 @@ import driverRoutes from './driver.routes.js'
 import meRoutes from './me.routes.js'
 import bloodbankRoutes from './bloodbank.routes.js'
 import labRoutes from './lab.routes.js'
+import hospitalRoutes from './hospital.routes.js'
 import mapsRoutes from './maps.routes.js'
 
 /**
@@ -19,6 +20,7 @@ import mapsRoutes from './maps.routes.js'
  *   /driver   Driver app: online status, location, offers, trips
  *   /bloodbank  Blood Bank panel: availability, stock, requests
  *   /lab      Laboratory panel: tests & packages, collections, reports, payments
+ *   /hospital   Hospital panel: beds, availability, Ayushman admission requests
  *   /maps     Google Maps proxy for the apps: places, geocoding, routes
  */
 const router = Router()
@@ -31,6 +33,7 @@ router.use('/driver', driverRoutes)
 router.use('/me', meRoutes)
 router.use('/bloodbank', bloodbankRoutes)
 router.use('/lab', labRoutes)
+router.use('/hospital', hospitalRoutes)
 router.use('/maps', mapsRoutes)
 router.use('/admin', adminRoutes)
 

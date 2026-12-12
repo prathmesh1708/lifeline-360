@@ -41,6 +41,9 @@ const childEnv = {
   MONGODB_URI: uri,
   PORT: port,
   OTP_DEV_CODE: '123456',
+  OTP_FIXED_FOR_ALL: 'false',
+  // Never hit the real SMS gateway from a test run.
+  SMS_PROVIDER: 'console',
   CLIENT_URL: 'http://localhost:5199',
   PAYMENT_PROVIDER: 'mock',
   PUSH_PROVIDER: 'none',
@@ -90,7 +93,7 @@ for (let i = 0; i < 60; i++) {
 
 // Order matters a little: KYC needs an empty review queue; payments counts online payments (dispatch only adds cash ones)
 // and leaves a driver online, so dispatch goes first.
-const ORDER = ['p1', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9a', 'p9b', 'p10', 'p12', 'p13', 'p14']
+const ORDER = ['p1', 'p4', 'p5', 'p5b', 'p6', 'p7', 'p7b', 'p8', 'p9a', 'p9b', 'p10', 'p12', 'p13', 'p14', 'p15']
 const only = process.argv.slice(2)
 const suites = readdirSync(path.join(here, 'api'))
   .filter((f) => f.endsWith('.test.mjs') && (!only.length || only.some((o) => f.includes(o))))

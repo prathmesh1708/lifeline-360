@@ -30,6 +30,7 @@ import * as finance from '../../../controllers/admin/finance.controller.js'
 import { adjustmentSchema, commissionRuleSchema, couponSchema, payoutCreateSchema, payoutPaidSchema, refundSchema } from '../../../validation/financeSchemas.js'
 import { adminAssignSchema, requiredReasonSchema } from '../../../validation/bookingSchemas.js'
 import { docTypeSchema, reviewDocSchema, reviewPartnerSchema } from '../../../validation/partnerSchemas.js'
+import { bedsSchema, hospitalRespondSchema, reviewCardSchema } from '../../../validation/hospitalSchemas.js'
 
 /**
  * Master Admin API. Mounted at /api/v1/admin. Everything except /auth needs a
@@ -49,8 +50,12 @@ router.post('/staff', can('staff.write'), validate(createStaffSchema), staff.cre
 router.patch('/staff/:id', can('staff.write'), validate(updateStaffSchema), staff.update)
 router.delete('/staff/:id', can('staff.write'), staff.remove)
 
-router.get('/roles/permissions', can('staff.view'), roles.permissions)
-router.get('/roles', can('staff.view'), roles.list)
+const canReadRoles = (req, res, next) =>
+  hasPermission(req.admin, 'staff.view') || hasPermission(req.admin, 'roles.write')
+    ? next()
+    : can('roles.write')(req, res, next)
+router.get('/roles/permissions', canReadRoles, roles.permissions)
+router.get('/roles', canReadRoles, roles.list)
 router.post('/roles', can('roles.write'), validate(roleSchema), roles.create)
 router.put('/roles/:id', can('roles.write'), validate(roleSchema), roles.update)
 router.delete('/roles/:id', can('roles.write'), roles.remove)
@@ -98,6 +103,10 @@ router.get('/partners/:id', partners.getOne)
 router.post('/partners/:id/review', validate(reviewPartnerSchema), partners.review)
 router.post('/partners/:id/documents/:type/review', can('kyc.approve'), validate(reviewDocSchema), partners.reviewDocument)
 router.get('/files/:id', partners.file)
+// Ayushman (PM-JAY) cards customers uploaded — same reviewers as the KYC queue.
+router.get('/ayushman', can('kyc.view'), partners.listCards)
+router.get('/ayushman/:id', can('kyc.view'), partners.getCard)
+router.post('/ayushman/:id/review', can('kyc.approve'), validate(reviewCardSchema), partners.reviewCard)
 router.get('/kyc-doc-types', can('kyc.view'), partners.docTypes.list)
 router.post('/kyc-doc-types', can('kyc.approve'), validate(docTypeSchema), partners.docTypes.create)
 router.put('/kyc-doc-types/:id', can('kyc.approve'), validate(docTypeSchema), partners.docTypes.update)
@@ -105,6 +114,7 @@ router.delete('/kyc-doc-types/:id', can('kyc.approve'), partners.docTypes.remove
 
 // --- Phase 5: ambulance dispatch ---
 router.get('/operations/live', can('operations.view'), operations.live)
+router.get('/operations/emergency', can('operations.view'), operations.emergency)
 router.get('/bookings/ambulance', can('bookings.view'), operations.list)
 router.get('/bookings/ambulance/:id', can('bookings.view'), operations.getOne)
 router.post('/bookings/ambulance/:id/assign', can('operations.dispatch'), validate(adminAssignSchema), operations.assign)
@@ -127,6 +137,9 @@ router.get('/bookings/blood/:id', can('bookings.view'), operations.getBlood)
 router.post('/bookings/blood/:id/respond', can('bookings.write'), validate(bloodRespondSchema), operations.respondBlood)
 router.post('/bookings/blood/:id/collected', can('bookings.write'), operations.collectedBloodAdmin)
 router.post('/bookings/blood/:id/cancel', can('bookings.write'), validate(requiredReasonSchema), operations.cancelBloodAdmin)
+router.get('/bookings/hospital', can('bookings.view'), operations.listHospital)
+router.get('/bookings/hospital/:id', can('bookings.view'), operations.getHospital)
+router.post('/bookings/hospital/:id/cancel', can('bookings.write'), validate(requiredReasonSchema), operations.cancelHospitalAdmin)
 // --- Phase 10: notifications, support, reports ---
 router.get('/notification-templates', can('notifications.view'), notifications.templates)
 router.put('/notification-templates/:key', can('notifications.send'), validate(templateSchema), notifications.updateTemplate)
@@ -151,6 +164,14 @@ router.post('/panel/blood/requests/:id/respond', ...bloodPanel, validate(bloodRe
 router.post('/panel/blood/requests/:id/collected', ...bloodPanel, panel.bloodCollected)
 router.get('/panel/blood/stock', ...bloodPanel, panel.stock)
 router.put('/panel/blood/stock', ...bloodPanel, validate(bloodStockSchema), panel.updateStock)
+const hospitalPanel = [can('hospitals.write'), panel.requireScope('hospital')]
+router.get('/panel/hospital/requests', ...hospitalPanel, panel.hospitalRequests)
+router.get('/panel/hospital/requests/:id', ...hospitalPanel, panel.hospitalRequest)
+router.post('/panel/hospital/requests/:id/respond', ...hospitalPanel, validate(hospitalRespondSchema), panel.hospitalRespond)
+router.post('/panel/hospital/requests/:id/admitted', ...hospitalPanel, panel.hospitalAdmitted)
+router.post('/panel/hospital/requests/:id/complete', ...hospitalPanel, panel.hospitalCompleted)
+router.get('/panel/hospital/beds', ...hospitalPanel, panel.beds)
+router.put('/panel/hospital/beds', ...hospitalPanel, validate(bedsSchema), panel.updateBeds)
 const labPanel = [can('labs.write'), panel.requireScope('lab')]
 router.get('/panel/lab/bookings', ...labPanel, panel.labBookings)
 router.get('/panel/lab/bookings/:id', ...labPanel, panel.labBooking)

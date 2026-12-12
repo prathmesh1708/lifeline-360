@@ -51,6 +51,8 @@ export interface EmergencyRequest {
   createdAt: number;
   /** When the server stops waiting for this driver (live offers only). */
   expiresAt?: number;
+  /** An SOS from the customer's emergency button: every free ambulance nearby sees it, first to accept takes it. */
+  sos?: boolean;
   pickupLocation?: { lat: number; lng: number };
   hospitalLocation?: { lat: number; lng: number };
   /** Pickup → hospital road route (encoded polyline). */

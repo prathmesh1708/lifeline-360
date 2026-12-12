@@ -1,6 +1,6 @@
 import { api } from './client';
 import { API_URL } from './config';
-import type { Category, Medicine, OrderItem, OrderStatus, VendorOrder } from '../store/types';
+import type { Category, Medicine, OrderItem, OrderStatus, RxReadLine, VendorOrder } from '../store/types';
 
 /**
  * Pharmacy endpoints (/api/v1/partner/vendor, Phase 7): store open/closed,
@@ -16,6 +16,7 @@ export type ServerOrder = {
   items: ServerItem[];
   needsPrescription: boolean;
   hasPrescription: boolean;
+  prescriptionRead: { status: 'pending' | 'done' | 'failed' | 'off'; doctor: string; lines: RxReadLine[] } | null;
   paymentMethod: 'cod' | 'online';
   totals: { items: number; deliveryFee: number; total: number; commission?: number; commissionPercent?: number; vendorShare?: number };
   payment: { status: 'due' | 'paid'; method?: 'online' | 'cash'; amount?: number } | null;
@@ -74,11 +75,15 @@ export function orderFromServer(o: ServerOrder): VendorOrder {
     items,
     prescription: o.hasPrescription
       ? {
-          doctor: 'Prescription photo',
+          doctor: o.prescriptionRead?.doctor || 'Prescription photo',
           clinic: 'Uploaded by the customer',
           date: '',
-          lines: o.items.filter((i) => i.rx).map((i) => `${i.name} × ${i.qty}`),
+          lines: o.prescriptionRead?.lines?.length
+            ? o.prescriptionRead.lines.map((l) => [l.text, l.dosage, l.days ? `${l.days} days` : ''].filter(Boolean).join(' · '))
+            : o.items.filter((i) => i.rx).map((i) => `${i.name} × ${i.qty}`),
           imageUrl: prescriptionUrl(o.id),
+          readStatus: o.prescriptionRead?.status,
+          read: o.prescriptionRead?.lines ?? [],
         }
       : undefined,
     payment: o.paymentMethod === 'cod' ? 'Cash on delivery' : 'Paid online',

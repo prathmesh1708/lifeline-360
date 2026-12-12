@@ -13,7 +13,7 @@ const ticketSchema = new Schema(
     // The login account that opened it, in the collection named by `account`.
     user: { type: Schema.Types.ObjectId, ref: refByRoleField('account'), required: true },
     account: { type: String, enum: APP_ROLES, default: 'customer' },
-    app: { type: String, enum: ['user', 'driver', 'partner', 'bloodbank', 'lab'], required: true },
+    app: { type: String, enum: ['user', 'driver', 'partner', 'bloodbank', 'lab', 'hospital'], required: true },
     category: { type: String, enum: TICKET_CATEGORIES, default: 'other' },
     subject: { type: String, required: true },
     booking: { service: String, id: String, code: String },

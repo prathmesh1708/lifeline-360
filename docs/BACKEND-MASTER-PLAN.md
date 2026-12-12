@@ -181,10 +181,10 @@ Derived from the screens and types already in the codebase.
 | 4 | **Drivers & Fleet** | Drivers, vehicles, ambulance equipment, online status, trips, earnings, suspend | Driver app |
 | 5 | **Partners — Medicine Vendors** | Stores, licences, hours, delivery radius, catalogue overrides, orders, ratings | Partner app |
 | 6 | **Partners — Nurses / Caretakers** | Profiles, skills, languages, schedules, services & rates, bookings, reviews | Partner app, User app |
-| 7 | **KYC Queue** | One queue for drivers, vendors, caretakers (later labs, blood banks): view docs, approve / reject with reason, expiry tracking; **KYC document types are configurable per role** | Driver, Partner |
-| 8 | **Bookings & Orders** | Tabs: Ambulance · Medicine · Lab · Nursing · Doctor · Blood. Status timeline, cancel, refund, reassign | All |
+| 7 | **KYC Queue** | One queue for drivers, vendors, caretakers, labs, blood banks and hospitals: view docs, approve / reject with reason, expiry tracking; **KYC document types are configurable per role**, including the customer's Ayushman card, reviewed in its own tab | Driver, Partner, Hospital, User |
+| 8 | **Bookings & Orders** | Tabs: Ambulance · Medicine · Lab · Nursing · Doctor · Blood · Hospital. Status timeline, cancel, refund, reassign | All |
 | 9 | **Catalogue** | Service categories (the 6 services on the site/app), doctors & specialties, medicines & categories, lab tests & packages & slots, nursing services & packages, ambulance types & fares | User app, Website, Partner |
-| 10 | **Hospitals & Blood Banks** | Hospitals (incl. Ayushman empanelled, map coords), blood banks, stock by group/component | Website, User app |
+| 10 | **Hospitals & Blood Banks** | Hospitals (Ayushman empanelled, map coords, beds; registered ones run their own panel), blood banks, stock by group/component | Website, User app |
 | 11 | **Membership** | Plans (monthly/annual, price, benefits, family size), members, renewals, card design text | Website, User app |
 | 12 | **Pricing & Commission** | Fare rules per ambulance type/zone, delivery fees, commission % per service/partner (replaces hard-coded `DRIVER_SHARE = 0.8`), taxes, surge | All |
 | 13 | **Payments & Payouts** | Transactions, refunds, partner ledgers, payout batches, settlements | Driver, Partner |
@@ -322,6 +322,15 @@ Both panels reuse the admin-panel layout, table and form components; the Master 
 - `NotificationTemplate` + event triggers everywhere, broadcast campaigns; `SupportTicket`; `Review`.
 - Reports & CSV exports; dashboard KPIs finalised.
 - Role-scoped web panels reusing the admin-panel module: **Laboratory panel**, **Blood Bank panel**, (optional) **Hospital panel**.
+
+### Phase 12 — Ayushman hospitals & the Hospital panel
+
+> **Status (10 Dec 2026):** ✅ done (localhost). **The card first:** a customer photographs their Ayushman Bharat (PM-JAY) card in the User app; what is asked for is not hard-coded but the document types with role **Customer** in Admin → KYC queue → Document types, so staff can add an ID proof without a deploy. Admin → KYC queue → **Ayushman cards** is the review queue: the card image, the number, approve or reject with a reason the customer reads. A verified card is the gate: without one, no hospital can be asked for admission (`ayushman.requireVerifiedCard` in Settings → Services can relax it). **Hospital panel** (`frontend/src/modules/hospital-panel/`, route `/hospital`, partner role `hospital`, login app `hospital`): OTP sign-in, registration (hospital details, PM-JAY empanelment code, map location, specialities), KYC upload, submit; once an admin approves, the hospital gets a **Hospital catalogue listing** — the same directory the website's Ayushman finder and the User app read — and a dashboard with incoming admission requests, a "taking requests" switch and self-declared bed counts (free / ICU / total, like a blood bank's stock). It answers a request with a date, department and who to ask for, then marks the patient admitted and discharged. **User app:** the home grid's doctor tile is replaced by **Hospitals**; the list shows empanelled hospitals with distance, free beds and specialities, the card's state at the top, and a hospital page that leads either to "Request admission" (registered hospitals) or a call button (directory rows staff typed in). **Admin:** Hospitals under People (registrations + directory), Bookings → Hospital, a `hospital_staff` scoped role, `hospitals.*` permissions, a hospital CSV dataset. Free of charge — PM-JAY treatment is paid by the scheme, so no payment is attached. Not built: a real PM-JAY API check (none is open to private integrators, so verification is an admin reading the card — `services/ayushman.service.js` is the one seam to plug one in), e-claims or package pricing.
+
+- **Storage:** a hospital's beds are one typed sub-document on its listing — `Hospital.beds { total, available, icu, updatedAt }` — written by the panel and read by patients, with no second copy on the Partner (same rule as a blood bank's stock). The schema enforces `min: 0`, validation rejects more free beds than the hospital has and more free ICU beds than free beds, and a `pre('save')` hook stamps `updatedAt` so no caller can save a count without saying when it was declared. Run `npm run migrate:beds -- --apply` once on a database seeded before 10 Dec 2026.
+- `CustomerDocument` + `services/ayushman.service.js`; `KycDocType` roles widened to include `customer`.
+- `hospital` login collection (`hospital_logins`), partner role, `services/hospital.service.js` (approval publishes the listing), `HospitalRequest`.
+- Tests: `tests/api/p15-hospital-ayushman.test.mjs` covers card upload → reject → re-upload → verify, hospital registration → KYC → approval → listing, beds, the unverified-card gate, accept → admitted → discharged, decline, cancel, pause and suspension.
 
 ### Phase 11 — Hardening & Launch
 

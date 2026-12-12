@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authApi, localPhone } from '../api/auth';
 import { loadSession, setSessionExpiredHandler } from '../api/client';
+import { initPush, stopPush } from '../api/push';
 import { isoToDmy, partnerApi, type PartnerState } from '../api/partner';
 import { connectLive, disconnectLive, driverApi, onOwnLocation, startLocation, stopLocation, STAGE_FOR_STATUS, toEmergencyRequest, toTripRecord, type OwnPosition, type ServerTrip, type TripProgress } from '../api/dispatch';
 import { errorText } from '../api/partner';
@@ -363,6 +364,13 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (hydrated && session.isLoggedIn) refreshKyc();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, session.isLoggedIn]);
+
+  // Push notifications: this device registers with the server while signed in.
+  useEffect(() => {
+    if (!hydrated || !session.isLoggedIn) return;
+    initPush();
+    return stopPush;
   }, [hydrated, session.isLoggedIn]);
 
   /** Checks the code with the server, then signs in. Throws ApiError on a wrong/expired code. */

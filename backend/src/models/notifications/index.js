@@ -7,7 +7,7 @@ const notificationSchema = new Schema(
   {
     user: { type: Schema.Types.ObjectId, required: true }, // person id (see models/auth/accounts.js); `app` says which login's inbox
     /** Which app shows it; broadcasts to partners use 'partner'. Empty = every app the person uses. */
-    app: { type: String, enum: ['user', 'driver', 'partner', 'bloodbank', 'lab', ''], default: '' },
+    app: { type: String, enum: ['user', 'driver', 'partner', 'bloodbank', 'lab', 'hospital', ''], default: '' },
     key: { type: String, default: '' }, // template key or 'broadcast'
     service: { type: String, default: '' },
     title: { type: String, required: true },

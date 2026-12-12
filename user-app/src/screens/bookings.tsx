@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarX, ChevronRight, FileText, Phone } from 'lucide-react-native';
+import { Building2, CalendarX, ChevronRight, FileText, Phone } from 'lucide-react-native';
 import T from '../components/T';
 import { AppBar, Avatar, Button, Chip, EmptyState, InfoRow, Section, Segmented, ServiceBadge, StatusBadge, Timeline } from '../components/ui';
 import { DuoIcon } from '../components/brand';
@@ -13,6 +13,7 @@ import { rupees } from '../utils/format';
 import { ambulanceApi, type AmbulanceBooking } from '../api/ambulance';
 import { MEDICINE_STEP, medicineApi } from '../api/medicine';
 import { NURSING_STEP, nursingApi } from '../api/nursing';
+import { HOSPITAL_STEP, hospitalApi } from '../api/hospital';
 
 const DONE = ['Completed', 'Delivered', 'Cancelled', 'Rejected', 'Report ready'];
 
@@ -21,6 +22,7 @@ export function openBooking(nav: any, b: Booking) {
   else if (b.service === 'medicine') nav.navigate('OrderTracking', { id: b.id });
   else if (b.service === 'nursing' && b.meta?.serverId) nav.navigate('NursingTracking', { id: b.id });
   else if (b.service === 'blood') nav.navigate('BloodStatus', { id: b.id });
+  else if (b.service === 'hospital') nav.navigate('HospitalRequestStatus', { id: b.meta?.serverId ?? b.id });
   else if (b.service === 'ambulance') {
     const stage = b.meta?.stage;
     if (b.status === 'Completed' || b.status === 'Cancelled') nav.navigate('BookingDetail', { id: b.id });
@@ -53,7 +55,7 @@ export function BookingsScreen({ navigation }: any) {
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
-      Promise.allSettled([ambulanceApi.list(), nursingApi.list(), medicineApi.list()]).then(([amb, nur, med]) => {
+      Promise.allSettled([ambulanceApi.list(), nursingApi.list(), medicineApi.list(), hospitalApi.requests()]).then(([amb, nur, med, hosp]) => {
         const synced: Booking[] = [];
         if (amb.status === 'fulfilled') {
           for (const b of amb.value) {
@@ -100,6 +102,21 @@ export function BookingsScreen({ navigation }: any) {
             });
           }
         }
+        if (hosp.status === 'fulfilled') {
+          for (const r of hosp.value) {
+            synced.push({
+              id: r.id,
+              service: 'hospital',
+              title: `Admission · ${r.speciality || 'General'}`,
+              subtitle: `${r.code} · ${r.hospital.name}`,
+              when: r.response?.admitDate || r.preferredDate || HOSPITAL_STEP[r.status].title,
+              status: HOSPITAL_STEP[r.status].badge,
+              amount: null,
+              createdAt: Date.parse(r.createdAt) || Date.now(),
+              meta: { serverId: r.id, code: r.code, hospital: r.hospital.name, speciality: r.speciality, patient: r.patient?.name },
+            });
+          }
+        }
         if (synced.length) upsertBookings(synced);
       });
     }, [user, upsertBookings]),
@@ -112,7 +129,7 @@ export function BookingsScreen({ navigation }: any) {
         .sort((a, b) => b.createdAt - a.createdAt),
     [bookings, tab, filter],
   );
-  const filters: (ServiceKey | 'all')[] = ['all', 'doctor', 'medicine', 'lab', 'nursing', 'ambulance', 'blood'];
+  const filters: (ServiceKey | 'all')[] = ['all', 'hospital', 'medicine', 'lab', 'nursing', 'ambulance', 'blood', 'doctor'];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -155,7 +172,7 @@ export function BookingCard({ b, onPress }: { b: Booking; onPress: () => void })
           <Avatar source={doc.photo} name={doc.name} size={46} rounded="md" />
         ) : (
           <View style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: s.bg, alignItems: 'center', justifyContent: 'center' }}>
-            {b.service === 'ambulance' ? <DuoIcon name="ambulance" size={28} /> : b.service === 'blood' ? <DuoIcon name="blood" size={28} /> : b.service === 'lab' ? <DuoIcon name="report" size={28} /> : b.service === 'membership' ? <DuoIcon name="membership" size={28} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: s.fg }} />}
+            {b.service === 'ambulance' ? <DuoIcon name="ambulance" size={28} /> : b.service === 'blood' ? <DuoIcon name="blood" size={28} /> : b.service === 'hospital' ? <Building2 size={26} color={s.fg} /> : b.service === 'lab' ? <DuoIcon name="report" size={28} /> : b.service === 'membership' ? <DuoIcon name="membership" size={28} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: s.fg }} />}
           </View>
         )}
         <View style={{ flex: 1, gap: 2 }}>

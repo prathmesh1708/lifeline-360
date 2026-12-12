@@ -117,6 +117,22 @@ export interface Prescription {
   lines: string[];
   /** Photo uploaded by the customer (server orders); needs the sign-in token. */
   imageUrl?: string;
+  /** What the server read off the photo (AI): pending while reading, lines once done. */
+  readStatus?: 'pending' | 'done' | 'failed' | 'off';
+  read?: RxReadLine[];
+}
+
+/** One medicine read off a prescription and matched to the catalogue (a suggestion: the pharmacist confirms). */
+export interface RxReadLine {
+  text: string;
+  dosage: string;
+  days: number;
+  qty: number;
+  confidence: number;
+  status: 'matched' | 'suggested' | 'unmatched';
+  medicine?: string;
+  name?: string;
+  alternatives: string[];
 }
 
 export interface VendorOrder {

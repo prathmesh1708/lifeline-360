@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { io } from 'socket.io-client'
 import { REALTIME } from '@/lib/realtime'
 import { Radio, RefreshCw } from 'lucide-react'
-import { bloodRequestsApi, doctorAppointmentsApi, labBookingsApi, medicineOrdersApi, nursingBookingsApi, operationsApi } from '../../services/adminApi'
+import { bloodRequestsApi, doctorAppointmentsApi, hospitalRequestsApi, labBookingsApi, medicineOrdersApi, nursingBookingsApi, operationsApi } from '../../services/adminApi'
 import { useList } from '../../hooks/useList'
 import { DataTable, SearchBox } from '../../components/common/DataTable'
 import { Alert, Badge, Btn, Card, PageHeader, Tabs, formatDateTime } from '../../components/common/ui'
@@ -12,6 +12,7 @@ import NursingBookingDetail, { NUR_STATUS, NurStatus } from '../../components/bo
 import LabBookingDetail, { LAB_STATUS, LabStatus } from '../../components/bookings/LabBookingDetail'
 import DoctorAppointmentDetail, { DOC_STATUS, DocStatus } from '../../components/bookings/DoctorAppointmentDetail'
 import BloodRequestDetail, { BLOOD_STATUS, BloodStatus } from '../../components/bookings/BloodRequestDetail'
+import HospitalRequestDetail, { HOSPITAL_STATUS, HospitalStatus } from '../../components/bookings/HospitalRequestDetail'
 
 const minutesSince = (d) => (d ? Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 60000)) : null)
 const ago = (d) => {
@@ -140,13 +141,14 @@ const SERVICE_TABS = [
   { key: 'lab', label: 'Lab' },
   { key: 'doctor', label: 'Doctor' },
   { key: 'blood', label: 'Blood' },
+  { key: 'hospital', label: 'Hospital' },
 ]
 
 /** Bookings & orders — one tab per service (ambulance Phase 5, medicine Phase 7, nursing Phase 8). */
 export function BookingsPage() {
   const [service, setService] = useState('ambulance')
   const [status, setStatus] = useState('')
-  const fetcher = useCallback((q) => ({ medicine: medicineOrdersApi, nursing: nursingBookingsApi, lab: labBookingsApi, doctor: doctorAppointmentsApi, blood: bloodRequestsApi }[service] ?? operationsApi).list({ ...q, ...(status ? { status } : {}) }), [status, service])
+  const fetcher = useCallback((q) => ({ medicine: medicineOrdersApi, nursing: nursingBookingsApi, lab: labBookingsApi, doctor: doctorAppointmentsApi, blood: bloodRequestsApi, hospital: hospitalRequestsApi }[service] ?? operationsApi).list({ ...q, ...(status ? { status } : {}) }), [status, service])
   const list = useList(fetcher)
   const [openId, setOpenId] = useState(null)
   const tab = SERVICE_TABS.find((t) => t.key === service)
@@ -241,6 +243,21 @@ export function BookingsPage() {
         openCol,
       ],
     },
+    hospital: {
+      statuses: HOSPITAL_STATUS,
+      search: 'Search code, patient, hospital, speciality, card number',
+      Detail: HospitalRequestDetail,
+      columns: [
+        { key: 'code', header: 'Request', render: codeCell },
+        { key: 'customer', header: 'Patient', render: who },
+        { key: 'who', header: 'Admission for', render: (b) => (<div><p className="font-medium">{b.patient?.name}</p><p className="text-xs text-ink-500">{b.speciality || 'General'}</p></div>) },
+        { key: 'urgency', header: 'Urgency', render: (b) => <span className={b.urgency === 'Emergency' ? 'font-semibold text-danger' : ''}>{b.urgency}</span> },
+        { key: 'hospital', header: 'Hospital', render: (b) => b.hospitalSnapshot?.name },
+        { key: 'when', header: 'Admit on', render: (b) => b.response?.admitDate || b.preferredDate || '—' },
+        { key: 'status', header: 'Status', render: (b) => <HospitalStatus status={b.status} /> },
+        openCol,
+      ],
+    },
   }
   const extra = EXTRA[service]
   const changeService = (s) => {
@@ -250,7 +267,7 @@ export function BookingsPage() {
   }
   return (
     <>
-      <PageHeader title="Bookings & orders" description="Every booking across services. Every service in one place: ambulance, medicine, nursing, lab, doctor and blood." />
+      <PageHeader title="Bookings & orders" description="Every booking across services. Every service in one place: ambulance, medicine, nursing, lab, doctor, blood and hospital admissions." />
       <Tabs value={service} onChange={changeService} tabs={SERVICE_TABS.map((t) => ({ key: t.key, label: t.label }))} />
       {tab.phase ? (
         <Card className="px-6 py-14 text-center text-sm text-ink-500">{tab.label} orders arrive in Phase {tab.phase}.</Card>

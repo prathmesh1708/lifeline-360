@@ -71,7 +71,9 @@ ok('nearest ALS driver offered first', offer.offer.distanceToPickupKm < 2.5 && o
 ok('driver offer hides customer phone', !JSON.stringify(offer).includes('9811111111'))
 r = await j('POST', `/driver/offers/${bid}/accept`, null, T(D.mid.token)); ok('another driver cannot accept', r.s === 409 && r.b.code === 'OFFER_GONE')
 r = await j('POST', `/driver/offers/${bid}/decline`, { reason: 'Stuck in traffic' }, T(D.near.token)); ok('nearest declines', r.s === 200)
-offer = await D.mid.sock.waitFor('offer:new', (o) => o.id === bid); ok('next nearest offered after decline', offer.offer.distanceToPickupKm > 1 && offer.offer.distanceToPickupKm < 7, offer.offer)
+// 15 s, not the default 8: moving the offer on re-ranks the nearest few by real
+// road ETA, and that call to Google can be slow when the machine is busy.
+offer = await D.mid.sock.waitFor('offer:new', (o) => o.id === bid, 15000); ok('next nearest offered after decline', offer.offer.distanceToPickupKm > 1 && offer.offer.distanceToPickupKm < 7, offer.offer)
 // mid lets it time out (10 s)
 const t0 = Date.now()
 offer = await D.far.sock.waitFor('offer:new', (o) => o.id === bid, 15000)
@@ -105,7 +107,7 @@ r = await j('POST', `/app/ambulance/bookings/${bid}/cancel`, { reason: 'changed 
 r = await j('POST', `/driver/trips/${bid}/advance`, {}, T(D.far.token)); ok('advance → reached', r.b.data?.status === 'reached' && !r.b.data.liveRoute, r.b.data?.liveRoute)
 r = await j('POST', `/driver/trips/${bid}/advance`, { paymentCollected: true }, T(D.far.token)); ok('advance → completed with fare', r.b.data?.status === 'completed' && r.b.data.fare.driverShare > 0 && r.b.data.paymentCollected, r.b)
 r = await j('POST', `/driver/trips/${bid}/advance`, {}, T(D.far.token)); ok('cannot advance a closed trip', r.s === 409)
-r = await j('GET', '/driver/trips', null, T(D.far.token)); ok('driver trip history', r.b.data.length === 1 && r.b.data[0].code)
+r = await j('GET', '/driver/trips', null, T(D.far.token)); ok('driver trip history', r.b.data.length === 1 && r.b.data[0].code && r.b.meta?.completedTrips === 1 && r.b.meta.rating === null, r.b.meta)
 r = await j('GET', '/driver/state', null, T(D.far.token)); ok('driver free again after completing', !r.b.data.trip && !r.b.data.offer)
 
 // ---------- cancel while searching withdraws the offer
@@ -121,10 +123,16 @@ r = await j('POST', '/app/ambulance/bookings', { ambulanceType: 'als', hospital:
 const b3 = r.b.data.id
 await D.near.sock.waitFor('offer:new', (o) => o.id === b3)
 r = await j('POST', '/driver/status', { online: false }, T(D.near.token)); ok('driver goes offline with an offer', r.s === 200)
-await D.mid.sock.waitFor('offer:new', (o) => o.id === b3); ok('offer moved to next driver', true)
-await j('POST', `/driver/offers/${b3}/decline`, {}, T(D.mid.token))
-await D.far.sock.waitFor('offer:new', (o) => o.id === b3)
-await j('POST', `/driver/offers/${b3}/decline`, {}, T(D.far.token))
+// Next driver is ranked by road ETA, and "far" moved during the first trip, so either may come next.
+let firstNext = null
+for (let t = 0; !firstNext && t < 160; t++) { firstNext = [D.mid, D.far].find((d) => d.sock.events.some((e) => e.event === 'offer:new' && e.data?.id === b3)); if (!firstNext) await sleep(50) }
+if (!firstNext) throw new Error('b3 was not offered to mid or far')
+await firstNext.sock.waitFor('offer:new', (o) => o.id === b3)
+ok('offer moved to next driver', true)
+const secondNext = firstNext === D.mid ? D.far : D.mid
+await j('POST', `/driver/offers/${b3}/decline`, {}, T(firstNext.token))
+await secondNext.sock.waitFor('offer:new', (o) => o.id === b3)
+await j('POST', `/driver/offers/${b3}/decline`, {}, T(secondNext.token))
 const nd = await custSock.waitFor('booking:update', (b) => b.id === b3 && b.status === 'no_driver'); ok('everyone declined → no_driver', nd.status === 'no_driver')
 
 // ---------- admin board, assign, cancel
@@ -146,6 +154,58 @@ const none = await custSock.waitFor('booking:update', (b) => b.id === b4 && b.st
 await j('POST', '/driver/location', near, T(D.bls.token))
 r = await j('POST', `/app/ambulance/bookings/${b4}/retry`, null, CT); ok('retry searches again', r.s === 200, r.b)
 await D.bls.sock.waitFor('offer:new', (o) => o.id === b4); ok('retry reaches the now-nearby driver', true)
+
+// ---------- emergency button (SOS): one tap, every free driver alerted at once
+r = await A('PATCH', '/settings', { values: { 'ops.sosBroadcastSeconds': 15, 'ops.sosRadiusKm': 25 } }); ok('SOS window set to 15 s', r.s === 200, r.b)
+await j('POST', `/app/ambulance/bookings/${b4}/cancel`, { reason: 'Making room for the SOS test' }, CT)
+await sleep(300)
+
+r = await j('POST', '/app/ambulance/sos', { location: PICKUP }, CT)
+const sos = r.b.data
+ok('SOS creates a booking with no form', r.s === 201 && sos?.status === 'searching' && sos.emergency === true, r.b)
+ok('SOS picks a hospital on its own', Boolean(sos?.hospital?.name) && sos.pickup?.address?.length > 3, sos?.hospital)
+r = await j('POST', '/app/ambulance/sos', { location: PICKUP }, CT)
+ok('tapping SOS again returns the same trip, not an error', r.s === 201 && r.b.data.id === sos.id, r.b)
+
+const alerted = []
+for (const k of ['mid', 'far', 'bls']) {
+  const o = await D[k].sock.waitFor('offer:new', (x) => x.id === sos.id).catch(() => null)
+  if (o) alerted.push({ k, o })
+}
+ok('every free driver is alerted at once', alerted.length >= 2, alerted.map((a) => a.k))
+ok('drivers see it as an SOS, not an ordinary offer', alerted.every((a) => a.o.offer?.sos === true && a.o.emergency === true), alerted[0]?.o?.offer)
+r = await j('GET', '/driver/state', null, T(D[alerted[0].k].token)); ok('an alerted driver sees the SOS on resume', r.b.data.offer?.id === sos.id && r.b.data.offer.offer.sos === true, r.b.data?.offer?.offer)
+
+r = await A('GET', '/operations/emergency')
+const board = r.b.data?.find((b) => b.id === sos.id)
+ok('admin emergency board shows it waiting', Boolean(board) && board.status === 'searching' && board.broadcast.alerted >= 2 && board.broadcast.live === true, board?.broadcast)
+
+// First to accept wins; everyone else's alert closes.
+const winner = alerted[alerted.length - 1], loser = alerted[0]
+r = await j('POST', `/driver/offers/${sos.id}/accept`, null, T(D[winner.k].token)); ok('first driver to accept takes the SOS', r.s === 200 && r.b.data.status === 'accepted', r.b)
+await D[loser.k].sock.waitFor('offer:withdrawn', (o) => String(o.id) === String(sos.id)); ok('the other drivers\' alert is closed', true)
+r = await j('POST', `/driver/offers/${sos.id}/accept`, null, T(D[loser.k].token)); ok('a second driver cannot take it', r.s === 409 && r.b.code === 'OFFER_GONE', r.b)
+
+// The driver sets the real destination once they know what the patient needs.
+r = await j('POST', `/driver/trips/${sos.id}/hospital`, { hospital: 'kalindi-care' }, T(D[winner.k].token))
+ok('driver sets the destination hospital', r.s === 200 && r.b.data.hospital?.code === 'kalindi-care', r.b)
+r = await A('POST', `/bookings/ambulance/${sos.id}/cancel`, { reason: 'SOS test finished' }); ok('SOS trip cancelled', r.b.data?.status === 'cancelled')
+await sleep(300)
+
+// Nobody accepts: the round ends and falls back to asking drivers one at a time.
+r = await A('PATCH', '/settings', { values: { 'ops.sosBroadcastSeconds': 15 } })
+r = await j('POST', '/app/ambulance/sos', { location: PICKUP }, CT)
+const sos2 = r.b.data
+ok('second SOS created', r.s === 201 && sos2?.emergency === true, r.b)
+for (const k of ['mid', 'far', 'bls']) {
+  const o = await D[k].sock.waitFor('offer:new', (x) => x.id === sos2.id).catch(() => null)
+  if (o) await j('POST', `/driver/offers/${sos2.id}/decline`, { reason: 'Busy' }, T(D[k].token))
+}
+const fallback = await Promise.any(['mid', 'far', 'bls'].map((k) => D[k].sock.waitFor('offer:new', (x) => x.id === sos2.id && !x.offer?.sos, 20000))).catch(() => null)
+ok('nobody accepted → falls back to one-at-a-time offers', Boolean(fallback), fallback ? '' : 'no sequential offer arrived')
+r = await A('GET', '/operations/emergency')
+ok('unanswered SOS stays on the emergency board', r.b.data?.some((b) => b.id === sos2.id), r.b.data?.length)
+await A('POST', `/bookings/ambulance/${sos2.id}/cancel`, { reason: 'SOS test finished' })
 
 for (const d of Object.values(D)) d.sock.s.close()
 custSock.s.close(); otherSock.s.close()

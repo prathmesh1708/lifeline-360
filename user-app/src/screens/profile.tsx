@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Bell, ChevronDown, ChevronUp, CircleHelp, FileText, Globe, Info, Lock, LogOut, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, ShieldCheck, Trash2, UserPlus, Users,
+  BadgeCheck, Bell, ChevronDown, ChevronUp, CircleHelp, FileText, Globe, Info, Lock, LogOut, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, ShieldCheck, Trash2, UserPlus, Users,
 } from 'lucide-react-native';
 import T from '../components/T';
 import { meApi, TICKET_STATUS, type Ticket } from '../api/me';
+import { ayushmanApi, CARD_LABEL, type CardStatus } from '../api/hospital';
+import { serviceOn } from '../api/catalog';
 import { AppBar, Avatar, BottomBar, Button, Chip, Field, IconButton, ListRow, RadioDot, Section, Toggle } from '../components/ui';
 import { DuoIcon } from '../components/brand';
 import { colors, radius, service } from '../theme';
@@ -17,6 +19,27 @@ import { AddressLocator } from '../components/AddressLocator';
 import { mapsApi } from '../api/maps';
 
 /* ------------------------------------------------------------- Profile tab */
+
+/** The Ayushman card's state, so "verify it" is one tap from the profile. */
+function AyushmanRow({ onPress }: { onPress: () => void }) {
+  const [status, setStatus] = useState<CardStatus | null>(null);
+  React.useEffect(() => {
+    ayushmanApi
+      .card()
+      .then((c) => setStatus(c.status))
+      .catch(() => setStatus('none'));
+  }, []);
+  const subtitle = status === 'verified' ? 'Verified — use it at empanelled hospitals' : status ? CARD_LABEL[status].text : 'Checking…';
+  return (
+    <ListRow
+      icon={<BadgeCheck size={18} color={status === 'verified' ? service.hospital.fg : colors.teal} />}
+      iconBg={status === 'verified' ? service.hospital.bg : undefined}
+      title="Ayushman card"
+      subtitle={subtitle}
+      onPress={onPress}
+    />
+  );
+}
 
 export function ProfileScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
@@ -49,6 +72,7 @@ export function ProfileScreen({ navigation }: any) {
           </Pressable>
         </View>
         <Section title="Account">
+          {serviceOn('ayushman') ? <AyushmanRow onPress={() => navigation.navigate('AyushmanVerify')} /> : null}
           <ListRow icon={<MapPin size={18} color={colors.teal} />} title="Saved addresses" onPress={() => navigation.navigate('Addresses', {})} />
           <ListRow icon={<Users size={18} color={service.nursing.fg} />} iconBg={service.nursing.bg} title="Family members" onPress={() => navigation.navigate('Family')} />
           <ListRow icon={<Phone size={18} color={colors.red} />} iconBg={colors.redSoft} title="Emergency contacts" subtitle="Alerted when you book an ambulance" last onPress={() => navigation.navigate('EmergencyContacts')} />

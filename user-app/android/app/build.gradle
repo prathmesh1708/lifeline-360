@@ -1,6 +1,7 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+apply plugin: "com.google.gms.google-services"
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -88,7 +89,10 @@ android {
 
     namespace "com.lifeline360.user"
     defaultConfig {
-        applicationId "com.lifeline360.user"
+        // The id this app is published under, and the one registered in the
+        // Firebase project (android/app/google-services.json). The Kotlin
+        // package above (namespace) stays com.lifeline360.user.
+        applicationId "com.lifeline360.app"
         // Google Maps SDK key from android/local.properties (MAPS_API_KEY=...) or the MAPS_API_KEY env var.
         def localProps = new Properties()
         def localFile = rootProject.file('local.properties')

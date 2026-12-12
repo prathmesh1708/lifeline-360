@@ -9,7 +9,7 @@ export const phoneSchema = z
   .refine((value) => /^(\+91|91|0)?[6-9]\d{9}$/.test(value), 'Enter a valid 10-digit mobile number')
   .transform((value) => `+91${value.slice(-10)}`)
 
-const clientApp = z.enum(['user', 'driver', 'partner', 'bloodbank', 'lab'], { error: 'Unknown app' })
+const clientApp = z.enum(['user', 'driver', 'partner', 'bloodbank', 'lab', 'hospital'], { error: 'Unknown app' })
 
 const strongPassword = z
   .string()
@@ -46,7 +46,7 @@ export const updateMeSchema = z
 
 export const registerDeviceSchema = z.object({
   fcmToken: z.string().trim().min(10).max(4096),
-  platform: z.enum(['android', 'ios']),
+  platform: z.enum(['android', 'ios', 'web']),
   appVersion: z.string().trim().max(20).optional(),
   deviceModel: z.string().trim().max(80).optional(),
 })
@@ -87,7 +87,7 @@ export const createStaffSchema = z.object({
   phone: z.string().trim().max(20).optional().default(''),
   role: objectId,
   password: strongPassword,
-  scope: z.object({ kind: z.enum(['lab', 'blood_bank']), code: z.string().trim().min(1).max(40) }).nullable().optional(),
+  scope: z.object({ kind: z.enum(['lab', 'blood_bank', 'hospital']), code: z.string().trim().min(1).max(40) }).nullable().optional(),
 })
 
 export const updateStaffSchema = z
@@ -97,7 +97,7 @@ export const updateStaffSchema = z
     role: objectId,
     status: z.enum(['active', 'disabled']),
     password: strongPassword,
-    scope: z.object({ kind: z.enum(['lab', 'blood_bank']), code: z.string().trim().min(1).max(40) }).nullable(),
+    scope: z.object({ kind: z.enum(['lab', 'blood_bank', 'hospital']), code: z.string().trim().min(1).max(40) }).nullable(),
   })
   .partial()
 

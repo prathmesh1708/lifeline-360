@@ -18,6 +18,10 @@ export function roleForRequest(req) {
     if (req.user.role !== 'blood_bank') throw new ApiError(403, 'Sign in to the Blood Bank panel first', { code: 'NOT_A_PARTNER' })
     return 'blood_bank'
   }
+  if (req.clientApp === 'hospital') {
+    if (req.user.role !== 'hospital') throw new ApiError(403, 'Sign in to the Hospital panel first', { code: 'NOT_A_PARTNER' })
+    return 'hospital'
+  }
   if (req.clientApp === 'lab') {
     if (req.user.role !== 'lab') throw new ApiError(403, 'Sign in to the Laboratory panel first', { code: 'NOT_A_PARTNER' })
     return 'lab'
@@ -33,6 +37,14 @@ export async function getOrCreatePartner(user, role) {
     { upsert: true, returnDocument: 'after' }
   )
 }
+
+/**
+ * An admin's label for the number a document carries, in the middle of a
+ * sentence: "Licence number" → "licence number", but "PAN" and
+ * "PM-JAY / card number" keep their capitals, because lower-casing an acronym
+ * reads like a typo to the person being asked for it.
+ */
+export const numberLabelInSentence = (label = '') => (/[A-Z]/.test(label.slice(1)) ? label : label.toLowerCase())
 
 /** A document is expired when its expiry date has passed (computed, so it never goes stale). */
 export const isExpired = (doc) => Boolean(doc?.expiryDate && doc.expiryDate < todayIso())
@@ -83,6 +95,10 @@ export function blockers(partner, checklist, { forApproval = false } = {}) {
   if (!partner.profileCompleted) out.push('Complete your profile details')
   if (partner.role === 'driver' && !partner.details?.vehicle?.plate) out.push('Add your ambulance details')
   if (partner.role === 'blood_bank' && !partner.details?.location?.lat) out.push('Set your blood bank’s location on the map')
+  if (partner.role === 'hospital') {
+    if (!partner.details?.location?.lat) out.push('Set your hospital’s location on the map')
+    if (partner.details?.ayushman?.empanelled !== false && !partner.details?.ayushman?.hospitalCode) out.push('Add your PM-JAY empanelment code')
+  }
   for (const item of checklist.filter((c) => c.required)) {
     if (item.state === 'missing') out.push(`Upload: ${item.title}`)
     else if (item.state === 'rejected') out.push(`Re-upload: ${item.title}`)
@@ -109,7 +125,7 @@ export function registrationProgress(partner, checklist) {
   } else if (partner.role === 'driver' && !partner.details?.vehicle?.plate) {
     stage = 'vehicle'
     label = 'Ambulance details'
-  } else if (partner.role === 'blood_bank' && !partner.details?.location?.lat) {
+  } else if ((partner.role === 'blood_bank' || partner.role === 'hospital') && !partner.details?.location?.lat) {
     stage = 'location'
     label = 'Location on the map'
   } else if (uploaded < required.length) {

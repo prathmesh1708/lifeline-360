@@ -20,6 +20,7 @@ function addressFields(place) {
     name: place.displayName || '',
     area: comp('sublocality_level_1', 'sublocality', 'neighborhood'),
     city: comp('locality', 'administrative_area_level_2'),
+    state: comp('administrative_area_level_1'),
     pincode: comp('postal_code'),
   }
 }

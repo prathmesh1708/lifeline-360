@@ -45,8 +45,11 @@ export const serviceOn = (key: string) => appConfig.services[key] !== false;
 
 export const fullUrl = (u?: string) =>
   !u ? '' : u.startsWith('/') ? `${ORIGIN}${u}` : u;
+// Every list the server fills. The database is the only source: an empty list
+// from the server means empty, and the built-in demo entries are never shown.
+let everApplied = false;
 const replace = <T>(target: T[], next: T[]) => {
-  if (next.length) target.splice(0, target.length, ...next);
+  target.splice(0, target.length, ...next);
 };
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -213,6 +216,7 @@ let catalogVersion = 0;
 function applySafely(s: Snapshot) {
   try {
     apply(s);
+    everApplied = true;
     catalogVersion++;
     listeners.forEach(fn => fn());
     return true;
@@ -264,10 +268,13 @@ async function load() {
       JSON.stringify({ catalog: catalog.data, config }),
     );
   } catch (e) {
-    console.warn(
-      '[catalog] using saved or built-in catalogue:',
-      (e as Error).message,
-    );
+    console.warn('[catalog] server unreachable, using saved catalogue:', (e as Error).message);
+    if (!everApplied) {
+      // Never loaded from the server: show empty lists rather than demo data.
+      for (const list of [C.specialties, C.doctors, C.medCategories, C.medicines, C.labItems, C.nursingServices, C.caretakers, C.ambulanceTypes, C.hospitals, C.bloodBanks, C.membershipPlans, C.membershipBenefits, C.labSlots] as any[][]) list.splice(0, list.length);
+      catalogVersion++;
+      listeners.forEach(fn => fn());
+    }
   }
 }
 

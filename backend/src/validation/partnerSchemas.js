@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PARTNER_ROLES } from '../models/partners/index.js'
+import { DOC_TYPE_ROLES } from '../models/partners/index.js'
 
 const text = (max = 120) => z.string().trim().max(max).default('')
 const req = (what, max = 120) => z.string({ error: `Enter ${what}` }).trim().min(1, `Enter ${what}`).max(max)
@@ -140,6 +140,46 @@ export const PROFILE_SCHEMAS = {
       location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
     }),
   }),
+  /** Hospital (Hospital panel at /hospital). Becomes a catalogue listing once approved. */
+  hospital: z.object({
+    displayName: req('the hospital’s name', 120),
+    city: req('the city', 80),
+    area: req('the area', 80),
+    details: z.object({
+      category: z.enum(['Government', 'Private', 'Trust / Charitable', 'Medical college'], { error: 'Choose the type of hospital' }),
+      registrationNo: req('the clinical establishment registration number', 60),
+      inCharge: req('the medical superintendent / director', 80),
+      accreditation: text(80), // e.g. NABH, JCI
+      phone: z
+        .string({ error: 'Enter the hospital’s phone number' })
+        .trim()
+        .transform((v) => v.replace(/[\s-]/g, ''))
+        .refine((v) => /^(\+91)?\d{10,11}$/.test(v), 'Enter a 10–11 digit phone or landline number'),
+      emergencyPhone: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/[\s-]/g, ''))
+        .refine((v) => v === '' || /^(\+91)?\d{10,11}$/.test(v), 'Enter a 10–11 digit phone or landline number')
+        .default(''),
+      email: z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email')]).default(''),
+      state: req('the state', 80),
+      address: req('the full address', 300),
+      pincode: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
+      about: text(1000),
+      specialities: list(40),
+      bedCount: z.coerce.number().int().min(0, 'Cannot be negative').max(10000, 'That looks too high').default(0),
+      emergency24x7: z.boolean().default(true),
+      bloodBank: z.boolean().default(false),
+      /** PM-JAY (Ayushman Bharat) empanelment. `hospitalCode` is the government's own code. */
+      ayushman: z
+        .object({
+          empanelled: z.boolean().default(true),
+          hospitalCode: text(40),
+        })
+        .default({ empanelled: true, hospitalCode: '' }),
+      location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
+    }),
+  }),
 }
 
 export const bankSchema = z.object({
@@ -166,6 +206,17 @@ export const documentFieldsSchema = z.object({
     .default(''),
 })
 
+/** Text fields sent with a customer's Ayushman card upload (multipart). */
+export const ayushmanFieldsSchema = z.object({
+  number: z.string().trim().max(60).default(''),
+  holderName: z.string().trim().max(120).default(''),
+  expiryDate: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Use the format YYYY-MM-DD')
+    .default(''),
+})
+
 export const reviewDocSchema = z
   .object({ decision: z.enum(['approve', 'reject']), reason: z.string().trim().max(500).default('') })
   .refine((v) => v.decision === 'approve' || v.reason, { path: ['reason'], message: 'Tell the partner what to fix' })
@@ -175,7 +226,7 @@ export const reviewPartnerSchema = z
   .refine((v) => !['reject', 'suspend'].includes(v.decision) || v.reason, { path: ['reason'], message: 'Give a reason — the partner sees it' })
 
 export const docTypeSchema = z.object({
-  role: z.enum(PARTNER_ROLES),
+  role: z.enum(DOC_TYPE_ROLES),
   code: z
     .string({ error: 'Enter a code' })
     .trim()
@@ -195,7 +246,7 @@ export const docTypeSchema = z.object({
 /* ------------------------------------------------------------ draft saves */
 
 /** Detail keys a draft save may never set (managed elsewhere or checked only by the full save). */
-const DRAFT_EXCLUDED = new Set(['vehicle', 'collectors', 'bankCode'])
+const DRAFT_EXCLUDED = new Set(['vehicle', 'collectors', 'bankCode', 'ayushman'])
 const draftString = z.string().trim().max(1000)
 const draftValue = z.union([
   draftString,

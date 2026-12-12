@@ -2,7 +2,8 @@
  * Every notification the platform sends (Phase 10). Admins can edit the title,
  * text and on/off switch of each one (Admin → Notifications → Templates);
  * these are the defaults. `{{name}}` placeholders are filled from the event.
- * `to` is who receives it: customer, driver, vendor or caretaker.
+ * `to` is who receives it: customer, driver, vendor, caretaker, lab,
+ * blood_bank or hospital.
  */
 export const NOTIFICATION_TEMPLATES = [
   // Ambulance
@@ -12,6 +13,8 @@ export const NOTIFICATION_TEMPLATES = [
   { key: 'ambulance.no_driver', to: 'customer', service: 'ambulance', title: 'No ambulance free right now', body: 'We couldn’t find a free ambulance for {{code}}. Tap to try again or call the helpline.' },
   { key: 'ambulance.cancelled', to: 'customer', service: 'ambulance', title: 'Booking cancelled', body: 'Booking {{code}} was cancelled. {{reason}}' },
   { key: 'driver.new_offer', to: 'driver', service: 'ambulance', title: 'New ambulance request', body: 'Pickup {{distance}} away. Accept within {{seconds}} seconds.' },
+  { key: 'driver.sos_alert', to: 'driver', service: 'ambulance', title: '🚨 EMERGENCY — ambulance needed now', body: 'SOS {{distance}} away. First to accept takes the trip — {{seconds}} seconds.' },
+  { key: 'ambulance.sos_received', to: 'customer', service: 'ambulance', title: 'Alerting ambulances near you', body: 'Help is being called for {{code}}. Stay on this screen — in the meantime you can also call 112.' },
   // Medicine
   { key: 'medicine.quote_sent', to: 'customer', service: 'medicine', title: 'Please review your order', body: '{{vendor}} changed order {{code}}. New total {{amount}} — approve to start packing.' },
   { key: 'medicine.packing', to: 'customer', service: 'medicine', title: 'Pharmacy is packing your order', body: '{{vendor}} is packing order {{code}}.' },
@@ -48,6 +51,17 @@ export const NOTIFICATION_TEMPLATES = [
   // Blood Bank panel (to the bank)
   { key: 'bloodbank.request', to: 'blood_bank', service: 'blood', title: 'New blood request · {{urgency}}', body: '{{units}} × {{group}} {{component}} for {{patient}} ({{code}}). Please respond.' },
   { key: 'bloodbank.cancelled', to: 'blood_bank', service: 'blood', title: 'Request cancelled', body: '{{code}} ({{units}} × {{group}}) was cancelled by the requester.{{returned}}' },
+  // Ayushman card (to the customer)
+  { key: 'ayushman.submitted', to: 'customer', service: 'ayushman', title: 'Ayushman card sent for verification', body: 'We’ve received your card. Verification usually takes a few hours.' },
+  { key: 'ayushman.verified', to: 'customer', service: 'ayushman', title: 'Ayushman card verified', body: 'Your card is verified. You can now request admission at empanelled hospitals.' },
+  { key: 'ayushman.rejected', to: 'customer', service: 'ayushman', title: 'Please check your Ayushman card', body: '{{reason}}' },
+  // Hospital admission (to the customer)
+  { key: 'hospital.request_accepted', to: 'customer', service: 'hospital', title: 'Admission confirmed', body: '{{hospital}} can admit you on {{date}}{{department}}. Request {{code}}.' },
+  { key: 'hospital.request_declined', to: 'customer', service: 'hospital', title: 'Hospital couldn’t admit you', body: '{{hospital}} couldn’t take request {{code}}. {{reason}} Try another hospital.' },
+  { key: 'hospital.admitted', to: 'customer', service: 'hospital', title: 'Admitted', body: '{{hospital}} has marked you admitted for {{code}}. Wishing you a quick recovery.' },
+  // Hospital panel (to the hospital)
+  { key: 'hospital.request_new', to: 'hospital', service: 'hospital', title: 'New admission request · {{urgency}}', body: '{{patient}} needs {{speciality}} {{date}} ({{code}}). Please respond.' },
+  { key: 'hospital.request_cancelled', to: 'hospital', service: 'hospital', title: 'Request cancelled', body: '{{code}} for {{patient}} was cancelled by the requester.' },
   // Money & accounts
   { key: 'payment.received', to: 'customer', service: 'payment', title: 'Payment received', body: 'We received {{amount}} for {{code}}. Thank you.' },
   { key: 'membership.activated', to: 'customer', service: 'membership', title: 'Membership active', body: 'Your Lifeline 360 {{plan}} membership is active until {{until}}.' },

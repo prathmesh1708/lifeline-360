@@ -9,7 +9,7 @@ that need accounts, keys or decisions, in order. Nothing here has been done yet.
 | --- | --- | --- |
 | SMS provider (MSG91 or Twilio) | `SMS_PROVIDER`, `MSG91_*` / `TWILIO_*` | Needs DLT-registered OTP template for India. |
 | Razorpay live keys | `PAYMENT_PROVIDER=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Webhook URL: `https://<api-domain>/api/v1/public/webhooks/razorpay`. |
-| Firebase project (push) | `PUSH_PROVIDER=fcm`, `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | Also add `google-services.json` to each Android app. |
+| Firebase project (push) | `PUSH_PROVIDER=fcm`, `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | **Done** for project `lifeline360-ea91d`: server keys in `backend/.env`, web config in `frontend/.env`, `google-services.json` and the messaging SDK in all three apps. iOS and device testing remain: [docs/FIREBASE.md](FIREBASE.md). |
 | Email (SMTP or Resend) | `MAIL_PROVIDER`, `SMTP_*` or `RESEND_API_KEY`, `MAIL_TO` | For website enquiries and admin password resets. |
 | Sentry (optional) | `SENTRY_DSN` | Error reports; request bodies are never sent. |
 | Long random secrets | `JWT_ACCESS_SECRET`, `ENCRYPTION_KEY` (32+ characters each) | Generate with `openssl rand -hex 32`. **Keep `ENCRYPTION_KEY` forever** — changing it makes stored bank numbers and 2FA secrets unreadable. |
@@ -44,7 +44,7 @@ are still development values (console SMS, mock payments, default secrets,
 ## 5. Phone apps
 
 - In each app's `src/api/config.ts`, set `PRODUCTION_API_URL` to `https://<api-domain>/api/v1`.
-- Add the Razorpay live key in the User app checkout settings, and Firebase files for push.
+- Add the Razorpay live key in the User app checkout settings. Push is wired on Android (`google-services.json` + `@react-native-firebase/messaging` in all three apps); iOS still needs `GoogleService-Info.plist`, an APNs key and `pod install` — see [docs/FIREBASE.md](FIREBASE.md).
 - Build signed release bundles (`./gradlew bundleRelease`) with the release keystores, test on real phones, then upload to Play Console.
 
 ## 6. Before switching on

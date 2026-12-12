@@ -21,7 +21,32 @@ export const env = {
    * domains in Google Cloud Console). Empty = maps show a "not configured" note.
    */
   googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '',
+
+  /**
+   * Firebase web app config (project lifeline360-ea91d). Every value here is
+   * public by design — it ships in the browser bundle — so the protection is
+   * referrer restrictions on the key plus Firebase security rules, not secrecy.
+   * `vapidKey` is the Web Push certificate, needed to ask for a web FCM token.
+   */
+  firebase: {
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
+    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
+    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+    appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
+    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || '',
+  },
+  firebaseVapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY || '',
 }
 
 /** True once an enquiry endpoint has been configured. */
 export const isEnquiryApiEnabled = Boolean(env.enquiryApiUrl)
+
+/** True once the Firebase web app is configured (project id + app id + key). */
+export const isFirebaseConfigured = Boolean(
+  env.firebase.apiKey && env.firebase.projectId && env.firebase.appId
+)
+
+/** True once web push can be requested as well (Firebase + a Web Push certificate). */
+export const isWebPushConfigured = isFirebaseConfigured && Boolean(env.firebaseVapidKey)

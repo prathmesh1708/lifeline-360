@@ -117,10 +117,13 @@ export default function HospitalCard({
             Blood bank on site
           </span>
         ) : null}
-        <span className="flex items-center gap-1.5">
-          <Icon name="building" size={15} className="text-ink-400" />
-          {hospital.beds} beds
-        </span>
+        {hospital.beds?.total ? (
+          <span className="flex items-center gap-1.5">
+            <Icon name="building" size={15} className="text-ink-400" />
+            {hospital.beds.total} beds
+            {hospital.beds.available ? <span className="font-semibold text-success">· {hospital.beds.available} free</span> : null}
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2.5">

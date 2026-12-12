@@ -11,7 +11,7 @@ const adminUserSchema = new mongoose.Schema(
     role: { type: mongoose.Schema.Types.ObjectId, ref: 'AdminRole', required: true },
     status: { type: String, enum: ['active', 'disabled'], default: 'active' },
     /** Partner staff (Phase 10): limited to one lab or blood bank (catalogue code). Empty = Lifeline 360 staff. */
-    scope: { kind: { type: String, enum: ['', 'lab', 'blood_bank'], default: '' }, code: { type: String, default: '' }, name: { type: String, default: '' } },
+    scope: { kind: { type: String, enum: ['', 'lab', 'blood_bank', 'hospital'], default: '' }, code: { type: String, default: '' }, name: { type: String, default: '' } },
 
     twoFactorEnabled: { type: Boolean, default: false },
     /** AES-encrypted base32 secret (see utils/crypto.js). */

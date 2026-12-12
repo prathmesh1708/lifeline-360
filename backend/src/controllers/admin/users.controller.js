@@ -10,7 +10,7 @@ import { revokeAllFor } from '../../services/token.service.js'
  * The admin list shows one row per person: their logins share an id, so rows
  * are grouped by it and `roles` lists every login they have.
  */
-const PERSON_FIELDS = ['phone', 'name', 'email', 'gender', 'dob', 'bloodGroup', 'avatarUrl', 'language', 'profileCompleted']
+const PERSON_FIELDS = ['phone', 'name', 'email', 'gender', 'dob', 'bloodGroup', 'avatarUrl', 'language', 'profileCompleted', 'ayushman']
 
 /** The given login collections, filtered, as one stream of accounts: aggregate on `model` with `stages`. */
 function unionOf(roles, match) {
@@ -26,6 +26,8 @@ function personOut(row) {
     id: row._id,
     ...Object.fromEntries(PERSON_FIELDS.map((f) => [f, row[f]])),
     roles: row.roles,
+    // Customers only: the state of their Ayushman card (Admin → KYC queue → Ayushman cards).
+    ayushman: row.ayushman ? { status: row.ayushman.status || 'none', number: row.ayushman.number || '', verifiedAt: row.ayushman.verifiedAt } : null,
     accounts: row.accounts, // per login: { role, status, lastLoginAt, createdAt }
     status: row.status,
     blockedReason: row.blockedReason || '',

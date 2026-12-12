@@ -11,6 +11,7 @@ const DriverApp = lazy(() => import('@/modules/driver-app'))
 const PartnerApp = lazy(() => import('@/modules/partner-app'))
 const BloodBankPanel = lazy(() => import('@/modules/bloodbank-panel'))
 const LabPanel = lazy(() => import('@/modules/lab-panel'))
+const HospitalPanel = lazy(() => import('@/modules/hospital-panel'))
 
 /** /user/… opens the User app at /app/…, keeping the rest of the link. */
 function UserAlias() {
@@ -70,6 +71,14 @@ export default function AppRoutes() {
           element={
             <Suspense fallback={<PageLoader />}>
               <BloodBankPanel />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/hospital/*"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <HospitalPanel />
             </Suspense>
           }
         />

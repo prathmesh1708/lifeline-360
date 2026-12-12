@@ -4,6 +4,7 @@ import NursingBooking from '../../models/bookings/NursingBooking.js'
 import LabBooking from '../../models/bookings/LabBooking.js'
 import DoctorAppointment from '../../models/bookings/DoctorAppointment.js'
 import BloodRequest from '../../models/bookings/BloodRequest.js'
+import HospitalRequest from '../../models/bookings/HospitalRequest.js'
 import { LedgerEntry, Payment, Payout } from '../../models/finance/index.js'
 import Membership from '../../models/finance/Membership.js'
 import { CustomerAccount } from '../../models/auth/accounts.js'
@@ -17,8 +18,8 @@ import { ApiError } from '../../utils/ApiError.js'
  * Dates are whole days in the server's time zone; `to` is inclusive.
  */
 
-const DONE = { ambulance: 'completed', medicine: 'delivered', nursing: 'completed', lab: 'report_ready', doctor: 'completed', blood: 'collected' }
-const MODELS = { ambulance: AmbulanceBooking, medicine: MedicineOrder, nursing: NursingBooking, lab: LabBooking, doctor: DoctorAppointment, blood: BloodRequest }
+const DONE = { ambulance: 'completed', medicine: 'delivered', nursing: 'completed', lab: 'report_ready', doctor: 'completed', blood: 'collected', hospital: 'completed' }
+const MODELS = { ambulance: AmbulanceBooking, medicine: MedicineOrder, nursing: NursingBooking, lab: LabBooking, doctor: DoctorAppointment, blood: BloodRequest, hospital: HospitalRequest }
 
 function range(req) {
   const day = (s, end) => {
@@ -109,6 +110,7 @@ const bookingCols = {
   nursing: [['Code', 'code'], ['Status', 'status'], ['Created', 'createdAt'], ['Customer phone', 'customer.phone'], ['Service', 'service.name'], ['Plan', 'package.label'], ['Starts', 'startAt'], ['Caretaker', 'caretakerSnapshot.name'], ['Amount', 'amount'], ['Commission', 'commission'], ['Rating', 'rating.stars'], ['Paid', 'payment.status']],
   lab: [['Code', 'code'], ['Status', 'status'], ['Created', 'createdAt'], ['Customer phone', 'customer.phone'], ['Tests', (b) => b.items?.map((i) => i.name).join('; ')], ['Slot', (b) => `${b.slotDate} ${b.slotLabel}`], ['Agent', 'agent.name'], ['Total', 'totals.total'], ['Member discount', 'totals.memberDiscount'], ['Paid', 'payment.status']],
   doctor: [['Code', 'code'], ['Status', 'status'], ['Created', 'createdAt'], ['Customer phone', 'customer.phone'], ['Doctor', 'doctor.name'], ['Mode', 'mode'], ['Starts', 'startAt'], ['Fee', 'fee'], ['Member discount', 'memberDiscount'], ['Total', 'total'], ['Paid', 'payment.status']],
+  hospital: [['Code', 'code'], ['Status', 'status'], ['Created', 'createdAt'], ['Customer phone', 'customer.phone'], ['Patient', 'patient.name'], ['Hospital', 'hospitalSnapshot.name'], ['City', 'hospitalSnapshot.city'], ['Speciality', 'speciality'], ['Urgency', 'urgency'], ['Ayushman number', 'ayushman.number'], ['Admit date', 'response.admitDate'], ['Admitted', 'admittedAt']],
   blood: [['Code', 'code'], ['Status', 'status'], ['Created', 'createdAt'], ['Customer phone', 'customer.phone'], ['Group', 'group'], ['Component', 'component'], ['Units', 'units'], ['Urgency', 'urgency'], ['Bank', 'bank.name'], ['Hospital', 'hospital']],
 }
 

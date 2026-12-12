@@ -933,7 +933,11 @@
     "lng": 77.297
    },
    "phone": "011 4000 1101",
-   "beds": 180,
+   "beds": {
+    "total": 180,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Cardiology",
     "General surgery",
@@ -956,7 +960,11 @@
     "lng": 77.046
    },
    "phone": "011 4000 2202",
-   "beds": 120,
+   "beds": {
+    "total": 120,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General medicine",
     "Obstetrics & gynaecology",
@@ -978,7 +986,11 @@
     "lng": 77.113
    },
    "phone": "011 4000 3303",
-   "beds": 150,
+   "beds": {
+    "total": 150,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Cardiology",
     "Cardiothoracic surgery",
@@ -1000,7 +1012,11 @@
     "lng": 77.4343
    },
    "phone": "0755 400 1104",
-   "beds": 140,
+   "beds": {
+    "total": 140,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General surgery",
     "Orthopaedics",
@@ -1023,7 +1039,11 @@
     "lng": 77.418
    },
    "phone": "0755 400 2205",
-   "beds": 90,
+   "beds": {
+    "total": 90,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Obstetrics & gynaecology",
     "Paediatrics",
@@ -1045,7 +1065,11 @@
     "lng": 77.459
    },
    "phone": "0755 400 3306",
-   "beds": 110,
+   "beds": {
+    "total": 110,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Oncology",
     "General surgery",
@@ -1067,7 +1091,11 @@
     "lng": 75.8937
    },
    "phone": "0731 400 1107",
-   "beds": 200,
+   "beds": {
+    "total": 200,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Neurosurgery",
     "Cardiology",
@@ -1090,7 +1118,11 @@
     "lng": 75.8839
    },
    "phone": "0731 400 2208",
-   "beds": 80,
+   "beds": {
+    "total": 80,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General medicine",
     "Ophthalmology",
@@ -1112,7 +1144,11 @@
     "lng": 73.926
    },
    "phone": "020 4000 1109",
-   "beds": 160,
+   "beds": {
+    "total": 160,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General surgery",
     "Orthopaedics",
@@ -1135,7 +1171,11 @@
     "lng": 73.7868
    },
    "phone": "020 4000 2210",
-   "beds": 100,
+   "beds": {
+    "total": 100,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Cardiology",
     "Nephrology",
@@ -1157,7 +1197,11 @@
     "lng": 73.8077
    },
    "phone": "020 4000 3311",
-   "beds": 130,
+   "beds": {
+    "total": 130,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Emergency & trauma",
     "Neurosurgery",
@@ -1179,7 +1223,11 @@
     "lng": 72.8697
    },
    "phone": "022 4000 1112",
-   "beds": 220,
+   "beds": {
+    "total": 220,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Oncology",
     "Cardiology",
@@ -1202,7 +1250,11 @@
     "lng": 72.9005
    },
    "phone": "022 4000 2213",
-   "beds": 95,
+   "beds": {
+    "total": 95,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Obstetrics & gynaecology",
     "Paediatrics",
@@ -1224,7 +1276,11 @@
     "lng": 81.009
    },
    "phone": "0522 400 1114",
-   "beds": 170,
+   "beds": {
+    "total": 170,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Cardiology",
     "Nephrology",
@@ -1247,7 +1303,11 @@
     "lng": 80.942
    },
    "phone": "0522 400 2215",
-   "beds": 85,
+   "beds": {
+    "total": 85,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General medicine",
     "Paediatrics",
@@ -1269,7 +1329,11 @@
     "lng": 82.987
    },
    "phone": "0542 400 1116",
-   "beds": 125,
+   "beds": {
+    "total": 125,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General surgery",
     "Obstetrics & gynaecology",
@@ -1291,7 +1355,11 @@
     "lng": 83.001
    },
    "phone": "0542 400 2217",
-   "beds": 105,
+   "beds": {
+    "total": 105,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Oncology",
     "General medicine",
@@ -1313,7 +1381,11 @@
     "lng": 75.805
    },
    "phone": "0141 400 1118",
-   "beds": 190,
+   "beds": {
+    "total": 190,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Cardiology",
     "Neurosurgery",
@@ -1336,7 +1408,11 @@
     "lng": 75.766
    },
    "phone": "0141 400 2219",
-   "beds": 90,
+   "beds": {
+    "total": 90,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General medicine",
     "Paediatrics",
@@ -1358,7 +1434,11 @@
     "lng": 75.743
    },
    "phone": "0141 400 3320",
-   "beds": 115,
+   "beds": {
+    "total": 115,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Orthopaedics",
     "General surgery",
@@ -1380,7 +1460,11 @@
     "lng": 72.5611
    },
    "phone": "079 4000 1121",
-   "beds": 175,
+   "beds": {
+    "total": 175,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Cardiology",
     "Oncology",
@@ -1403,7 +1487,11 @@
     "lng": 72.602
    },
    "phone": "079 4000 2222",
-   "beds": 88,
+   "beds": {
+    "total": 88,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General medicine",
     "Paediatrics",
@@ -1425,7 +1513,11 @@
     "lng": 77.5938
    },
    "phone": "080 4000 1123",
-   "beds": 150,
+   "beds": {
+    "total": 150,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Cardiology",
     "Nephrology",
@@ -1447,7 +1539,11 @@
     "lng": 77.75
    },
    "phone": "080 4000 2224",
-   "beds": 210,
+   "beds": {
+    "total": 210,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "Oncology",
     "Neurosurgery",
@@ -1470,7 +1566,11 @@
     "lng": 77.54
    },
    "phone": "080 4000 3325",
-   "beds": 100,
+   "beds": {
+    "total": 100,
+    "available": 0,
+    "icu": 0
+   },
    "specialities": [
     "General surgery",
     "Obstetrics & gynaecology",

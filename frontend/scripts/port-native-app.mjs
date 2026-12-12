@@ -13,6 +13,7 @@
  *   api/config.ts            API_URL from VITE_API_URL
  *   api/client.ts            per-app SESSION_KEY
  *   api/medicine.ts          (user) prescription upload sends the browser File
+ *   api/hospital.ts          (user) Ayushman card / report upload sends the browser File
  *   api/partner.ts           (driver, partner) document upload sends the browser File
  *   navigation/RootNavigator.tsx   LINKING (URL prefix), TAB_GROUPS and the LumaBar tab bar
  *   screens/home/HomeScreen.tsx    (driver) enhanced web dashboard (+ DashboardParts.tsx)
@@ -43,6 +44,7 @@ const WEB_EDITED = new Set([
   'api/config.ts',
   'api/client.ts',
   'api/medicine.ts',
+  'api/hospital.ts',
   'api/partner.ts',
   'navigation/RootNavigator.tsx',
   'screens/home/HomeScreen.tsx',
@@ -81,6 +83,7 @@ const MAP = {
   '@sayem314/react-native-keep-awake': '@/modules/app-kit/native/keep-awake',
   'react-native-razorpay': '@/modules/app-kit/native/razorpay',
   'react-native-maps': '@/modules/app-kit/native/maps',
+  '@react-native-firebase/messaging': '@/modules/app-kit/native/messaging',
 }
 
 function walk(dir, out = []) {

@@ -39,8 +39,39 @@ const medicineOrderSchema = new Schema(
     status: { type: String, enum: MEDICINE_STATUSES, default: 'searching' },
     /** Why routing found no pharmacy: no_open_store | out_of_range | not_stocked | all_declined. */
     noVendorReason: { type: String, default: '' },
-    items: { type: [itemSchema], validate: (v) => v.length > 0 },
-    prescription: { file: { type: Schema.Types.ObjectId, ref: 'PrivateFile' }, note: String },
+    // A prescription-only order starts empty; the pharmacy fills it in from the photo.
+    items: {
+      type: [itemSchema],
+      validate: {
+        validator(v) {
+          return v.length > 0 || Boolean(this.prescription?.file)
+        },
+        message: 'Add medicines or upload a prescription',
+      },
+    },
+    prescription: {
+      file: { type: Schema.Types.ObjectId, ref: 'PrivateFile' },
+      note: String,
+      /** Read off the photo by AI and matched to the catalogue. Suggestions only: the pharmacist confirms. */
+      extractionStatus: { type: String, enum: ['pending', 'done', 'failed', 'off'] },
+      doctor: String,
+      extracted: [
+        {
+          _id: false,
+          text: String, // as written
+          strength: String,
+          dosage: String,
+          days: Number,
+          qty: Number, // suggested
+          confidence: Number, // 0..1, of the match
+          status: { type: String, enum: ['matched', 'suggested', 'unmatched'] },
+          medicine: String, // Medicine.code when matched / best suggestion
+          name: String, // its catalogue name and pack, for display
+          pack: String,
+          alternatives: [String], // other Medicine.codes
+        },
+      ],
+    },
     needsPrescription: { type: Boolean, default: false },
     address: {
       label: String,

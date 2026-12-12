@@ -3,7 +3,14 @@ import { refByRoleField } from '../auth/accounts.js'
 
 const { Schema } = mongoose
 
-export const PARTNER_ROLES = ['driver', 'vendor', 'caretaker', 'blood_bank', 'lab']
+export const PARTNER_ROLES = ['driver', 'vendor', 'caretaker', 'blood_bank', 'lab', 'hospital']
+
+/**
+ * Roles that have an admin-managed document checklist. Partners upload theirs
+ * during registration; `customer` is the Ayushman (PM-JAY) card a customer
+ * uploads in the User app before asking a hospital for admission.
+ */
+export const DOC_TYPE_ROLES = [...PARTNER_ROLES, 'customer']
 /**
  * draft     – signing up, documents not sent yet
  * pending   – sent for review (in the admin KYC queue)
@@ -46,6 +53,11 @@ const partnerSchema = new Schema(
     storeOpen: { type: Boolean, default: false },
     /** Caretakers: taking new requests right now (the app's Available switch). */
     available: { type: Boolean, default: false },
+    /**
+     * Hospitals keep nothing operational here: their beds and the "taking
+     * requests" switch live on their Hospital listing (models/catalog), the
+     * one copy customers read — same as a blood bank's stock.
+     */
     /** Caretakers: weekly slots ({ mon: ['morning', ...] }) and leave days (YYYY-MM-DD). */
     availability: { schedule: { type: Schema.Types.Mixed, default: {} }, leaveDates: { type: [String], default: [] } },
   },
@@ -59,7 +71,7 @@ export const Partner = mongoose.model('Partner', partnerSchema)
 /** Which documents each role must upload. Managed in Admin → KYC queue → Document types. */
 const kycDocTypeSchema = new Schema(
   {
-    role: { type: String, enum: PARTNER_ROLES, required: true },
+    role: { type: String, enum: DOC_TYPE_ROLES, required: true },
     code: { type: String, required: true, trim: true },
     title: { type: String, required: true, trim: true },
     description: { type: String, default: '' },
@@ -97,6 +109,33 @@ kycDocumentSchema.index({ partner: 1, type: 1 }, { unique: true })
 export const KycDocument = mongoose.model('KycDocument', kycDocumentSchema)
 
 /**
+ * A customer's own verification document — today the Ayushman (PM-JAY) card.
+ * Separate from KycDocument because that one belongs to a Partner profile:
+ * keeping them apart leaves partner KYC untouched and makes "is this customer
+ * verified?" one lookup. Its types are the KycDocTypes with role 'customer'.
+ */
+const customerDocumentSchema = new Schema(
+  {
+    user: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', required: true },
+    type: { type: String, required: true }, // KycDocType.code (role 'customer')
+    number: { type: String, default: '' }, // card / PM-JAY number
+    holderName: { type: String, default: '' },
+    expiryDate: { type: String, default: '' }, // YYYY-MM-DD
+    file: { type: Schema.Types.ObjectId, ref: 'PrivateFile', default: null },
+    status: { type: String, enum: DOC_STATUSES, default: 'pending' },
+    rejectionReason: { type: String, default: '' },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'AdminUser' },
+    reviewedAt: Date,
+    submittedAt: Date,
+  },
+  { timestamps: true }
+)
+customerDocumentSchema.index({ user: 1, type: 1 }, { unique: true })
+customerDocumentSchema.index({ status: 1, submittedAt: 1 })
+
+export const CustomerDocument = mongoose.model('CustomerDocument', customerDocumentSchema)
+
+/**
  * A private upload (KYC documents) stored in MongoDB. Never public: only its
  * owner (GET /api/v1/partner/files/:id) and admins with kyc.view
  * (GET /api/v1/admin/files/:id) can download it.
@@ -109,6 +148,15 @@ const privateFileSchema = new Schema(
     contentType: { type: String, required: true },
     size: Number,
     data: { type: Buffer, required: true, select: false },
+    /** Prescriptions only: what was read off the photo (services/rxRead.service.js). */
+    extraction: {
+      status: { type: String, enum: ['pending', 'done', 'failed', 'off'] },
+      isPrescription: Boolean,
+      doctor: String,
+      date: String,
+      lines: { type: Array, default: undefined },
+      at: Date,
+    },
   },
   { timestamps: true }
 )

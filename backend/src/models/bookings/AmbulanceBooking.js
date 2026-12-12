@@ -24,6 +24,8 @@ const ambulanceBookingSchema = new Schema(
     code: { type: String, required: true, unique: true }, // LL-A-12345
     customer: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', required: true },
     status: { type: String, enum: AMBULANCE_STATUSES, default: 'searching' },
+    /** One-tap SOS from the app's emergency button: no form, broadcast to every free driver at once. */
+    emergency: { type: Boolean, default: false },
     ambulanceType: { type: String, required: true }, // AmbulanceType.code
     ambulanceTypeName: String,
     patient: {
@@ -93,6 +95,26 @@ const ambulanceBookingSchema = new Schema(
       vehicleModel: String,
     },
     driverLocation: { lat: Number, lng: Number, heading: Number, at: Date },
+    /**
+     * An SOS round: the same request shown to every nearby free driver at once,
+     * first accept wins. Ordinary bookings never set this.
+     */
+    broadcast: {
+      startedAt: Date,
+      expiresAt: Date,
+      /** Set once the round is closed out, so it is never closed twice. */
+      endedAt: Date,
+      drivers: [
+        {
+          driver: { type: Schema.Types.ObjectId, ref: 'DriverAccount' },
+          distanceKm: Number,
+          etaMinutes: Number,
+          notifiedAt: Date,
+          response: { type: String, enum: ['accepted', 'declined', 'missed'] },
+          at: Date,
+        },
+      ],
+    },
     /** Current offer (one driver at a time). */
     offer: {
       driver: { type: Schema.Types.ObjectId, ref: 'DriverAccount' },
@@ -115,7 +137,7 @@ const ambulanceBookingSchema = new Schema(
     cancelledBy: { type: String, enum: ['', 'customer', 'admin', 'system'], default: '' },
     paymentCollected: { type: Boolean, default: false },
     rating: Number,
-    source: { type: String, enum: ['app', 'admin'], default: 'app' },
+    source: { type: String, enum: ['app', 'admin', 'sos'], default: 'app' },
   },
   { timestamps: true }
 )
@@ -124,5 +146,7 @@ ambulanceBookingSchema.index({ status: 1, createdAt: -1 })
 ambulanceBookingSchema.index({ customer: 1, createdAt: -1 })
 ambulanceBookingSchema.index({ driver: 1, createdAt: -1 })
 ambulanceBookingSchema.index({ 'offer.driver': 1, status: 1 })
+ambulanceBookingSchema.index({ emergency: 1, status: 1, createdAt: -1 })
+ambulanceBookingSchema.index({ 'broadcast.drivers.driver': 1, status: 1 })
 
 export default mongoose.model('AmbulanceBooking', ambulanceBookingSchema)

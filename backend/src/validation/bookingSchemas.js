@@ -38,6 +38,21 @@ export const createAmbulanceSchema = z
   })
   .refine((v) => v.hospital || v.hospitalPlaceId || v.hospitalName, { path: ['hospital'], message: 'Choose where the patient should go' })
 
+/** The emergency button: everything is optional, because an SOS must never fail validation. */
+export const sosSchema = z.object({
+  location: point.optional(),
+  address: z.string().trim().max(300).optional(),
+  phone: z.string().trim().max(20).optional(),
+})
+
+/** The driver (or an admin) setting where an SOS is actually heading. */
+export const tripHospitalSchema = z
+  .object({
+    hospital: code.optional(),
+    hospitalPlaceId: placeId.optional(),
+  })
+  .refine((v) => v.hospital || v.hospitalPlaceId, { path: ['hospital'], message: 'Choose a hospital' })
+
 export const ambulancePaymentMethodSchema = z.object({ paymentMethod: z.enum(['online', 'cash'], { error: 'Choose how you will pay' }) })
 
 export const reasonSchema = z.object({ reason: z.string().trim().max(300).default('') })

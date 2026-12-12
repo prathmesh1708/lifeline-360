@@ -1,7 +1,6 @@
 import { PermissionsAndroid, Platform } from '@/modules/app-kit/rn';
 import Geolocation from '@/modules/app-kit/native/geolocation';
 import { io, type Socket } from 'socket.io-client';
-import { REALTIME } from '@/lib/realtime';
 import { api, loadSession } from './client';
 import { API_URL } from './config';
 
@@ -17,6 +16,8 @@ export type AmbulanceBooking = {
   id: string;
   code: string;
   status: AmbulanceStatus;
+  /** Raised by the emergency button rather than the booking form. */
+  emergency?: boolean;
   ambulanceType: string;
   ambulanceTypeName: string;
   pickup: { address: string; landmark?: string; location?: LatLng };
@@ -44,17 +45,22 @@ export type DriverPosition = LatLng & { heading?: number | null; at: string; eta
 export type Estimate = { distanceKm: number | null; durationMinutes: number | null; route: RouteInfo | null; types: TypeEstimate[] };
 
 export const ambulanceApi = {
-  /** `hospital` is a listed hospital's code; a hospital found through the map search goes as `hospitalPlaceId`. */
-  estimate: (hospital?: string, pickupLocation?: LatLng, hospitalPlaceId?: string) =>
-    api<{ data: Estimate }>('POST', '/app/ambulance/estimate', { hospital, hospitalPlaceId, pickupLocation }).then((r) => r.data),
+  estimate: (hospital?: string, pickupLocation?: LatLng) =>
+    api<{ data: Estimate }>('POST', '/app/ambulance/estimate', { hospital, pickupLocation }).then((r) => r.data),
   create: (body: {
     ambulanceType: string;
     hospital?: string;
-    hospitalPlaceId?: string;
     pickup: { address: string; landmark?: string; location?: LatLng };
     patient?: { name?: string; condition?: string };
     paymentMethod?: 'online' | 'cash';
   }) => api<{ data: AmbulanceBooking }>('POST', '/app/ambulance/bookings', body).then((r) => r.data),
+  /**
+   * The emergency button: no form, no choices. The server picks the ambulance
+   * type and the nearest emergency hospital and alerts every free ambulance
+   * near you at once. Tapping again returns the trip already running.
+   */
+  sos: (body: { location?: LatLng; address?: string; phone?: string }) =>
+    api<{ data: AmbulanceBooking }>('POST', '/app/ambulance/sos', body).then((r) => r.data),
   list: () => api<{ data: AmbulanceBooking[] }>('GET', '/app/ambulance/bookings').then((r) => r.data),
   get: (id: string) => api<{ data: AmbulanceBooking }>('GET', `/app/ambulance/bookings/${id}`).then((r) => r.data),
   cancel: (id: string, reason = '') => api<{ data: AmbulanceBooking }>('POST', `/app/ambulance/bookings/${id}/cancel`, { reason }).then((r) => r.data),
@@ -72,7 +78,6 @@ export function getUserSocket() {
     socket = io(API_URL.replace(/\/api\/v1$/, ''), {
       path: '/api/socket.io',
       transports: ['websocket', 'polling'],
-      autoConnect: REALTIME,
       auth: (cb) => {
         loadSession().then((s) => cb({ token: s?.accessToken }));
       },
@@ -122,6 +127,17 @@ export function followBooking(id: string, onBooking: (b: AmbulanceBooking) => vo
 }
 
 /* ---------------------------------------------------------------- GPS */
+
+/**
+ * A location fix for the emergency button. Never waits longer than `timeout` —
+ * an SOS goes out with whatever we have, and the address fills in afterwards.
+ */
+export async function quickLocation(timeout = 2500): Promise<LatLng | null> {
+  return Promise.race([
+    currentLocation(),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), timeout)),
+  ]);
+}
 
 /** One location fix for the pickup point. Resolves null if refused or unavailable (booking still works). */
 export async function currentLocation(): Promise<LatLng | null> {

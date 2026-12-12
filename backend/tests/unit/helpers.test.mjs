@@ -8,6 +8,8 @@ import { packageDuration, scheduleAllows } from '../../src/services/nursing.serv
 import { split } from '../../src/services/ledger.service.js'
 import { sameCity } from '../../src/services/geo.js'
 import { createMedicineOrderSchema } from '../../src/validation/medicineSchemas.js'
+import { ALL_PERMISSIONS, SCOPED_ROLE_KEYS } from '../../src/config/permissions.js'
+import { roleSchema } from '../../src/validation/authSchemas.js'
 
 test('sanitiser removes MongoDB operators at any depth but keeps dotted setting keys', () => {
   const body = { phone: { $ne: null }, values: { 'ops.ambulanceRequestSeconds': 10 }, ok: 'x', nested: [{ $where: 'sleep(1)', keep: 2 }] }
@@ -62,4 +64,13 @@ test('medicine order schema allows prescription-only orders and rejects empty ca
   const rxId = '65f0a1b2c3d4e5f60718293a'
   assert.equal(createMedicineOrderSchema.safeParse({ items: [], address, prescriptionFileId: rxId }).success, true)
   assert.equal(createMedicineOrderSchema.safeParse({ items: [], address }).success, false)
+})
+
+test('role schema rejects unknown permissions and permissions config protects scoped roles', () => {
+  assert.equal(ALL_PERMISSIONS.includes('bookings.refund'), false)
+  assert.equal(SCOPED_ROLE_KEYS.includes('lab_staff'), true)
+  assert.equal(SCOPED_ROLE_KEYS.includes('blood_bank_staff'), true)
+  assert.equal(roleSchema.safeParse({ name: 'Night Ops', permissions: ['dashboard.view', 'bookings.view'] }).success, true)
+  assert.equal(roleSchema.safeParse({ name: 'Night Ops', permissions: ['bookings.refund'] }).success, false)
+  assert.equal(roleSchema.safeParse({ name: 'A', permissions: [] }).success, false)
 })

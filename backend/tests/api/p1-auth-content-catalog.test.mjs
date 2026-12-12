@@ -58,9 +58,18 @@ r = await j('GET', '/admin/dashboard', null, T(s3.accessToken)); ok('app token c
 r = await A.call('GET', '/dashboard'); ok('dashboard', r.s === 200 && r.b.data?.users, r.b)
 const roles = (await A.call('GET', '/roles')).b.data
 const roleId = (k) => { const x = roles.find((y) => y.key === k); return x?.id ?? x?._id }
+r = await A.call('GET', '/roles/permissions'); ok('permission matrix loads', r.s === 200 && Array.isArray(r.b.data) && r.b.data.length > 0, r.b)
+r = await A.call('PUT', `/roles/${roleId('super_admin')}`, { name: 'Super Admin', permissions: [] }); ok('system role cannot be edited', r.s === 400 && r.b.code === 'SYSTEM_ROLE', r.b)
+r = await A.call('DELETE', `/roles/${roleId('lab_staff')}`); ok('scoped partner role cannot be deleted', r.s === 400 && r.b.code === 'SYSTEM_ROLE', r.b)
+r = await A.call('POST', '/roles', { name: 'Night Desk', description: 'Night operations', permissions: ['dashboard.view', 'bookings.view'] }); ok('custom role created', r.s === 201 && r.b.data?.id, r.b)
+const nightRoleId = r.b.data?.id
+r = await A.call('POST', '/roles', { name: 'night desk', permissions: ['dashboard.view'] }); ok('duplicate role name refused', r.s === 422 && r.b.fieldErrors?.name, r.b)
+r = await A.call('PUT', `/roles/${nightRoleId}`, { name: 'Night Desk Updated', description: 'Updated', permissions: ['dashboard.view', 'bookings.view', 'roles.write'] }); ok('custom role updated', r.s === 200 && r.b.data?.permissions?.includes('roles.write'), r.b)
+r = await A.call('DELETE', `/roles/${nightRoleId}`); ok('unused custom role deleted', r.s === 200, r.b)
 r = await A.call('POST', '/staff', { name: 'Weak', email: 'weak@x.test', password: 'abc', role: roleId('support') }); ok('weak staff password refused', r.s === 422 && r.b.fieldErrors?.password, r.b)
 r = await A.call('POST', '/staff', { name: 'Sunita Support', email: 'support@x.test', password: 'Support@12345', role: roleId('support') }); ok('support staff created', r.s === 201, r.b)
 const staffId = r.b.data?.id
+r = await A.call('DELETE', `/roles/${roleId('support')}`); ok('role assigned to staff cannot be deleted', r.s === 400 && r.b.code === 'ROLE_IN_USE', r.b)
 const S = adminSession(); r = await S.login('support@x.test', 'Support@12345'); ok('support staff signs in', r.s === 200, r.b)
 r = await S.call('GET', '/settings'); ok('support can’t read settings', r.s === 403)
 r = await S.call('GET', '/partners'); ok('support can’t list partners', r.s === 403 || (r.s === 200 && r.b.data.length === 0), r.b)

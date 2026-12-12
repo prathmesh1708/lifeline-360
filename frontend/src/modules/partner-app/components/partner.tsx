@@ -206,13 +206,28 @@ export const BookingStatusPill = ({ status, reason }: { status: BookingStatus; r
 
 /** The uploaded prescription, drawn as a doctor's slip (the real image comes from storage later). */
 /** The customer's prescription photo, loaded with the pharmacy's sign-in token. */
+// A browser <img> can't send the Authorization header, so the photo is fetched with it and shown from memory.
 function RxPhoto({ url }: { url: string }) {
-  const [token, setToken] = React.useState<string | null>(null);
+  const [src, setSrc] = React.useState<string | null>(null);
+  const [failed, setFailed] = React.useState(false);
   React.useEffect(() => {
-    loadSession().then((s) => setToken(s?.accessToken ?? null)).catch(() => undefined);
-  }, []);
-  if (!token) return null;
-  return <Image accessibilityLabel="Prescription photo" source={{ uri: url, headers: { Authorization: `Bearer ${token}` } }} resizeMode="contain" style={{ width: '100%', height: 360, borderRadius: radius.md, backgroundColor: '#F4F1EA' }} />;
+    let objectUrl: string | null = null;
+    let alive = true;
+    (async () => {
+      const s = await loadSession();
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${s?.accessToken ?? ''}` } });
+      if (!res.ok) throw new Error(String(res.status));
+      objectUrl = URL.createObjectURL(await res.blob());
+      if (alive) setSrc(objectUrl);
+    })().catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+  if (failed) return <T size={12.5} color={colors.muted}>Couldn’t load the prescription photo. Pull to refresh and try again.</T>;
+  if (!src) return <View style={{ width: '100%', height: 360, borderRadius: radius.md, backgroundColor: '#F4F1EA' }} />;
+  return <Image accessibilityLabel="Prescription photo" source={{ uri: src }} resizeMode="contain" style={{ width: '100%', height: 360, borderRadius: radius.md, backgroundColor: '#F4F1EA' }} />;
 }
 
 export function RxPaper({ rx, patient, compact }: { rx: Prescription; patient: string; compact?: boolean }) {
@@ -220,7 +235,7 @@ export function RxPaper({ rx, patient, compact }: { rx: Prescription; patient: s
     return (
       <View style={{ gap: 8 }}>
         <RxPhoto url={rx.imageUrl} />
-        {rx.lines.length ? <T size={12.5} color={colors.muted}>Customer chose: {rx.lines.join(' · ')}</T> : null}
+        {rx.lines.length && !rx.read?.length ? <T size={12.5} color={colors.muted}>Customer chose: {rx.lines.join(' · ')}</T> : null}
       </View>
     );
   }

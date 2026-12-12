@@ -33,3 +33,6 @@ Thumbs.db
 
 # Database backups (contain personal data)
 backups/
+
+# Tesseract OCR language data (downloaded at runtime)
+*.traineddata

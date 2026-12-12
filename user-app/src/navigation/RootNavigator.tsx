@@ -18,6 +18,7 @@ import { NursingHomeScreen, NursingServiceScreen, NursingTrackingScreen } from '
 import { AmbulanceBookScreen, AmbulanceSearchingScreen, AmbulanceTrackingScreen, TripCompleteScreen } from '../screens/ambulance';
 import { LabHomeScreen, LabScheduleScreen, LabTestDetailScreen, LabTrackingScreen, ReportViewScreen } from '../screens/lab';
 import { BloodBanksScreen, BloodRaiseScreen, BloodRequestScreen, BloodStatusScreen } from '../screens/blood';
+import { AyushmanVerifyScreen, HospitalDetailScreen, HospitalHomeScreen, HospitalRequestScreen, HospitalRequestStatusScreen } from '../screens/hospital';
 import { MembershipPlansScreen, MembershipScreen } from '../screens/membership';
 import { BookingDetailScreen, BookingsScreen } from '../screens/bookings';
 import { HealthScreen } from '../screens/health';
@@ -141,6 +142,12 @@ export default function RootNavigator() {
         <Stack.Screen name="BloodBanks" component={BloodBanksScreen} />
         <Stack.Screen name="BloodRaise" component={BloodRaiseScreen} />
         <Stack.Screen name="BloodStatus" component={BloodStatusScreen} />
+
+        <Stack.Screen name="HospitalHome" component={HospitalHomeScreen} />
+        <Stack.Screen name="AyushmanVerify" component={AyushmanVerifyScreen} />
+        <Stack.Screen name="HospitalDetail" component={HospitalDetailScreen} />
+        <Stack.Screen name="HospitalRequest" component={HospitalRequestScreen} />
+        <Stack.Screen name="HospitalRequestStatus" component={HospitalRequestStatusScreen} />
 
         <Stack.Screen name="MembershipPlans" component={MembershipPlansScreen} />
 

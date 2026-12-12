@@ -1,4 +1,5 @@
 import { api, loadSession, saveSession } from './client';
+import { currentPushToken, stopPush } from './push';
 import { CLIENT_APP } from './config';
 
 export type ApiUser = {
@@ -36,10 +37,15 @@ export const authApi = {
   updateMe: (patch: Partial<Pick<ApiUser, 'name' | 'email' | 'gender' | 'dob' | 'bloodGroup' | 'language'>>) =>
     api<{ data: { user: ApiUser } }>('PATCH', '/auth/me', patch).then((r) => r.data.user),
 
-  /** Revokes the refresh token on the server (best effort) and forgets it locally. */
+  /**
+   * Revokes the refresh token on the server (best effort) and forgets it locally.
+   * This device's push token goes with it, so notifications stop here too.
+   */
   async logout() {
+    const fcmToken = currentPushToken();
     const current = await loadSession();
-    if (current) await api('POST', '/auth/logout', { refreshToken: current.refreshToken }).catch(() => {});
+    if (current) await api('POST', '/auth/logout', { refreshToken: current.refreshToken, ...(fcmToken ? { fcmToken } : {}) }).catch(() => {});
+    stopPush();
     await saveSession(null);
   },
 

@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "642447105662",
+    "project_id": "lifeline360-ea91d",
+    "storage_bucket": "lifeline360-ea91d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:642447105662:android:b9d8f0f9429ba8b503022f",
+        "android_client_info": {
+          "package_name": "com.lifeline360.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAv5wcGPOPb7GqRKpK89Ee6T76TdHMscPY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:642447105662:android:699b1fb5a34201f403022f",
+        "android_client_info": {
+          "package_name": "com.lifeline360.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAv5wcGPOPb7GqRKpK89Ee6T76TdHMscPY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:642447105662:android:ec7d680e3a680e0903022f",
+        "android_client_info": {
+          "package_name": "com.lifeline360.partner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAv5wcGPOPb7GqRKpK89Ee6T76TdHMscPY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

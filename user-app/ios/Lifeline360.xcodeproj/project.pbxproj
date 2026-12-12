@@ -271,7 +271,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.lifeline360.user";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lifeline360.app";
 				PRODUCT_NAME = Lifeline360;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -300,7 +300,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.lifeline360.user";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lifeline360.app";
 				PRODUCT_NAME = Lifeline360;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;

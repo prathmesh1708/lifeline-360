@@ -37,6 +37,10 @@ export type MedicineOrder = {
 /** What partner pharmacies can deliver to an address right now (codes only, never stock counts). */
 export type Availability = { stores: number; available: string[]; reason: 'no_open_store' | 'out_of_range' | 'not_stocked' | null; message: string };
 
+/** One medicine read off an uploaded prescription, with today's catalogue price (an estimate). */
+export type RxReadLine = { text: string; dosage: string; days: number; qty: number; status: 'matched' | 'suggested' | 'unmatched'; medicine?: string; name?: string; pack?: string; price?: number; mrp?: number; rx?: boolean };
+export type RxRead = { status: 'pending' | 'done' | 'failed' | 'off'; isPrescription: boolean; doctor: string; lines: RxReadLine[]; estimate: number };
+
 export type PickedFile = { uri: string; name: string; type: string; file?: File };
 
 /** The prescription chosen for the current cart (kept until the order is placed). */
@@ -60,6 +64,8 @@ export const medicineApi = {
   availability: (address: { city?: string; pincode?: string; location?: LatLng }, items?: string[]) =>
     api<{ data: Availability }>('POST', '/app/medicine/availability', { address: { city: address.city || '', pincode: address.pincode || '', location: address.location }, items }).then((r) => r.data),
   retry: (id: string) => api<{ data: MedicineOrder }>('POST', `/app/medicine/orders/${id}/retry`).then((r) => r.data),
+  /** What was read off an uploaded prescription (status 'pending' while it's being read). */
+  prescriptionRead: (fileId: string) => api<{ data: RxRead }>('GET', `/app/medicine/prescriptions/${fileId}`).then((r) => r.data),
 
   /** Uploads the prescription photo (private: only you, the pharmacy on your order and Lifeline staff can see it). */
   async uploadPrescription(file: PickedFile): Promise<string> {

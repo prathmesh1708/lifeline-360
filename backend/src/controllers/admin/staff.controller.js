@@ -15,12 +15,14 @@ async function loadRole(id, actor) {
   return role
 }
 
-/** Partner staff: check the lab / blood bank exists and keep its name for the panel header. */
+/** Partner staff: check the lab / blood bank / hospital exists and keep its name for the panel header. */
 async function resolveScope(scope) {
   if (!scope) return { kind: '', code: '', name: '' }
-  const { Lab, BloodBank } = await import('../../models/catalog/index.js')
-  const place = await (scope.kind === 'lab' ? Lab : BloodBank).findOne({ code: scope.code }).lean()
-  if (!place) throw ApiError.validation('Please correct the highlighted fields.', { scope: scope.kind === 'lab' ? 'Choose a laboratory' : 'Choose a blood bank' })
+  const { Lab, BloodBank, Hospital } = await import('../../models/catalog/index.js')
+  const MODEL = { lab: Lab, blood_bank: BloodBank, hospital: Hospital }
+  const LABEL = { lab: 'Choose a laboratory', blood_bank: 'Choose a blood bank', hospital: 'Choose a hospital' }
+  const place = await MODEL[scope.kind].findOne({ code: scope.code }).lean()
+  if (!place) throw ApiError.validation('Please correct the highlighted fields.', { scope: LABEL[scope.kind] })
   return { kind: scope.kind, code: place.code, name: place.name }
 }
 

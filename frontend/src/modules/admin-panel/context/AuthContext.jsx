@@ -39,7 +39,13 @@ export function AdminAuthProvider({ children }) {
       admin,
       status,
       isSuperAdmin,
-      can: (permission) => Boolean(admin) && (isSuperAdmin || permissions.has(permission)),
+      can: (permission) => {
+        if (!admin) return false
+        if (isSuperAdmin) return true
+        return Array.isArray(permission)
+          ? permission.some((p) => permissions.has(p))
+          : permissions.has(permission)
+      },
       signedIn: (next) => {
         setAdmin(next)
         setStatus('in')

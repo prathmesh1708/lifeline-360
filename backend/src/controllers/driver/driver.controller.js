@@ -1,6 +1,6 @@
 import AmbulanceBooking from '../../models/bookings/AmbulanceBooking.js'
 import DriverPresence from '../../models/partners/DriverPresence.js'
-import { acceptOffer, advanceTrip, bookingOut, endOffer, setOnline, updateLocation } from '../../services/dispatch.service.js'
+import { acceptOffer, advanceTrip, bookingOut, endOffer, setOnline, setTripHospital, updateLocation } from '../../services/dispatch.service.js'
 import { distanceKm, etaMinutes } from '../../services/geo.js'
 import { ApiError } from '../../utils/ApiError.js'
 
@@ -24,6 +24,28 @@ export async function state(req, res) {
     } else {
       // Recover from any orphaned busyWith lock so the driver can receive offers again.
       await DriverPresence.updateOne({ _id: presence._id, busyWith: presence.busyWith }, { busyWith: null })
+    }
+  }
+  // An SOS reserves nobody, so it is not on `busyWith`: look for a live broadcast this driver is in.
+  if (!offer && !trip && presence?.online) {
+    const sos = await AmbulanceBooking.findOne({
+      status: 'searching',
+      emergency: true,
+      'broadcast.expiresAt': { $gt: new Date() },
+      'broadcast.drivers': { $elemMatch: { driver: req.user._id, response: { $exists: false } } },
+    })
+    if (sos) {
+      const mine = (sos.broadcast.drivers || []).find((d) => String(d.driver) === String(req.user._id))
+      offer = {
+        ...bookingOut(sos, 'driver'),
+        offer: {
+          expiresAt: sos.broadcast.expiresAt,
+          seconds: Math.max(0, Math.round((sos.broadcast.expiresAt - Date.now()) / 1000)),
+          sos: true,
+          distanceToPickupKm: mine?.distanceKm ?? null,
+          etaMinutes: mine?.etaMinutes ?? null,
+        },
+      }
     }
   }
   res.json({ success: true, data: { presence: presenceOut(presence), offer, trip } })
@@ -55,6 +77,16 @@ export async function decline(req, res) {
   res.json({ success: true })
 }
 
+/**
+ * POST /api/v1/driver/trips/:id/hospital  { hospital? | hospitalPlaceId? }
+ * An SOS starts with the nearest emergency hospital; the driver sets the real
+ * destination once they know what the patient needs.
+ */
+export async function hospital(req, res) {
+  const b = await setTripHospital(req.user._id, req.params.id, req.body)
+  res.json({ success: true, data: bookingOut(b, 'driver') })
+}
+
 /** POST /api/v1/driver/trips/:id/advance  { paymentCollected? } — next stage. */
 export async function advance(req, res) {
   const b = await advanceTrip(req.user._id, req.params.id, req.body)
@@ -64,5 +96,14 @@ export async function advance(req, res) {
 /** GET /api/v1/driver/trips — the driver's finished and cancelled trips. */
 export async function trips(req, res) {
   const items = await AmbulanceBooking.find({ driver: req.user._id, status: { $in: ['completed', 'cancelled'] } }).sort({ createdAt: -1 }).limit(100)
-  res.json({ success: true, data: items.map((b) => bookingOut(b, 'driver')) })
+  // Profile stats from the database (the list above is capped at 100).
+  const [stats] = await AmbulanceBooking.aggregate([
+    { $match: { driver: req.user._id, status: 'completed' } },
+    { $group: { _id: null, completedTrips: { $sum: 1 }, rating: { $avg: '$rating' } } },
+  ])
+  res.json({
+    success: true,
+    data: items.map((b) => bookingOut(b, 'driver')),
+    meta: { completedTrips: stats?.completedTrips ?? 0, rating: stats?.rating == null ? null : Math.round(stats.rating * 10) / 10 },
+  })
 }

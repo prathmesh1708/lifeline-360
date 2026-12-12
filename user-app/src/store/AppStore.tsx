@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authApi, localPhone, type ApiUser } from '../api/auth';
 import { disconnectUserSocket } from '../api/ambulance';
 import { loadSession, setSessionExpiredHandler } from '../api/client';
+import { initPush, stopPush } from '../api/push';
 import { ServiceKey } from '../theme';
 
 /* ------------------------------------------------------------------ Types */
@@ -187,6 +188,16 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       }),
     [],
   );
+
+  // Push notifications: this device registers with the server while signed in.
+  // A push that arrives with the app open is not shown by the system; the
+  // Notifications screen pulls the inbox when it opens, which covers it.
+  const signedIn = Boolean(state.user);
+  useEffect(() => {
+    if (!hydrated || !signedIn) return;
+    initPush();
+    return stopPush;
+  }, [hydrated, signedIn]);
 
   const notify = useCallback(
     (n: Omit<Notice, 'id' | 'at' | 'read'>) =>

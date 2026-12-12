@@ -19,7 +19,7 @@ export const SERVICE_KEYS = [
   { key: 'lab', label: 'Lab tests' },
   { key: 'blood', label: 'Blood bank' },
   { key: 'membership', label: 'Membership' },
-  { key: 'ayushman', label: 'Ayushman hospital finder' },
+  { key: 'ayushman', label: 'Ayushman hospitals' },
 ]
 
 export const LANGUAGES = [
@@ -83,14 +83,25 @@ export const SETTINGS_GROUPS = [
     key: 'services',
     label: 'Services on / off',
     description: 'Switch a whole service off on the website and User app, e.g. while a city has no partners.',
-    fields: SERVICE_KEYS.map(({ key, label }) => ({
-      key: `service.${key}.enabled`,
-      label,
-      type: 'boolean',
-      default: true,
-      public: true,
-      apps: ['web', 'user'],
-    })),
+    fields: [
+      ...SERVICE_KEYS.map(({ key, label }) => ({
+        key: `service.${key}.enabled`,
+        label,
+        type: 'boolean',
+        default: true,
+        public: true,
+        apps: ['web', 'user'],
+      })),
+      {
+        key: 'ayushman.requireVerifiedCard',
+        label: 'Require a verified Ayushman card before an admission request',
+        type: 'boolean',
+        default: true,
+        public: true,
+        apps: ['user'],
+        help: 'On: the customer’s card must be approved in the KYC queue first. Off: anyone can send a hospital an admission request.',
+      },
+    ],
   },
   {
     key: 'operations',
@@ -101,6 +112,10 @@ export const SETTINGS_GROUPS = [
       { key: 'ops.orderAcceptMinutes', label: 'Vendor order accept time (minutes)', type: 'number', default: 5, min: 1, max: 30, public: true, apps: ['partner'] },
       { key: 'ops.caretakerRespondMinutes', label: 'Caretaker request respond time (minutes)', type: 'number', default: 15, min: 5, max: 120, public: true, apps: ['partner'] },
       { key: 'ops.maxDispatchRadiusKm', label: 'Ambulance search radius (km)', type: 'number', default: 15, min: 1, max: 100 },
+      { key: 'ops.sosEnabled', label: 'Emergency SOS button', type: 'boolean', default: true, public: true, apps: ['user'], help: 'One tap in the User app alerts every free ambulance nearby at once, with no booking form.' },
+      { key: 'ops.sosBroadcastSeconds', label: 'SOS alert window (seconds)', type: 'number', default: 45, min: 15, max: 180, public: true, apps: ['driver'], help: 'How long every nearby driver sees an SOS before it falls back to asking them one by one.' },
+      { key: 'ops.sosRadiusKm', label: 'SOS search radius (km)', type: 'number', default: 25, min: 1, max: 100, help: 'Wider than the normal radius — an emergency takes whoever can come.' },
+      { key: 'ops.sosDefaultAmbulanceType', label: 'SOS ambulance type', type: 'text', default: '', help: 'Ambulance type code used for an SOS. Leave empty to use the first active type.' },
     ],
   },
   {
@@ -112,6 +127,7 @@ export const SETTINGS_GROUPS = [
       { key: 'medicine.freeDeliveryAbove', label: 'Free delivery above (₹, 0 = never)', type: 'number', default: 499, min: 0, max: 100000, public: true, apps: ['user', 'web'] },
       { key: 'medicine.minOrder', label: 'Minimum order (₹)', type: 'number', default: 0, min: 0, max: 100000, public: true, apps: ['user'] },
       { key: 'medicine.maxRadiusKm', label: 'Furthest pharmacy to route to (km)', type: 'number', default: 8, min: 1, max: 50 },
+      { key: 'medicine.rxAutoRead', label: 'Read prescriptions automatically', type: 'boolean', default: true, help: 'Medicines on an uploaded prescription are pre-filled for the pharmacist to check. Uses free OCR (best on printed prescriptions); set ANTHROPIC_API_KEY on the server to read handwriting with AI.' },
     ],
   },
   {

@@ -224,13 +224,22 @@ export function OtpScreen({ navigation, route }: any) {
     }
   };
 
+  // A real text goes out on every tap now, so block a second one while the first is in flight.
+  const [resending, setResending] = useState(false);
+  const [sent, setSent] = useState(false);
+
   const resend = async () => {
+    if (resending) return;
+    setResending(true);
     setError('');
     try {
       const { data } = await authApi.sendOtp(phone);
       setLeft(data.resendAfter);
+      setSent(true);
     } catch (e) {
       setError((e as ApiError).message);
+    } finally {
+      setResending(false);
     }
   };
 
@@ -285,16 +294,16 @@ export function OtpScreen({ navigation, route }: any) {
         />
         <View style={{ flexDirection: 'row', marginTop: 18, gap: 6 }}>
           <T size={13} color={colors.muted}>
-            Didn’t get it?
+            {sent ? 'Code sent again.' : 'Didn’t get it?'}
           </T>
           {left > 0 ? (
             <T w="semibold" size={13} color={colors.muted}>
               Resend in 0:{String(left).padStart(2, '0')}
             </T>
           ) : (
-            <Pressable onPress={resend}>
-              <T w="bold" size={13} color={colors.teal}>
-                Resend code
+            <Pressable onPress={resend} disabled={resending}>
+              <T w="bold" size={13} color={resending ? colors.muted : colors.teal}>
+                {resending ? 'Sending…' : 'Resend code'}
               </T>
             </Pressable>
           )}

@@ -4,7 +4,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { Bike, CheckCircle2, Minus, Phone, Plus, Search, Sparkles, X } from 'lucide-react-native';
 import { AppBar, BottomBar, Button, CheckBox, ProductThumb, T, colors, radius, rupees, service } from '../../ui';
 import { orderTotal, usePartnerStore } from '../../store/PartnerStore';
-import { Medicine, OrderItem } from '../../store/types';
+import { Medicine, OrderItem, RxReadLine } from '../../store/types';
 import { errorText } from '../../api/partner';
 import { OtpBoxes, RxPaper, Sheet } from '../../components/partner';
 import { tintFor } from '../../data/seed';
@@ -18,6 +18,38 @@ function suggestFromRx(lines: string[], catalogue: Medicine[]): Medicine[] {
   return catalogue.filter((m) => m.inStock && m.stock > 0 && lines.some((l) => l.toLowerCase().includes(m.name.split(' ')[0].toLowerCase())));
 }
 
+/** Medicines the server matched with confidence and this store has in stock: pre-filled in the quote. */
+function prefillFromRead(read: RxReadLine[] = [], catalogue: Medicine[]): OrderItem[] {
+  const out: OrderItem[] = [];
+  for (const l of read) {
+    const m = l.status === 'matched' ? catalogue.find((c) => c.id === l.medicine) : undefined;
+    if (m && m.inStock && m.stock > 0 && !out.some((i) => i.medId === m.id)) out.push(toItem(m, Math.min(l.qty || 1, m.stock)));
+  }
+  return out;
+}
+
+const words = (t = '') => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+/** Same word despite a typo or brand/generic stem: shares its first 5 letters (4 for short words). */
+function nearWord(a: string, b: string) {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i >= Math.min(5, Math.max(4, Math.min(a.length, b.length) - 1));
+}
+
+/**
+ * In-stock catalogue options for a line the pharmacist must pick: the server's best guess and
+ * alternatives, else this store's own medicines whose name or composition (maker field) is close
+ * to the word on the prescription (e.g. "Voglibose" → "Voglimac MF").
+ */
+function optionsFor(l: RxReadLine, catalogue: Medicine[]): Medicine[] {
+  const usable = (c: Medicine) => c.inStock && c.stock > 0;
+  const fromServer = [l.medicine, ...l.alternatives].flatMap((id) => catalogue.filter((c) => c.id === id && usable(c)));
+  if (fromServer.length) return fromServer;
+  const first = words(l.text)[0] || '';
+  if (first.length < 4) return [];
+  return catalogue.filter((c) => usable(c) && [words(c.name)[0] || '', ...words(c.maker).filter((w) => w.length >= 5)].some((w) => nearWord(first, w))).slice(0, 3);
+}
+
 /* --------------------------------------------------------- Rx quote builder */
 
 export function RxQuoteScreen() {
@@ -25,11 +57,26 @@ export function RxQuoteScreen() {
   const route = useRoute<any>();
   const { orders, catalogue, dispatch } = usePartnerStore();
   const order = orders.find((o) => o.id === route.params?.id);
-  const [items, setItems] = useState<OrderItem[]>(() => orders.find((o) => o.id === route.params?.id)?.items.filter((i) => !i.unavailable) ?? []);
+  const [items, setItems] = useState<OrderItem[]>(() => {
+    const o = orders.find((x) => x.id === route.params?.id);
+    const current = o?.items.filter((i) => !i.unavailable) ?? [];
+    return current.length ? current : prefillFromRead(o?.prescription?.read, catalogue);
+  });
+  // The photo may finish reading after this screen opened: pre-fill once, while the quote is still empty.
+  const read = order?.prescription?.read ?? [];
+  const [prefilled, setPrefilled] = useState(items.length > 0);
+  React.useEffect(() => {
+    if (prefilled || !read.length) return;
+    setPrefilled(true);
+    setItems((cur) => (cur.length ? cur : prefillFromRead(read, catalogue)));
+  }, [read, prefilled, catalogue]);
   const [q, setQ] = useState('');
   const [rxOpen, setRxOpen] = useState(true);
 
-  const suggestions = useMemo(() => (order?.prescription ? suggestFromRx(order.prescription.lines, catalogue) : []), [order, catalogue]);
+  const suggestions = useMemo(
+    () => (!order?.prescription ? [] : read.length ? read.filter((l) => l.status !== 'unmatched').flatMap((l) => optionsFor(l, catalogue).slice(0, 1)) : suggestFromRx(order.prescription.lines, catalogue)),
+    [order, read, catalogue],
+  );
   const results = q.trim().length >= 2 ? catalogue.filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
   if (!order || !order.prescription) return null;
 
@@ -56,7 +103,44 @@ export function RxQuoteScreen() {
           {rxOpen ? <RxPaper rx={order.prescription} patient={order.customerName} compact /> : null}
         </View>
 
-        {pending.length ? (
+        {order.prescription.readStatus === 'pending' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: service.medicine.bg, borderRadius: radius.md, padding: 12 }}>
+            <Sparkles size={15} color={service.medicine.text} />
+            <T size={13} color={service.medicine.text}>Reading the prescription… medicines will be added here.</T>
+          </View>
+        ) : null}
+
+        {read.length ? (
+          <View style={{ backgroundColor: colors.white, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={15} color={service.medicine.text} />
+              <T w="bold" size={13} style={{ flex: 1 }}>Read from the prescription · check each one</T>
+            </View>
+            {read.map((l, idx) => {
+              const opts = optionsFor(l, catalogue);
+              const added = items.find((i) => i.medId === l.medicine || l.alternatives.includes(i.medId) || opts.some((m) => m.id === i.medId));
+              const state = added ? `Added: ${added.name}` : opts.length ? 'Pick the right one' : l.status === 'unmatched' ? 'Not in catalogue: search below' : 'Out of stock';
+              return (
+                <View key={idx} style={{ borderTopWidth: idx ? 1 : 0, borderTopColor: colors.line, paddingTop: idx ? 8 : 0, gap: 4 }}>
+                  <T w="semibold" size={13.5}>{l.text}{l.dosage ? ` · ${l.dosage}` : ''}{l.days ? ` · ${l.days} days` : ''}</T>
+                  <T size={11.5} color={added ? colors.teal : !opts.length ? '#B42318' : colors.muted}>{state}</T>
+                  {!added && opts.length ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {opts.map((m) => (
+                        <Pressable key={m.id} onPress={() => setItems((cur) => [...cur, toItem(m, Math.min(l.qty || 1, m.stock))])} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 }}>
+                          <Plus size={13} color={colors.teal} />
+                          <T size={12} w="semibold">{m.name}</T>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {!read.length && pending.length ? (
           <View style={{ backgroundColor: service.medicine.bg, borderRadius: radius.md, padding: 12, gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Sparkles size={15} color={service.medicine.text} />

@@ -1,0 +1,4 @@
+[
+ { "role": "customer", "code": "ayushman_card", "title": "Ayushman Bharat (PM-JAY) card", "description": "A clear photo of the golden card or the e-card PDF, showing the name and the 9-digit PM-JAY id", "numberLabel": "PM-JAY / card number", "needsExpiry": false, "photoOptional": false, "required": true, "active": true, "sortOrder": 10 },
+ { "role": "customer", "code": "ayushman_id_proof", "title": "Photo ID of the card holder", "description": "Optional — Aadhaar, voter ID or any government photo ID, if the card photo is unclear", "numberLabel": "ID number", "needsExpiry": false, "photoOptional": true, "required": false, "active": true, "sortOrder": 20 }
+]

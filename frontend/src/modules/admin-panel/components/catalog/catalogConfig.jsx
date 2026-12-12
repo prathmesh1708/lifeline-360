@@ -158,14 +158,14 @@ export const CATALOG_CONFIG = {
   hospitals: {
     noun: 'Hospital',
     filters: [{ key: 'ayushman', label: 'Ayushman', options: [{ value: 'true', label: 'Empanelled' }, { value: 'false', label: 'Not empanelled' }] }],
-    columns: [{ key: 'name', header: 'Hospital', render: nameCell('name', (r) => [r.area, r.city, r.state].filter(Boolean).join(', ')) }, { key: 'flags', header: '', render: (r) => <div className="flex flex-wrap gap-1">{r.ayushman ? <Badge tone="blue">Ayushman</Badge> : null}{r.emergency24x7 ? <Badge tone="red">24×7</Badge> : null}{r.bloodBank ? <Badge tone="gray">Blood bank</Badge> : null}</div> }, { key: 'beds', header: 'Beds', className: 'tabular-nums', render: (r) => r.beds || '—' }, codeCol],
+    columns: [{ key: 'name', header: 'Hospital', render: nameCell('name', (r) => [r.area, r.city, r.state].filter(Boolean).join(', ')) }, { key: 'flags', header: '', render: (r) => <div className="flex flex-wrap gap-1">{r.ayushman ? <Badge tone="blue">Ayushman</Badge> : null}{r.emergency24x7 ? <Badge tone="red">24×7</Badge> : null}{r.bloodBank ? <Badge tone="gray">Blood bank</Badge> : null}</div> }, { key: 'beds', header: 'Beds', className: 'tabular-nums', render: (r) => (r.beds?.total ? `${r.beds.available ?? 0} free of ${r.beds.total}` : '—') }, codeCol],
     fields: [
       { key: 'name', label: 'Name' },
       { key: 'phone', label: 'Phone' },
       { key: 'state', label: 'State' },
       { key: 'city', label: 'City' },
       { key: 'area', label: 'Area' },
-      { key: 'beds', label: 'Beds', type: 'number' },
+      { key: 'beds', label: 'Beds', type: 'beds', wide: true },
       { key: 'address', label: 'Address', type: 'textarea', rows: 2 },
       { key: 'location', label: 'Map position', type: 'location' },
       { key: 'specialities', label: 'Specialities', type: 'tags', wide: true },

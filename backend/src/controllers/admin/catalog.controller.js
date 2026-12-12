@@ -55,19 +55,23 @@ export async function validateBody(req, res, next) {
 }
 
 /**
- * Blood banks that run their own panel: add the number they sign in with
- * (`loginPhone`), so staff don't mistake the listing's public contact phone
- * for the login.
+ * Blood banks and hospitals that run their own panel: add the number they sign
+ * in with (`loginPhone`), so staff don't mistake the listing's public contact
+ * phone for the login. The login lives in the collection for the partner's own
+ * role, so each is looked up there.
  */
 async function withLoginPhones(rows) {
   const partnerIds = rows.map((r) => r.partner).filter(Boolean)
   if (!partnerIds.length) return rows
   const partners = await Partner.find({ _id: { $in: partnerIds } }).select('user role').lean()
-  const accounts = await accountModel('blood_bank')
-    .find({ _id: { $in: partners.map((p) => p.user) } })
-    .select('phone')
-    .lean()
-  const phoneOf = new Map(partners.map((p) => [String(p._id), accounts.find((a) => String(a._id) === String(p.user))?.phone || '']))
+  const byRole = new Map()
+  for (const p of partners) byRole.set(p.role, [...(byRole.get(p.role) || []), p.user])
+  const found = new Map()
+  for (const [role, ids] of byRole) {
+    const accounts = await accountModel(role).find({ _id: { $in: ids } }).select('phone').lean()
+    for (const a of accounts) found.set(String(a._id), a.phone)
+  }
+  const phoneOf = new Map(partners.map((p) => [String(p._id), found.get(String(p.user)) || '']))
   return rows.map((r) => (r.partner ? { ...r, loginPhone: phoneOf.get(String(r.partner)) || '' } : r))
 }
 
@@ -83,7 +87,7 @@ async function withStockedBy(rows) {
   return rows.map((r) => ({ ...r, stockedBy: byCode.get(r.code) || 0 }))
 }
 
-const DECORATE = { 'blood-banks': withLoginPhones, medicines: withStockedBy }
+const DECORATE = { 'blood-banks': withLoginPhones, hospitals: withLoginPhones, medicines: withStockedBy }
 
 /** Runs a CRUD handler and lets `decorate` change its `data` before replying. */
 async function decorated(handler, req, res, decorate) {

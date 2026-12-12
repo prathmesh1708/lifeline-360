@@ -1,12 +1,37 @@
 import MedicineOrder from '../../models/bookings/MedicineOrder.js'
+import { processPrescription } from '../../services/rxRead.service.js'
 import { availabilityNear, cancelOrder, createOrder, noVendorMessage, orderOut, priceCart, respondToQuote, retryOrder } from '../../services/medicine.service.js'
 import { sendPrivateFile, storePrivateFile } from '../../services/partner.service.js'
 import { ApiError } from '../../utils/ApiError.js'
+import { PrivateFile } from '../../models/partners/index.js'
+import { Medicine } from '../../models/catalog/index.js'
 
 /** POST /api/v1/app/medicine/prescriptions (multipart `file`) → { fileId }. Private: only you, the pharmacy on your order and admins can open it. */
 export async function uploadPrescription(req, res) {
   const file = await storePrivateFile(req.file, req.user._id, 'prescription')
+  // Read the medicines off it in the background; the order picks the result up when it's ready.
+  processPrescription(file._id)
   res.status(201).json({ success: true, data: { fileId: file._id } })
+}
+
+/**
+ * GET /api/v1/app/medicine/prescriptions/:id — what was read off your uploaded
+ * prescription, with today's catalogue price for an estimate (the pharmacy sets
+ * the final price in its quote). `status` is pending until reading finishes.
+ */
+export async function prescriptionRead(req, res) {
+  if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new ApiError(404, 'Prescription not found')
+  const file = await PrivateFile.findOne({ _id: req.params.id, owner: req.user._id, purpose: 'prescription' }).select('extraction').lean()
+  if (!file) throw new ApiError(404, 'Prescription not found')
+  const x = file.extraction || {}
+  const lines = x.lines || []
+  const meds = await Medicine.find({ code: { $in: lines.map((l) => l.medicine).filter(Boolean) }, active: true }).select('code name pack price mrp rx').lean()
+  const out = lines.map((l) => {
+    const m = meds.find((d) => d.code === l.medicine)
+    return { text: l.text, dosage: l.dosage, days: l.days, qty: l.qty, status: m ? l.status : 'unmatched', medicine: m?.code, name: m?.name, pack: m?.pack, price: m?.price, mrp: m?.mrp, rx: m?.rx }
+  })
+  const estimate = out.reduce((n, l) => n + (l.status === 'matched' && l.price ? l.price * l.qty : 0), 0)
+  res.json({ success: true, data: { status: x.status || 'pending', isPrescription: x.isPrescription !== false, doctor: x.doctor || '', lines: out, estimate } })
 }
 
 /** POST /api/v1/app/medicine/cart — prices + delivery fee for a cart before ordering. */

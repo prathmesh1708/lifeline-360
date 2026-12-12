@@ -10,6 +10,7 @@ import mongoose from 'mongoose'
  *   caretaker  → caretaker_logins          (Partner app, caretaker)
  *   lab        → laboratory_logins         (Laboratory panel)
  *   blood_bank → blood_bank_logins         (Blood Bank panel)
+ *   hospital   → hospital_logins           (Hospital panel)
  *
  * A login never reads or writes another login's collection. When the same
  * phone number has more than one login (e.g. a customer who is also a driver),
@@ -19,7 +20,7 @@ import mongoose from 'mongoose'
  * the role it names (a booking's `driver` → driver_logins, its `customer` →
  * user_logins).
  */
-export const APP_ROLES = ['customer', 'driver', 'vendor', 'caretaker', 'lab', 'blood_bank']
+export const APP_ROLES = ['customer', 'driver', 'vendor', 'caretaker', 'lab', 'blood_bank', 'hospital']
 export const USER_STATUSES = ['active', 'blocked', 'deleted']
 
 export const ACCOUNT_COLLECTIONS = {
@@ -29,6 +30,7 @@ export const ACCOUNT_COLLECTIONS = {
   caretaker: 'caretaker_logins',
   lab: 'laboratory_logins',
   blood_bank: 'blood_bank_logins',
+  hospital: 'hospital_logins',
 }
 
 export const ACCOUNT_MODEL_NAMES = {
@@ -38,6 +40,7 @@ export const ACCOUNT_MODEL_NAMES = {
   caretaker: 'CaretakerAccount',
   lab: 'LabAccount',
   blood_bank: 'BloodBankAccount',
+  hospital: 'HospitalAccount',
 }
 
 /** Which login roles each client app signs in to. The Partner app has two. */
@@ -47,12 +50,13 @@ export const APP_ACCOUNT_ROLES = {
   partner: ['vendor', 'caretaker'],
   bloodbank: ['blood_bank'],
   lab: ['lab'],
+  hospital: ['hospital'],
 }
 
 /** The client app a login role uses (for inbox / push routing). */
-export const ROLE_APP = { customer: 'user', driver: 'driver', vendor: 'partner', caretaker: 'partner', lab: 'lab', blood_bank: 'bloodbank' }
+export const ROLE_APP = { customer: 'user', driver: 'driver', vendor: 'partner', caretaker: 'partner', lab: 'lab', blood_bank: 'bloodbank', hospital: 'hospital' }
 
-export const PARTNER_ACCOUNT_ROLES = ['driver', 'vendor', 'caretaker', 'lab', 'blood_bank']
+export const PARTNER_ACCOUNT_ROLES = ['driver', 'vendor', 'caretaker', 'lab', 'blood_bank', 'hospital']
 
 function buildSchema(role) {
   const schema = new mongoose.Schema(
@@ -73,6 +77,22 @@ function buildSchema(role) {
       profileCompleted: { type: Boolean, default: false },
       lastLoginAt: Date,
       loginCount: { type: Number, default: 0 },
+      /**
+       * Customers only: the state of their Ayushman (PM-JAY) card, cached from
+       * CustomerDocument so gating a hospital request is one lookup.
+       * none → never uploaded; pending → waiting for an admin; verified; rejected.
+       */
+      ...(role === 'customer'
+        ? {
+            ayushman: {
+              status: { type: String, enum: ['none', 'pending', 'verified', 'rejected'], default: 'none' },
+              number: { type: String, default: '' },
+              holderName: { type: String, default: '' },
+              verifiedAt: Date,
+              rejectionReason: { type: String, default: '' },
+            },
+          }
+        : {}),
     },
     { timestamps: true, collection: ACCOUNT_COLLECTIONS[role] }
   )
@@ -98,6 +118,7 @@ function buildSchema(role) {
       roles: [this.role],
       status: this.status,
       profileCompleted: this.profileCompleted,
+      ...(this.role === 'customer' ? { ayushman: { status: this.ayushman?.status || 'none', number: this.ayushman?.number || '', verifiedAt: this.ayushman?.verifiedAt } } : {}),
       createdAt: this.createdAt,
     }
   }
@@ -110,6 +131,7 @@ export const VendorAccount = mongoose.model(ACCOUNT_MODEL_NAMES.vendor, buildSch
 export const CaretakerAccount = mongoose.model(ACCOUNT_MODEL_NAMES.caretaker, buildSchema('caretaker'))
 export const LabAccount = mongoose.model(ACCOUNT_MODEL_NAMES.lab, buildSchema('lab'))
 export const BloodBankAccount = mongoose.model(ACCOUNT_MODEL_NAMES.blood_bank, buildSchema('blood_bank'))
+export const HospitalAccount = mongoose.model(ACCOUNT_MODEL_NAMES.hospital, buildSchema('hospital'))
 
 const MODELS = {
   customer: CustomerAccount,
@@ -118,6 +140,7 @@ const MODELS = {
   caretaker: CaretakerAccount,
   lab: LabAccount,
   blood_bank: BloodBankAccount,
+  hospital: HospitalAccount,
 }
 
 /** The account model for a login role. Throws on an unknown role so a typo can never fall back to another login's data. */

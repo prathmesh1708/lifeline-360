@@ -8,12 +8,14 @@ import {
   getOrCreatePartner,
   partnerOut,
   photoOptional,
+  numberLabelInSentence,
   roleForRequest,
   sendPrivateFile,
   storePrivateFile,
 } from '../../services/partner.service.js'
 import { encrypt } from '../../utils/crypto.js'
 import { syncListing } from '../../services/bloodbank.service.js'
+import { syncListing as syncHospitalListing } from '../../services/hospital.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 
 const fieldErrorsOf = (zodError) => {
@@ -53,11 +55,13 @@ export async function updateProfile(req, res) {
   const body = parsed.data
 
   // Keep the shop's saved GPS position unless a new one is sent.
-  if (partner.role === 'vendor' || partner.role === 'caretaker' || partner.role === 'blood_bank' || partner.role === 'lab') body.details.location ??= partner.details?.location
+  if (['vendor', 'caretaker', 'blood_bank', 'lab', 'hospital'].includes(partner.role)) body.details.location ??= partner.details?.location
   // Labs: the collection team is managed on its own page, not in the profile form.
   if (partner.role === 'lab') body.details.collectors = partner.details?.collectors ?? []
   // The catalogue listing the bank was given on approval stays linked.
   if (partner.role === 'blood_bank') body.details.bankCode = partner.details?.bankCode
+  // The catalogue listing the hospital was given on approval stays linked.
+  if (partner.role === 'hospital') body.details.hospitalCode = partner.details?.hospitalCode
   if (partner.role === 'caretaker' && !body.details.services?.length) body.details.services = partner.details?.services ?? []
 
   if (partner.role === 'driver') {
@@ -73,7 +77,8 @@ export async function updateProfile(req, res) {
     (body.displayName !== partner.displayName ||
       JSON.stringify(body.details?.vehicle?.plate) !== JSON.stringify(partner.details?.vehicle?.plate) ||
       (partner.role === 'blood_bank' && body.details?.licenceNo !== partner.details?.licenceNo) ||
-      (partner.role === 'lab' && body.details?.registrationNo !== partner.details?.registrationNo))
+      (partner.role === 'lab' && body.details?.registrationNo !== partner.details?.registrationNo) ||
+      (partner.role === 'hospital' && body.details?.registrationNo !== partner.details?.registrationNo))
   partner.set({ ...body, profileCompleted: true })
   partner.markModified('details')
   if (identityChanged) partner.status = 'pending'
@@ -83,9 +88,12 @@ export async function updateProfile(req, res) {
   }
   // An approved blood bank's edits (hours, phone, address…) show to customers straight away.
   if (partner.role === 'blood_bank') await syncListing(partner)
+  // An approved hospital's edits (phone, specialities, address…) show to customers straight away.
+  if (partner.role === 'hospital') await syncHospitalListing(partner)
   // First profile save also names the account (shown in Admin → App users).
   if (!req.user.name) {
-    req.user.name = partner.role === 'vendor' ? body.details.ownerName : partner.role === 'blood_bank' ? body.details.inCharge : partner.role === 'lab' ? body.details.ownerName : body.displayName
+    req.user.name =
+      partner.role === 'vendor' ? body.details.ownerName : partner.role === 'blood_bank' || partner.role === 'hospital' ? body.details.inCharge : partner.role === 'lab' ? body.details.ownerName : body.displayName
     req.user.profileCompleted = true
     await req.user.save()
   }
@@ -132,6 +140,7 @@ export async function setLocation(req, res) {
   partner.markModified('details')
   await partner.save()
   if (partner.role === 'blood_bank') await syncListing(partner)
+  if (partner.role === 'hospital') await syncHospitalListing(partner)
   res.json({ success: true, data: await state(partner) })
 }
 
@@ -157,7 +166,7 @@ export async function uploadDocument(req, res) {
   const parsed = documentFieldsSchema.safeParse(req.body || {})
   if (!parsed.success) throw invalid(fieldErrorsOf(parsed.error))
   const { number, expiryDate } = parsed.data
-  if (type.numberLabel && !number) throw invalid({ number: `Enter the ${type.numberLabel.toLowerCase()}` })
+  if (type.numberLabel && !number) throw invalid({ number: `Enter the ${numberLabelInSentence(type.numberLabel)}` })
   if (type.needsExpiry && !expiryDate) throw invalid({ expiryDate: 'Enter the expiry date' })
   if (expiryDate && expiryDate <= new Date().toISOString().slice(0, 10)) throw invalid({ expiryDate: 'This document has expired' })
 

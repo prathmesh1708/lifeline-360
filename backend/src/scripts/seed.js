@@ -102,6 +102,18 @@ export async function seedDatabase() {
     await KycDocType.insertMany(docs)
     console.log(`✅ Blood bank KYC document types loaded: ${docs.length}`)
   }
+  // Hospital panel: the documents a hospital uploads before it can take Ayushman admission requests.
+  if (!(await KycDocType.exists({ role: 'hospital' }))) {
+    const docs = JSON.parse(readFileSync(new URL('./seed-data/kyc-doc-types-hospital.json', import.meta.url), 'utf8'))
+    await KycDocType.insertMany(docs)
+    console.log(`✅ Hospital KYC document types loaded: ${docs.length}`)
+  }
+  // Customers: the Ayushman card they upload in the User app, verified in Admin → KYC queue.
+  if (!(await KycDocType.exists({ role: 'customer' }))) {
+    const docs = JSON.parse(readFileSync(new URL('./seed-data/kyc-doc-types-customer.json', import.meta.url), 'utf8'))
+    await KycDocType.insertMany(docs)
+    console.log(`✅ Ayushman card document types loaded: ${docs.length}`)
+  }
   // Certificates can be sent with just their number. Only fills types never set, so a choice
   // made later in Admin → Document types is kept. Photo-only types (profile/shop photo) are left out.
   const PHOTO_OPTIONAL = {

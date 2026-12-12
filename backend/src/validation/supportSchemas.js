@@ -11,7 +11,7 @@ export const createTicketSchema = z.object({
 })
 export const replySchema = z.object({ message: text })
 export const rateTicketSchema = z.object({ rating: z.coerce.number().int().min(1).max(5) })
-export const deviceSchema = z.object({ fcmToken: z.string().trim().min(20).max(4096), platform: z.enum(['android', 'ios']), appVersion: z.string().max(20).optional(), deviceModel: z.string().max(80).optional() })
+export const deviceSchema = z.object({ fcmToken: z.string().trim().min(20).max(4096), platform: z.enum(['android', 'ios', 'web']), appVersion: z.string().max(20).optional(), deviceModel: z.string().max(80).optional() })
 
 export const staffReplySchema = z.object({ message: text, status: z.enum(TICKET_STATUSES).optional() })
 export const ticketUpdateSchema = z.object({ status: z.enum(TICKET_STATUSES).optional(), priority: z.enum(['normal', 'high']).optional(), assignedTo: z.string().regex(/^[a-f\d]{24}$/i).nullable().optional() })

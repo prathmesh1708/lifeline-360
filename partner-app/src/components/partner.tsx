@@ -220,7 +220,7 @@ export function RxPaper({ rx, patient, compact }: { rx: Prescription; patient: s
     return (
       <View style={{ gap: 8 }}>
         <RxPhoto url={rx.imageUrl} />
-        {rx.lines.length ? <T size={12.5} color={colors.muted}>Customer chose: {rx.lines.join(' · ')}</T> : null}
+        {rx.lines.length && !rx.read?.length ? <T size={12.5} color={colors.muted}>Customer chose: {rx.lines.join(' · ')}</T> : null}
       </View>
     );
   }

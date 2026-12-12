@@ -1,5 +1,7 @@
 import DoctorAppointment, { APPOINTMENT_STATUSES } from '../../models/bookings/DoctorAppointment.js'
 import BloodRequest, { BLOOD_STATUSES } from '../../models/bookings/BloodRequest.js'
+import HospitalRequest, { HOSPITAL_REQUEST_STATUSES } from '../../models/bookings/HospitalRequest.js'
+import { cancelRequest as cancelHospital, requestOut as hospitalOut } from '../../services/hospitalRequest.service.js'
 import { appointmentOut, cancelAppointment, closeAppointment } from '../../services/doctor.service.js'
 import { cancelRequest as cancelBlood, markCollected as bloodCollected, requestOut as bloodOut, respond as bloodRespond } from '../../services/blood.service.js'
 import LabBooking, { LAB_ACTIVE, LAB_STATUSES } from '../../models/bookings/LabBooking.js'
@@ -51,6 +53,39 @@ export async function live(req, res) {
         }
       }),
     },
+  })
+}
+
+/**
+ * GET /api/v1/admin/operations/emergency — the SOS board.
+ * Every emergency-button trip that is still running, plus the ones that closed
+ * in the last 24 hours, oldest first: the one waiting longest needs help first.
+ */
+export async function emergency(req, res) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  const bookings = await withCustomer(
+    AmbulanceBooking.find({
+      emergency: true,
+      $or: [{ status: { $in: [...ACTIVE_STATUSES, 'no_driver'] } }, { createdAt: { $gte: since } }],
+    }).sort({ createdAt: 1 })
+  )
+  const now = Date.now()
+  res.json({
+    success: true,
+    data: bookings.map((b) => {
+      const out = bookingOut(b, 'admin')
+      const alerted = b.broadcast?.drivers || []
+      return {
+        ...out,
+        waitingSeconds: ['searching', 'no_driver'].includes(b.status) ? Math.round((now - b.createdAt) / 1000) : null,
+        broadcast: {
+          alerted: alerted.length,
+          declined: alerted.filter((d) => d.response === 'declined').length,
+          live: b.broadcast?.expiresAt > new Date(),
+          expiresAt: b.broadcast?.expiresAt ?? null,
+        },
+      }
+    }),
   })
 }
 
@@ -323,6 +358,37 @@ export async function cancelBloodAdmin(req, res) {
   const r = await cancelBlood(req.params.id, { by: 'admin', reason: req.body.reason })
   await audit(req, { action: 'operations.blood_cancel', entity: 'BloodRequest', entityId: r._id, meta: { code: r.code, reason: req.body.reason } })
   res.json({ success: true, data: bloodOut(r, 'admin') })
+}
+
+/* ------------------------------------------------- hospital admission requests */
+
+/** GET /api/v1/admin/bookings/hospital?status&search — Ayushman admission requests. */
+export async function listHospital(req, res) {
+  const q = parseListQuery(req.query, { allowedSort: ['createdAt'] })
+  const filter = {}
+  if (HOSPITAL_REQUEST_STATUSES.includes(req.query.status)) filter.status = req.query.status
+  if (req.query.status === 'active') filter.status = { $in: ['pending', 'accepted', 'admitted'] }
+  if (q.search) {
+    const rx = new RegExp(escapeRegex(q.search), 'i')
+    filter.$or = [{ code: rx }, { 'patient.name': rx }, { 'hospitalSnapshot.name': rx }, { speciality: rx }, { 'ayushman.number': rx }]
+  }
+  const [items, total] = await Promise.all([
+    withCustomer(HospitalRequest.find(filter).sort(q.sort).skip(q.skip).limit(q.limit)),
+    HospitalRequest.countDocuments(filter),
+  ])
+  res.json({ success: true, data: items.map((r) => hospitalOut(r, 'admin')), meta: listMeta(q, total) })
+}
+
+export async function getHospital(req, res) {
+  const r = await withCustomer(HospitalRequest.findById(req.params.id))
+  if (!r) throw new ApiError(404, 'Request not found')
+  res.json({ success: true, data: hospitalOut(r, 'admin') })
+}
+
+export async function cancelHospitalAdmin(req, res) {
+  const r = await cancelHospital(req.params.id, { by: 'admin', reason: req.body.reason })
+  await audit(req, { action: 'operations.hospital_cancel', entity: 'HospitalRequest', entityId: r._id, meta: { code: r.code, reason: req.body.reason } })
+  res.json({ success: true, data: hospitalOut(r, 'admin') })
 }
 
 /** POST /api/v1/admin/bookings/lab/:id/send-to-lab { code } — after collection, choose the partner lab. */

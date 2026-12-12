@@ -13,6 +13,7 @@ import imgSvcDoctor from '../assets/images/svc-doctor.jpg';
 import imgSvcMeds from '../assets/images/svc-meds.jpg';
 import imgSvcLab from '../assets/images/svc-lab.jpg';
 import imgSvcNurse from '../assets/images/svc-nurse.jpg';
+import imgSvcHospital from '../assets/images/svc-hospital.jpg';
 import imgLogoMark from '../assets/images/logo-mark.png';
 import imgDrArjun from '../assets/images/dr-arjun.jpg';
 import imgDrPriya from '../assets/images/dr-priya.jpg';
@@ -31,6 +32,7 @@ export const images = {
   svcMeds: imgSvcMeds,
   svcLab: imgSvcLab,
   svcNurse: imgSvcNurse,
+  svcHospital: imgSvcHospital,
   logo: imgLogoMark,
 };
 

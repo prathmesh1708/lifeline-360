@@ -20,7 +20,7 @@ export type Ticket = {
 export const meApi = {
   notifications: () => api<{ data: ServerNotice[]; meta: { unread: number } }>('GET', '/me/notifications'),
   markRead: (ids?: string[]) => api('POST', '/me/notifications/read', ids ? { ids } : {}),
-  registerDevice: (fcmToken: string, platform: 'android' | 'ios', appVersion?: string) => api('POST', '/me/devices', { fcmToken, platform, appVersion }),
+  registerDevice: (fcmToken: string, platform: 'android' | 'ios' | 'web', appVersion?: string) => api('POST', '/me/devices', { fcmToken, platform, appVersion }),
   tickets: () => api<{ data: Ticket[] }>('GET', '/me/support/tickets').then((r) => r.data),
   ticket: (id: string) => api<{ data: Ticket }>('GET', `/me/support/tickets/${id}`).then((r) => r.data),
   createTicket: (body: { category: string; subject: string; message: string; booking?: { service: string; id: string; code?: string } }) =>

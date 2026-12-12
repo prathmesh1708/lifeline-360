@@ -137,6 +137,22 @@ export const AmbulanceType = model('AmbulanceType', {
   perKm: { type: Number, default: 0 },
 })
 
+/**
+ * A hospital's beds, as the hospital itself declares them (nobody reconciles
+ * them, like a blood bank's stock). `available` is what a patient sees when
+ * choosing where to go, so a stale number sends people to a bed that isn't
+ * there — the panel nudges hospitals to keep it current.
+ */
+const bedCountSchema = new Schema(
+  {
+    total: { type: Number, default: 0, min: 0 }, // sanctioned beds
+    available: { type: Number, default: 0, min: 0 }, // free right now
+    icu: { type: Number, default: 0, min: 0 }, // of the free beds, how many are ICU
+    updatedAt: Date,
+  },
+  { _id: false }
+)
+
 export const Hospital = model(
   'Hospital',
   {
@@ -147,13 +163,41 @@ export const Hospital = model(
     address: { type: String, default: '' },
     location: point,
     phone: { type: String, default: '' },
-    beds: { type: Number, default: 0 },
+    beds: { type: bedCountSchema, default: () => ({}) },
     specialities: { type: [String], default: [] },
     emergency24x7: { type: Boolean, default: false },
     bloodBank: { type: Boolean, default: false },
     ayushman: { type: Boolean, default: false }, // PM-JAY empanelled
+    /** The hospital's own PM-JAY empanelment code, when it has one. */
+    ayushmanCode: { type: String, default: '' },
+    category: { type: String, default: '' }, // Government / Private / Trust / Medical college
+    pincode: { type: String, default: '' },
+    emergencyPhone: { type: String, default: '' },
+    accreditation: { type: String, default: '' }, // e.g. NABH
+    about: { type: String, default: '' },
+    /** Taking new admission requests right now (the panel's switch). Off = listed, but requests are refused. */
+    accepting: { type: Boolean, default: true },
+    /**
+     * The registered partner that runs this hospital from the Hospital panel
+     * (/hospital). Empty = a directory row Lifeline staff entered: customers
+     * see it and can call it, but cannot send it an admission request.
+     */
+    partner: { type: mongoose.Schema.Types.ObjectId, ref: 'Partner', default: null },
   },
-  (s) => s.index({ state: 1, city: 1 })
+  (s) => {
+    // "Last updated" is the schema's to keep, so no caller can save a bed
+    // count without saying when it was declared.
+    s.pre('save', function stampBeds() {
+      // Not on the first save: a new listing carries the sanctioned total from
+      // the registration, which is not the hospital declaring its free beds.
+      if (!this.isNew && this.isModified('beds')) this.beds.updatedAt = new Date()
+    })
+    s.index({ state: 1, city: 1 })
+    // The Ayushman finder (website and User app) always filters on these two.
+    s.index({ ayushman: 1, active: 1, city: 1 })
+    // Which listing a registered hospital runs (hospital.service.js, every panel request).
+    s.index({ partner: 1 }, { sparse: true })
+  }
 )
 
 export const BloodBank = model('BloodBank', {

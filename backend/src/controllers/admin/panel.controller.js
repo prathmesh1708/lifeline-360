@@ -1,8 +1,11 @@
 import LabBooking from '../../models/bookings/LabBooking.js'
 import BloodRequest from '../../models/bookings/BloodRequest.js'
-import { BloodBank } from '../../models/catalog/index.js'
+import HospitalRequest, { HOSPITAL_REQUEST_STATUSES, HOSPITAL_URGENCY } from '../../models/bookings/HospitalRequest.js'
+import { BloodBank, Hospital } from '../../models/catalog/index.js'
 import { advance as labAdvance } from '../../services/lab.service.js'
 import { markCollected, respond } from '../../services/blood.service.js'
+import { advance as hospitalAdvance, respond as hospitalRespondSvc } from '../../services/hospitalRequest.service.js'
+import { Partner } from '../../models/partners/index.js'
 import { storePrivateFile, sendPrivateFile } from '../../services/partner.service.js'
 import { audit } from '../../services/audit.service.js'
 import { ApiError } from '../../utils/ApiError.js'
@@ -18,7 +21,8 @@ const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
 
 export const requireScope = (kind) => (req, res, next) => {
   if (req.admin?.scope?.kind !== kind || !req.admin.scope.code) {
-    return next(new ApiError(403, kind === 'lab' ? 'This page is for partner laboratory staff' : 'This page is for partner blood bank staff', { code: 'NOT_PARTNER_STAFF' }))
+    const who = { lab: 'partner laboratory staff', blood_bank: 'partner blood bank staff', hospital: 'partner hospital staff' }[kind] || 'partner staff'
+    return next(new ApiError(403, `This page is for ${who}`, { code: 'NOT_PARTNER_STAFF' }))
   }
   next()
 }
@@ -98,6 +102,101 @@ export async function updateStock(req, res) {
   await bank.save()
   await audit(req, { action: 'bloodbank.stock', entity: 'BloodBank', entityId: bank._id, before, after: Object.fromEntries(bank.stock) })
   return stock(req, res)
+}
+
+/* -------------------------------------------------------------- hospital */
+
+const hospitalView = (r) => ({
+  id: r._id,
+  code: r.code,
+  status: r.status,
+  patient: r.patient,
+  ayushman: r.ayushman,
+  speciality: r.speciality,
+  reason: r.reason,
+  preferredDate: r.preferredDate,
+  urgency: r.urgency,
+  contactPhone: r.contactPhone,
+  response: r.response?.respondedAt ? r.response : null,
+  declineReason: r.declineReason,
+  cancelReason: r.cancelReason,
+  admittedAt: r.admittedAt,
+  timeline: r.timeline,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt,
+})
+
+/** The hospital this staff login is scoped to, and the partner that owns it. */
+async function scopedHospitalPartner(req) {
+  const hospital = await Hospital.findOne({ code: req.admin.scope.code })
+  if (!hospital) throw new ApiError(404, 'Hospital not found')
+  if (!hospital.partner) throw new ApiError(404, 'This hospital does not have a panel account yet')
+  const partner = await Partner.findById(hospital.partner).select('_id').lean()
+  if (!partner) throw new ApiError(404, 'Hospital not found')
+  return { hospital, partner }
+}
+
+async function ownAdmission(req) {
+  const { partner } = await scopedHospitalPartner(req)
+  const r = await HospitalRequest.findOne({ _id: req.params.id, partner: partner._id })
+  if (!r) throw new ApiError(404, 'Request not found')
+  return { r, partner }
+}
+
+export async function hospitalRequests(req, res) {
+  const { partner } = await scopedHospitalPartner(req)
+  const q = parseListQuery(req.query, { allowedSort: ['createdAt'] })
+  const filter = { partner: partner._id }
+  if (HOSPITAL_REQUEST_STATUSES.includes(req.query.status)) filter.status = req.query.status
+  if (req.query.status === 'active') filter.status = { $in: ['pending', 'accepted', 'admitted'] }
+  if (HOSPITAL_URGENCY.includes(req.query.urgency)) filter.urgency = req.query.urgency
+  if (q.search) filter.$or = [{ code: new RegExp(escapeRegex(q.search), 'i') }, { 'patient.name': new RegExp(escapeRegex(q.search), 'i') }]
+  const [items, total, pending] = await Promise.all([
+    HospitalRequest.find(filter).sort(req.query.sort ? q.sort : { status: 1, createdAt: -1 }).skip(q.skip).limit(q.limit),
+    HospitalRequest.countDocuments(filter),
+    HospitalRequest.countDocuments({ partner: partner._id, status: 'pending' }),
+  ])
+  res.json({ success: true, data: items.map(hospitalView), meta: { ...listMeta(q, total), pending } })
+}
+
+export async function hospitalRequest(req, res) {
+  const { r } = await ownAdmission(req)
+  res.json({ success: true, data: hospitalView(r) })
+}
+
+export async function hospitalRespond(req, res) {
+  const { partner } = await ownAdmission(req)
+  const r = await hospitalRespondSvc(req.params.id, req.body, 'hospital', partner._id)
+  await audit(req, { action: `hospital.${req.body.decision}`, entity: 'HospitalRequest', entityId: r._id, meta: { code: r.code, hospital: req.admin.scope.code } })
+  res.json({ success: true, data: hospitalView(r) })
+}
+
+export async function hospitalAdmitted(req, res) {
+  const { partner } = await ownAdmission(req)
+  const r = await hospitalAdvance(req.params.id, 'admitted', { by: 'hospital', partnerId: partner._id })
+  res.json({ success: true, data: hospitalView(r) })
+}
+
+export async function hospitalCompleted(req, res) {
+  const { partner } = await ownAdmission(req)
+  const r = await hospitalAdvance(req.params.id, 'completed', { by: 'hospital', partnerId: partner._id })
+  res.json({ success: true, data: hospitalView(r) })
+}
+
+/** GET /admin/panel/hospital/beds */
+export async function beds(req, res) {
+  const { hospital } = await scopedHospitalPartner(req)
+  res.json({ success: true, data: { name: hospital.name, accepting: hospital.accepting !== false, beds: hospital.beds?.toObject?.() ?? hospital.beds ?? { total: 0, available: 0, icu: 0 } } })
+}
+
+/** PUT /admin/panel/hospital/beds { total, available, icu } — what customers see in the app. */
+export async function updateBeds(req, res) {
+  const { hospital } = await scopedHospitalPartner(req)
+  const before = hospital.beds?.toObject?.() ?? hospital.beds
+  const { setBeds } = await import('../../services/hospital.service.js')
+  await setBeds(hospital, req.body)
+  await audit(req, { action: 'hospital.beds', entity: 'Hospital', entityId: hospital._id, before, after: hospital.beds })
+  return beds(req, res)
 }
 
 /* -------------------------------------------------------------- laboratory */

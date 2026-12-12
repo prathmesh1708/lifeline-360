@@ -70,7 +70,7 @@ export default function HomeScreen() {
           </View>
         </View>
         <View
-          accessibilityLabel={`Rating ${profile.rating}`}
+          accessibilityLabel={`Rating ${profile.rating ? profile.rating.toFixed(1) : 'New'}`}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -84,7 +84,7 @@ export default function HomeScreen() {
           }}>
           <Star size={14} color="#F59E0B" fill="#F59E0B" />
           <T w="bold" size={13} color="#92400E">
-            {profile.rating}
+            {profile.rating ? profile.rating.toFixed(1) : 'New'}
           </T>
         </View>
       </View>

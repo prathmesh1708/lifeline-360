@@ -8,8 +8,12 @@ import { Alert, Badge, Btn, Field, Modal, PageHeader, formatDateTime } from '../
 import { PASSWORD_HINT } from '../../constants'
 
 const EMPTY = { name: '', email: '', phone: '', role: '', password: '', status: 'active', place: '' }
-/** Partner roles need a lab / blood bank to work for. */
-const SCOPED = { lab_staff: { kind: 'lab', list: 'labs', label: 'Laboratory' }, blood_bank_staff: { kind: 'blood_bank', list: 'blood-banks', label: 'Blood bank' } }
+/** Partner roles need a lab / blood bank / hospital to work for. */
+const SCOPED = {
+  lab_staff: { kind: 'lab', list: 'labs', label: 'Laboratory' },
+  blood_bank_staff: { kind: 'blood_bank', list: 'blood-banks', label: 'Blood bank' },
+  hospital_staff: { kind: 'hospital', list: 'hospitals', label: 'Hospital' },
+}
 
 function StaffForm({ open, editing, roles, onClose, onSaved }) {
   const [form, setForm] = useState(EMPTY)

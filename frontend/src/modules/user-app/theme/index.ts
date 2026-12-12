@@ -49,6 +49,7 @@ export type ServiceKey =
   | 'ambulance'
   | 'lab'
   | 'blood'
+  | 'hospital'
   | 'membership';
 
 /** One service, one colour: tint background, accent and readable text. */
@@ -59,6 +60,7 @@ export const service: Record<ServiceKey, { bg: string; fg: string; text: string;
   ambulance: { bg: '#FDECEC', fg: '#D92D3A', text: '#A3212A', label: 'Ambulance' },
   lab: { bg: '#E6EEFD', fg: '#2454D8', text: '#172554', label: 'Lab test' },
   blood: { bg: '#FDE8EF', fg: '#C62E57', text: '#9B1C47', label: 'Blood bank' },
+  hospital: { bg: '#DEF0F4', fg: '#0E7C92', text: '#06485A', label: 'Hospital' },
   membership: { bg: '#FFF6D9', fg: '#C99A12', text: '#7A5A00', label: 'Membership' },
 };
 

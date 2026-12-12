@@ -14,8 +14,9 @@ export const PERMISSION_GROUPS = [
   { key: 'caretakers', label: 'Nurses / caretakers', permissions: ['caretakers.view', 'caretakers.write'] },
   { key: 'labs', label: 'Laboratories', permissions: ['labs.view', 'labs.write'] },
   { key: 'bloodBanks', label: 'Blood banks', permissions: ['bloodBanks.view', 'bloodBanks.write'] },
+  { key: 'hospitals', label: 'Hospitals', permissions: ['hospitals.view', 'hospitals.write'] },
   { key: 'kyc', label: 'KYC queue', permissions: ['kyc.view', 'kyc.approve'] },
-  { key: 'bookings', label: 'Bookings & orders', permissions: ['bookings.view', 'bookings.write', 'bookings.refund'] },
+  { key: 'bookings', label: 'Bookings & orders', permissions: ['bookings.view', 'bookings.write'] },
   { key: 'catalog', label: 'Catalogue', permissions: ['catalog.view', 'catalog.write'] },
   { key: 'membership', label: 'Membership', permissions: ['membership.view', 'membership.write'] },
   { key: 'pricing', label: 'Pricing & commission', permissions: ['pricing.view', 'pricing.write'] },
@@ -33,6 +34,9 @@ export const PERMISSION_GROUPS = [
 
 export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((group) => group.permissions)
 
+/** Partner-scoped roles required by StaffPage and /panel/* routes — cannot be edited or deleted. */
+export const SCOPED_ROLE_KEYS = ['lab_staff', 'blood_bank_staff', 'hospital_staff']
+
 /** Roles created by the seed script. Editable later from the panel (except super_admin). */
 export const DEFAULT_ROLES = [
   { key: 'super_admin', name: 'Super Admin', description: 'Full access to everything.', permissions: [], isSystem: true },
@@ -42,14 +46,14 @@ export const DEFAULT_ROLES = [
     description: 'Runs live dispatch, bookings and partners.',
     permissions: [
       'dashboard.view', 'operations.view', 'operations.dispatch', 'users.view', 'drivers.view',
-      'vendors.view', 'caretakers.view', 'labs.view', 'bloodBanks.view', 'bookings.view', 'bookings.write',
+      'vendors.view', 'caretakers.view', 'labs.view', 'bloodBanks.view', 'hospitals.view', 'bookings.view', 'bookings.write',
     ],
   },
   {
     key: 'kyc_reviewer',
     name: 'KYC Reviewer',
     description: 'Verifies partner documents.',
-    permissions: ['dashboard.view', 'kyc.view', 'kyc.approve', 'drivers.view', 'vendors.view', 'caretakers.view', 'labs.view', 'bloodBanks.view'],
+    permissions: ['dashboard.view', 'kyc.view', 'kyc.approve', 'drivers.view', 'vendors.view', 'caretakers.view', 'labs.view', 'bloodBanks.view', 'hospitals.view'],
   },
   {
     key: 'support',
@@ -74,6 +78,12 @@ export const DEFAULT_ROLES = [
     name: 'Laboratory staff',
     description: 'Partner lab: processes the samples sent to their lab and uploads reports. Give them a laboratory when creating the login.',
     permissions: ['labs.view', 'labs.write'],
+  },
+  {
+    key: 'hospital_staff',
+    name: 'Hospital staff',
+    description: 'Partner hospital: answers admission requests for their own hospital and keeps its beds up to date. Give them a hospital when creating the login.',
+    permissions: ['hospitals.view', 'hospitals.write'],
   },
   {
     key: 'finance',

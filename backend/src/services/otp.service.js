@@ -41,8 +41,18 @@ export async function sendOtp(phone, purpose = 'login') {
     { upsert: true }
   )
 
-  if (!fixed) await sendOtpSms(phone, code)
-  else console.log(`[otp] fixed test code in use for ${phone}`)
+  if (fixed) {
+    console.log(`[otp] fixed test code in use for ${phone}`)
+  } else {
+    try {
+      await sendOtpSms(phone, code)
+    } catch (error) {
+      // Nothing was delivered, so don't make them sit out the resend cooldown
+      // for a code they never got: clear the record and let them try again now.
+      await Otp.deleteOne({ phone, purpose })
+      throw error
+    }
+  }
 
   return { expiresIn: env.otp.ttlSeconds, resendAfter: env.otp.resendAfterSeconds }
 }

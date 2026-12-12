@@ -10,7 +10,7 @@ import { medCategories, medicines, medTint } from '../data/catalog';
 import { useStore } from '../store/AppStore';
 import { rupees } from '../utils/format';
 import { RadioDot } from '../components/ui';
-import { MEDICINE_STEP, clearPrescription, currentPrescription, medicineApi, pickPrescriptionPhoto, type Availability, type MedicineOrder } from '../api/medicine';
+import { MEDICINE_STEP, clearPrescription, currentPrescription, medicineApi, pickPrescriptionPhoto, type Availability, type MedicineOrder, type RxRead } from '../api/medicine';
 import { getUserSocket } from '../api/ambulance';
 import { payForBooking } from '../api/payments';
 import { ApiError } from '../api/client';
@@ -281,14 +281,89 @@ export function ProductDetailScreen({ navigation, route }: any) {
 
 /* ------------------------------------------------------------------ Cart */
 
+/** Polls what was read off the uploaded prescription until reading finishes (about a minute at most). */
+function useRxRead(fileId?: string) {
+  const [read, setRead] = useState<RxRead | null>(null);
+  useEffect(() => {
+    setRead(null);
+    if (!fileId) return;
+    let alive = true;
+    let tries = 0;
+    const tick = async () => {
+      try {
+        const r = await medicineApi.prescriptionRead(fileId);
+        if (!alive) return;
+        setRead(r);
+        if (r.status !== 'pending') return;
+      } catch {
+        if (!alive) return;
+      }
+      if (++tries < 40) setTimeout(tick, 1500);
+      else setRead((cur) => (cur?.status === 'pending' ? { ...cur, status: 'failed' } : cur));
+    };
+    tick();
+    return () => {
+      alive = false;
+    };
+  }, [fileId]);
+  return read;
+}
+
+/** The medicines read off a prescription-only order, shown in the cart before ordering. */
+function RxReadCard({ read }: { read: RxRead | null }) {
+  const box = { marginTop: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, gap: 8 } as const;
+  if (!read || read.status === 'pending')
+    return (
+      <View style={[box, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+        <ActivityIndicator size="small" color={colors.teal} />
+        <T size={12.5} color={colors.muted} style={{ flex: 1 }}>Reading your prescription…</T>
+      </View>
+    );
+  const found = read.lines.filter((l) => l.status !== 'unmatched' && l.name);
+  const other = read.lines.filter((l) => l.status === 'unmatched' || !l.name);
+  if (read.status !== 'done' || !read.lines.length)
+    return (
+      <View style={box}>
+        <T size={12.5} color={colors.muted}>
+          {read.status === 'done' && !read.isPrescription ? 'This doesn’t look like a prescription. Check the photo, or the pharmacist will review it.' : 'We couldn’t read the medicines automatically. The pharmacist will read the prescription and add them.'}
+        </T>
+      </View>
+    );
+  return (
+    <View style={box}>
+      <T w="bold" size={13.5}>We found {read.lines.length} medicine{read.lines.length > 1 ? 's' : ''}</T>
+      {found.map((l, i) => (
+        <View key={`f${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <T w="semibold" size={13}>{l.name}{l.status === 'suggested' ? ' (to be confirmed)' : ''}</T>
+            <T size={11.5} color={colors.muted}>{[`${l.qty} × ${l.pack || 'pack'}`, l.dosage, l.days ? `${l.days} days` : ''].filter(Boolean).join(' · ')}</T>
+          </View>
+          {l.price ? <T w="bold" size={13}>{rupees(l.price * l.qty)}</T> : null}
+        </View>
+      ))}
+      {other.map((l, i) => (
+        <View key={`o${i}`}>
+          <T w="semibold" size={13}>{l.text}</T>
+          <T size={11.5} color={colors.muted}>The pharmacist will find this one</T>
+        </View>
+      ))}
+      <T size={11.5} color={colors.muted}>Read automatically. The pharmacist checks it and sends the final price for you to approve.</T>
+    </View>
+  );
+}
+
 export function CartScreen({ navigation }: any) {
   const { items, count, total, mrp, needsRx } = useCart();
   const { rxUploaded: rxFlag, setCartQty, addresses, addressId, addBooking, clearMedCart, notify } = useStore();
   const rxUploaded = rxFlag && Boolean(currentPrescription());
   const [pay, setPay] = useState<'cod' | 'online'>('cod');
   const [placing, setPlacing] = useState(false);
+  // Prescription-only order: show what was read off it and an estimated total (the pharmacy's quote is final).
+  const rx = useRxRead(rxUploaded && !count ? currentPrescription()?.fileId : undefined);
+  const rxEstimate = !count && rx?.status === 'done' ? rx.estimate : 0;
+  const goods = total + rxEstimate;
   // Shown as an estimate; the server sets the final delivery fee (Admin → Settings → Medicine).
-  const delivery = total >= 499 || total === 0 ? 0 : 30;
+  const delivery = goods >= 499 || goods === 0 ? 0 : 30;
   const addr = addresses.find((a) => a.id === addressId);
   const near = useAvailability();
   const missing = items.filter((x) => !near.isAvailable(x.m.id));
@@ -382,6 +457,7 @@ export function CartScreen({ navigation }: any) {
               </View>
               <T w="bold" size={13} color={colors.teal}>{rxUploaded ? 'Change' : 'Upload'}</T>
             </Pressable>
+            {rxUploaded && !count ? <RxReadCard read={rx} /> : null}
           </Section>
         ) : null}
         {near.known && missing.length && !blocked ? (
@@ -407,12 +483,18 @@ export function CartScreen({ navigation }: any) {
           ))}
         </Section>
         <Section title="Bill summary">
-          <InfoRow label="Item total (MRP)" value={rupees(mrp)} />
-          <InfoRow label="Discount" value={'− ' + rupees(mrp - total)} />
+          {rxEstimate ? (
+            <InfoRow label="Medicines from prescription (est.)" value={rupees(rxEstimate)} />
+          ) : (
+            <>
+              <InfoRow label="Item total (MRP)" value={rupees(mrp)} />
+              <InfoRow label="Discount" value={'− ' + rupees(mrp - total)} />
+            </>
+          )}
           <InfoRow label="Delivery fee" value={delivery ? rupees(delivery) : 'Free'} />
           <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 8 }} />
-          <InfoRow label="To pay" value={rupees(total + delivery)} bold />
-          {delivery ? <T size={12} color={colors.green} style={{ marginTop: 6 }}>Add {rupees(499 - total)} more for free delivery</T> : null}
+          <InfoRow label={rxEstimate ? 'Estimated total' : 'To pay'} value={rupees(goods + delivery)} bold />
+          {delivery && !rxEstimate ? <T size={12} color={colors.green} style={{ marginTop: 6 }}>Add {rupees(499 - total)} more for free delivery</T> : null}
           <T size={12} color={colors.muted} style={{ marginTop: 6 }}>The pharmacy may adjust prices or suggest substitutes. You approve any change before it’s packed.</T>
         </Section>
       </ScrollView>
@@ -424,8 +506,8 @@ export function CartScreen({ navigation }: any) {
       ) : null}
       <BottomBar>
         <View>
-          <T size={12} color={colors.muted}>To pay</T>
-          <T w="extrabold" size={18}>{rupees(total + delivery)}</T>
+          <T size={12} color={colors.muted}>{rxEstimate ? 'Estimated' : 'To pay'}</T>
+          <T w="extrabold" size={18}>{rupees(goods + delivery)}</T>
         </View>
         <Button title={needsRx && !rxUploaded ? 'Upload prescription' : placing ? 'Placing order…' : 'Place order'} disabled={placing || blocked} style={{ flex: 1 }} onPress={needsRx && !rxUploaded ? () => navigation.navigate('UploadPrescription') : checkout} />
       </BottomBar>

@@ -2,10 +2,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Alert } from '@/modules/app-kit/rn';
 import AsyncStorage from '@/modules/app-kit/native/async-storage';
 import { loadSession, setSessionExpiredHandler } from '../api/client';
-import { connectPartnerLive, disconnectPartnerLive, errorText, isoToDmy, type PartnerState as ServerKyc } from '../api/partner';
-import { mergeCategories, orderFromServer, vendorApi, type ItemEdit, type ServerOrder } from '../api/vendor';
-import { bookingFromServer, caretakerApi, type ServerBooking } from '../api/caretaker';
+import { errorText, isoToDmy, type PartnerState as ServerKyc } from '../api/partner';
+import { mergeCategories, vendorApi, type ItemEdit } from '../api/vendor';
+import { caretakerApi } from '../api/caretaker';
 import { meApi } from '../api/me';
+import { initPush, stopPush } from '../api/push';
 import {
   CARE_SERVICES,
   CARETAKER_PROFILE,
@@ -737,60 +738,49 @@ export function PartnerStoreProvider({ children }: { children: React.ReactNode }
       .catch(() => undefined);
     if (!caretakerLive) return;
     syncBookings();
-    const id = setInterval(syncBookings, 10000);
+    const id = setInterval(syncBookings, 5000);
     return () => clearInterval(id);
   }, [hydrated, isCaretaker, caretakerLive, syncBookings]);
 
-  // Inbox: every minute while signed in (push notifications arrive as well once Firebase is set up).
+  // Inbox: every minute while signed in. Push notifications land here too, and
+  // a push that arrives with the app open pulls the inbox straight away.
   const signedIn = state.session.isLoggedIn;
-  useEffect(() => {
-    if (!hydrated || !signedIn) return;
-    const pull = () =>
+  const pullInbox = useCallback(
+    () =>
       meApi
         .notifications()
         .then((r) => localDispatch({ type: 'NOTIFICATIONS_SYNC', items: r.data.map((n) => ({ id: n.id, title: n.title, text: n.body, at: Date.parse(n.createdAt), read: n.read, role: 'all' as const })) }))
-        .catch(() => undefined);
-    pull();
-    const id = setInterval(pull, 60000);
-    return () => clearInterval(id);
-  }, [hydrated, signedIn]);
+        .catch(() => undefined),
+    [],
+  );
+  useEffect(() => {
+    if (!hydrated || !signedIn) return;
+    pullInbox();
+    const id = setInterval(pullInbox, 60000);
+    initPush(pullInbox);
+    return () => {
+      clearInterval(id);
+      stopPush();
+    };
+  }, [hydrated, signedIn, pullInbox]);
 
   const syncOrders = useCallback(() => vendorApi.orders().then((orders) => localDispatch({ type: 'VENDOR_SYNC', orders })).catch(() => undefined), []);
 
-  // Pharmacy: catalogue + store status once, orders every 8 s (fallback alongside Socket.IO).
+  // Pharmacy: catalogue every 30 s (so admin approvals and catalogue edits show up), store status once, orders every 5 s.
   useEffect(() => {
     if (!hydrated || !isVendor) return;
-    vendorApi.catalogue().then((c) => localDispatch({ type: 'VENDOR_SYNC', catalogue: c.items, categories: c.categories })).catch(() => undefined);
-    if (!vendorLive) return;
+    const pullCatalogue = () => vendorApi.catalogue().then((c) => localDispatch({ type: 'VENDOR_SYNC', catalogue: c.items, categories: c.categories })).catch(() => undefined);
+    pullCatalogue();
+    const catalogueTimer = setInterval(pullCatalogue, 30000);
+    if (!vendorLive) return () => clearInterval(catalogueTimer);
     vendorApi.store().then((st) => localDispatch({ type: 'VENDOR_SYNC', open: st.open })).catch(() => undefined);
     syncOrders();
-    const id = setInterval(syncOrders, 8000);
-    return () => clearInterval(id);
-  }, [hydrated, isVendor, vendorLive, syncOrders]);
-
-  // Live Socket.IO for instant vendor orders, caretaker booking offers, and notifications.
-  useEffect(() => {
-    if (!hydrated || (!vendorLive && !caretakerLive)) return;
-    connectPartnerLive({
-      connect: () => {
-        if (vendorLive) syncOrders();
-        if (caretakerLive) syncBookings();
-      },
-      'vendor:order:new': (o: ServerOrder) => localDispatch({ type: 'VENDOR_ORDER', order: orderFromServer(o) }),
-      'vendor:order': (o: ServerOrder) => localDispatch({ type: 'VENDOR_ORDER', order: orderFromServer(o) }),
-      'vendor:order:gone': () => syncOrders(),
-      'caretaker:booking:new': (b: ServerBooking) => localDispatch({ type: 'CARETAKER_BOOKING', booking: bookingFromServer(b) }),
-      'caretaker:booking': () => syncBookings(),
-      'caretaker:booking:gone': () => syncBookings(),
-      notification: () => {
-        if (vendorLive) syncOrders();
-        if (caretakerLive) syncBookings();
-      },
-    });
+    const id = setInterval(syncOrders, 5000);
     return () => {
-      disconnectPartnerLive();
+      clearInterval(id);
+      clearInterval(catalogueTimer);
     };
-  }, [hydrated, vendorLive, caretakerLive, syncOrders, syncBookings]);
+  }, [hydrated, isVendor, vendorLive, syncOrders]);
 
   /** Caretaker actions go to the server; COMPLETE_BOOKING and CHECK_IN rethrow so the screen can show the error. */
   const caretakerAction = useCallback(
@@ -866,7 +856,6 @@ export function PartnerStoreProvider({ children }: { children: React.ReactNode }
     async (a: Action): Promise<void> => {
       const s = stateRef.current;
       const vendor = s.session.isLoggedIn && s.session.role === 'vendor';
-      if (a.type === 'LOGOUT') disconnectPartnerLive();
       if (a.type === 'READ_NOTIFICATIONS' && s.session.isLoggedIn) meApi.markRead().catch(() => undefined);
       if (s.session.isLoggedIn && s.session.role === 'caretaker') return caretakerAction(a);
       if (!vendor) return localDispatch(a);

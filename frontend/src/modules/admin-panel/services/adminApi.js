@@ -101,10 +101,21 @@ export const partnersApi = {
 }
 export const kycDocTypesApi = resource('/kyc-doc-types')
 
+/** Customers' Ayushman (PM-JAY) cards, reviewed in the KYC queue. */
+export const ayushmanApi = {
+  list: (params) => unwrap(api.get('/ayushman', { params })),
+  get: (id) => unwrap(api.get(`/ayushman/${id}`)),
+  review: (id, body) => unwrap(api.post(`/ayushman/${id}/review`, body)),
+  /** The card image is served same-origin with the admin cookie. */
+  fileUrl: (fileId) => `${api.defaults.baseURL}/files/${fileId}`,
+}
+
 /* ------------------------------------------------------------ Phase 5 */
 
 export const operationsApi = {
   live: () => unwrap(api.get('/operations/live')),
+  /** SOS trips from the User app's emergency button: live ones first, plus the last 24 h. */
+  emergency: () => unwrap(api.get('/operations/emergency')),
   list: (params) => unwrap(api.get('/bookings/ambulance', { params })),
   get: (id) => unwrap(api.get(`/bookings/ambulance/${id}`)),
   assign: (id, driverId) => unwrap(api.post(`/bookings/ambulance/${id}/assign`, { driverId })),
@@ -162,6 +173,11 @@ export const bloodRequestsApi = {
   collected: (id) => unwrap(api.post(`/bookings/blood/${id}/collected`)),
   cancel: (id, reason) => unwrap(api.post(`/bookings/blood/${id}/cancel`, { reason })),
 }
+export const hospitalRequestsApi = {
+  list: (params) => unwrap(api.get('/bookings/hospital', { params })),
+  get: (id) => unwrap(api.get(`/bookings/hospital/${id}`)),
+  cancel: (id, reason) => unwrap(api.post(`/bookings/hospital/${id}/cancel`, { reason })),
+}
 export const membershipsApi = {
   list: (params) => unwrap(api.get('/memberships', { params })),
   cancel: (id, reason) => unwrap(api.post(`/memberships/${id}/cancel`, { reason })),
@@ -189,7 +205,7 @@ export const reportsApi = {
   /** Same-origin link; the admin cookie authorises the download. */
   exportUrl: (dataset, params) => `${api.defaults.baseURL}/reports/export/${dataset}?${qs(params)}`,
 }
-/** Partner panels (lab / blood bank staff). */
+/** Partner panels (lab / blood bank / hospital staff). */
 export const panelApi = {
   bloodRequests: (params) => unwrap(api.get('/panel/blood/requests', { params })),
   bloodRequest: (id) => unwrap(api.get(`/panel/blood/requests/${id}`)),
@@ -207,6 +223,13 @@ export const panelApi = {
     return unwrap(api.post(`/panel/lab/bookings/${id}/report`, body))
   },
   labReportUrl: (id) => `${api.defaults.baseURL}/panel/lab/bookings/${id}/report`,
+  hospitalRequests: (params) => unwrap(api.get('/panel/hospital/requests', { params })),
+  hospitalRequest: (id) => unwrap(api.get(`/panel/hospital/requests/${id}`)),
+  hospitalRespond: (id, body) => unwrap(api.post(`/panel/hospital/requests/${id}/respond`, body)),
+  hospitalAdmitted: (id) => unwrap(api.post(`/panel/hospital/requests/${id}/admitted`)),
+  hospitalCompleted: (id) => unwrap(api.post(`/panel/hospital/requests/${id}/complete`)),
+  beds: () => unwrap(api.get('/panel/hospital/beds')),
+  updateBeds: (body) => unwrap(api.put('/panel/hospital/beds', body)),
 }
 
 /* ------------------------------------------------------------ Phase 6 */
