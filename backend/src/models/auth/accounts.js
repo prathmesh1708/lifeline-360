@@ -4,13 +4,14 @@ import mongoose from 'mongoose'
  * App sign-in accounts — one collection per login, so each login's
  * credentials live only in its own place:
  *
- *   customer   → user_logins               (User app)
- *   driver     → driver_logins             (Driver app)
- *   vendor     → medicine_partner_logins   (Partner app, medicine vendor)
- *   caretaker  → caretaker_logins          (Partner app, caretaker)
- *   lab        → laboratory_logins         (Laboratory panel)
- *   blood_bank → blood_bank_logins         (Blood Bank panel)
- *   hospital   → hospital_logins           (Hospital panel)
+ *   customer          → user_logins                 (User app)
+ *   driver            → driver_logins               (Driver app, ambulance)
+ *   medicine_delivery → medicine_delivery_logins    (Driver app, medicine delivery rider)
+ *   vendor            → medicine_partner_logins     (Partner app, medicine vendor)
+ *   caretaker         → caretaker_logins            (Partner app, caretaker)
+ *   lab               → laboratory_logins           (Laboratory panel)
+ *   blood_bank        → blood_bank_logins           (Blood Bank panel)
+ *   hospital          → hospital_logins             (Hospital panel)
  *
  * A login never reads or writes another login's collection. When the same
  * phone number has more than one login (e.g. a customer who is also a driver),
@@ -20,12 +21,22 @@ import mongoose from 'mongoose'
  * the role it names (a booking's `driver` → driver_logins, its `customer` →
  * user_logins).
  */
-export const APP_ROLES = ['customer', 'driver', 'vendor', 'caretaker', 'lab', 'blood_bank', 'hospital']
+export const APP_ROLES = [
+  'customer',
+  'driver',
+  'medicine_delivery',
+  'vendor',
+  'caretaker',
+  'lab',
+  'blood_bank',
+  'hospital',
+]
 export const USER_STATUSES = ['active', 'blocked', 'deleted']
 
 export const ACCOUNT_COLLECTIONS = {
   customer: 'user_logins',
   driver: 'driver_logins',
+  medicine_delivery: 'medicine_delivery_logins',
   vendor: 'medicine_partner_logins',
   caretaker: 'caretaker_logins',
   lab: 'laboratory_logins',
@@ -36,6 +47,7 @@ export const ACCOUNT_COLLECTIONS = {
 export const ACCOUNT_MODEL_NAMES = {
   customer: 'CustomerAccount',
   driver: 'DriverAccount',
+  medicine_delivery: 'MedicineDeliveryAccount',
   vendor: 'VendorAccount',
   caretaker: 'CaretakerAccount',
   lab: 'LabAccount',
@@ -43,10 +55,10 @@ export const ACCOUNT_MODEL_NAMES = {
   hospital: 'HospitalAccount',
 }
 
-/** Which login roles each client app signs in to. The Partner app has two. */
+/** Which login roles each client app signs in to. The Driver and Partner apps have two each. */
 export const APP_ACCOUNT_ROLES = {
   user: ['customer'],
-  driver: ['driver'],
+  driver: ['driver', 'medicine_delivery'],
   partner: ['vendor', 'caretaker'],
   bloodbank: ['blood_bank'],
   lab: ['lab'],
@@ -54,15 +66,35 @@ export const APP_ACCOUNT_ROLES = {
 }
 
 /** The client app a login role uses (for inbox / push routing). */
-export const ROLE_APP = { customer: 'user', driver: 'driver', vendor: 'partner', caretaker: 'partner', lab: 'lab', blood_bank: 'bloodbank', hospital: 'hospital' }
+export const ROLE_APP = {
+  customer: 'user',
+  driver: 'driver',
+  medicine_delivery: 'driver',
+  vendor: 'partner',
+  caretaker: 'partner',
+  lab: 'lab',
+  blood_bank: 'bloodbank',
+  hospital: 'hospital',
+}
 
-export const PARTNER_ACCOUNT_ROLES = ['driver', 'vendor', 'caretaker', 'lab', 'blood_bank', 'hospital']
+export const PARTNER_ACCOUNT_ROLES = [
+  'driver',
+  'medicine_delivery',
+  'vendor',
+  'caretaker',
+  'lab',
+  'blood_bank',
+  'hospital',
+]
 
 function buildSchema(role) {
   const schema = new mongoose.Schema(
     {
       // The person id: shared by all of one phone's logins (see the note above).
-      _id: { type: mongoose.Schema.Types.ObjectId, default: () => new mongoose.Types.ObjectId() },
+      _id: {
+        type: mongoose.Schema.Types.ObjectId,
+        default: () => new mongoose.Types.ObjectId(),
+      },
       phone: { type: String, required: true, unique: true, trim: true }, // E.164, e.g. +919876543210
       role: { type: String, enum: [role], default: role, immutable: true },
       name: { type: String, trim: true, default: '' },
@@ -85,7 +117,11 @@ function buildSchema(role) {
       ...(role === 'customer'
         ? {
             ayushman: {
-              status: { type: String, enum: ['none', 'pending', 'verified', 'rejected'], default: 'none' },
+              status: {
+                type: String,
+                enum: ['none', 'pending', 'verified', 'rejected'],
+                default: 'none',
+              },
               number: { type: String, default: '' },
               holderName: { type: String, default: '' },
               verifiedAt: Date,
@@ -118,24 +154,55 @@ function buildSchema(role) {
       roles: [this.role],
       status: this.status,
       profileCompleted: this.profileCompleted,
-      ...(this.role === 'customer' ? { ayushman: { status: this.ayushman?.status || 'none', number: this.ayushman?.number || '', verifiedAt: this.ayushman?.verifiedAt } } : {}),
+      ...(this.role === 'customer'
+        ? {
+            ayushman: {
+              status: this.ayushman?.status || 'none',
+              number: this.ayushman?.number || '',
+              verifiedAt: this.ayushman?.verifiedAt,
+            },
+          }
+        : {}),
       createdAt: this.createdAt,
     }
   }
   return schema
 }
 
-export const CustomerAccount = mongoose.model(ACCOUNT_MODEL_NAMES.customer, buildSchema('customer'))
-export const DriverAccount = mongoose.model(ACCOUNT_MODEL_NAMES.driver, buildSchema('driver'))
-export const VendorAccount = mongoose.model(ACCOUNT_MODEL_NAMES.vendor, buildSchema('vendor'))
-export const CaretakerAccount = mongoose.model(ACCOUNT_MODEL_NAMES.caretaker, buildSchema('caretaker'))
+export const CustomerAccount = mongoose.model(
+  ACCOUNT_MODEL_NAMES.customer,
+  buildSchema('customer')
+)
+export const DriverAccount = mongoose.model(
+  ACCOUNT_MODEL_NAMES.driver,
+  buildSchema('driver')
+)
+export const MedicineDeliveryAccount = mongoose.model(
+  ACCOUNT_MODEL_NAMES.medicine_delivery,
+  buildSchema('medicine_delivery')
+)
+export const VendorAccount = mongoose.model(
+  ACCOUNT_MODEL_NAMES.vendor,
+  buildSchema('vendor')
+)
+export const CaretakerAccount = mongoose.model(
+  ACCOUNT_MODEL_NAMES.caretaker,
+  buildSchema('caretaker')
+)
 export const LabAccount = mongoose.model(ACCOUNT_MODEL_NAMES.lab, buildSchema('lab'))
-export const BloodBankAccount = mongoose.model(ACCOUNT_MODEL_NAMES.blood_bank, buildSchema('blood_bank'))
-export const HospitalAccount = mongoose.model(ACCOUNT_MODEL_NAMES.hospital, buildSchema('hospital'))
+export const BloodBankAccount = mongoose.model(
+  ACCOUNT_MODEL_NAMES.blood_bank,
+  buildSchema('blood_bank')
+)
+export const HospitalAccount = mongoose.model(
+  ACCOUNT_MODEL_NAMES.hospital,
+  buildSchema('hospital')
+)
 
 const MODELS = {
   customer: CustomerAccount,
   driver: DriverAccount,
+  medicine_delivery: MedicineDeliveryAccount,
   vendor: VendorAccount,
   caretaker: CaretakerAccount,
   lab: LabAccount,
@@ -187,7 +254,9 @@ export async function findAccounts(roles, filter, select = '') {
 
 /** Distinct person ids matching a filter in the given login collections (for search boxes). */
 export async function findAccountIds(roles, filter, limit = 50) {
-  const lists = await Promise.all(roles.map((role) => MODELS[role].find(filter).select('_id').limit(limit).lean()))
+  const lists = await Promise.all(
+    roles.map((role) => MODELS[role].find(filter).select('_id').limit(limit).lean())
+  )
   return [...new Map(lists.flat().map((a) => [String(a._id), a._id])).values()]
 }
 

@@ -3,7 +3,15 @@ import { refByRoleField } from '../auth/accounts.js'
 
 const { Schema } = mongoose
 
-export const PARTNER_ROLES = ['driver', 'vendor', 'caretaker', 'blood_bank', 'lab', 'hospital']
+export const PARTNER_ROLES = [
+  'driver',
+  'medicine_delivery',
+  'vendor',
+  'caretaker',
+  'blood_bank',
+  'lab',
+  'hospital',
+]
 
 /**
  * Roles that have an admin-managed document checklist. Partners upload theirs
@@ -59,7 +67,10 @@ const partnerSchema = new Schema(
      * one copy customers read — same as a blood bank's stock.
      */
     /** Caretakers: weekly slots ({ mon: ['morning', ...] }) and leave days (YYYY-MM-DD). */
-    availability: { schedule: { type: Schema.Types.Mixed, default: {} }, leaveDates: { type: [String], default: [] } },
+    availability: {
+      schedule: { type: Schema.Types.Mixed, default: {} },
+      leaveDates: { type: [String], default: [] },
+    },
   },
   { timestamps: true }
 )

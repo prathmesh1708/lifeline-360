@@ -1,15 +1,37 @@
 import Device from '../../models/auth/Device.js'
 import { Partner } from '../../models/partners/index.js'
-import { APP_ACCOUNT_ROLES, accountModel, personIdForPhone } from '../../models/auth/accounts.js'
+import {
+  APP_ACCOUNT_ROLES,
+  accountModel,
+  personIdForPhone,
+} from '../../models/auth/accounts.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { loadAccountForToken } from '../../middleware/authMiddleware.js'
 import { consumeOtp, sendOtp, verifyOtp } from '../../services/otp.service.js'
-import { issueTokens, revokeAllFor, revokeRefreshToken, rotateRefreshToken } from '../../services/token.service.js'
+import {
+  issueTokens,
+  revokeAllFor,
+  revokeRefreshToken,
+  rotateRefreshToken,
+} from '../../services/token.service.js'
 
-const blocked = () => new ApiError(403, 'Your account has been blocked. Contact support.', { code: 'ACCOUNT_BLOCKED' })
+const blocked = () =>
+  new ApiError(403, 'Your account has been blocked. Contact support.', {
+    code: 'ACCOUNT_BLOCKED',
+  })
 
 /** This app's existing login accounts for a phone (Partner app: vendor and/or caretaker). */
-const accountsFor = (app, phone) => Promise.all(APP_ACCOUNT_ROLES[app].map((role) => accountModel(role).findOne({ phone })))
+const accountsFor = (app, phone) =>
+  Promise.all(APP_ACCOUNT_ROLES[app].map((role) => accountModel(role).findOne({ phone })))
+
+/**
+ * Apps with two login roles ask which one a brand-new phone number is signing
+ * up as. Each app says it in its own words; the app shows the choice.
+ */
+const ROLE_REQUIRED_MESSAGE = {
+  driver: 'Choose whether you drive an ambulance or deliver medicines.',
+  partner: 'Choose whether you are a medicine vendor or a caretaker.',
+}
 
 /** Panels whose profile has a public contact phone that people may mistake for the login number. */
 const CONTACT_PHONE_ROLES = ['lab', 'blood_bank', 'hospital']
@@ -33,8 +55,14 @@ async function contactNumberClash(role, phone, user) {
     .lean()
   if (!other) return null
   if (user) {
-    const own = await Partner.findOne({ user: user._id, role }).select('status profileCompleted details').lean()
-    const started = own && (own.status !== 'draft' || own.profileCompleted || Object.values(own.details || {}).some((v) => v !== '' && v != null))
+    const own = await Partner.findOne({ user: user._id, role })
+      .select('status profileCompleted details')
+      .lean()
+    const started =
+      own &&
+      (own.status !== 'draft' ||
+        own.profileCompleted ||
+        Object.values(own.details || {}).some((v) => v !== '' && v != null))
     if (started) return null
   }
   const login = await accountModel(role).findById(other.user).select('phone').lean()
@@ -58,8 +86,9 @@ export async function sendLoginOtp(req, res) {
 /**
  * POST /api/v1/auth/otp/verify  { phone, app, code, role? }
  * Signs in to this app's own login collection, creating the account on first
- * sign-in. Partner app: `role` picks vendor or caretaker; without it the
- * person's existing partner login is used, or ROLE_REQUIRED is returned.
+ * sign-in. Apps with two login roles (Driver: driver / medicine_delivery,
+ * Partner: vendor / caretaker) take `role`; without it the person's existing
+ * login for that app is used, or ROLE_REQUIRED is returned.
  */
 export async function verifyLoginOtp(req, res) {
   const { phone, code, app, role } = req.body
@@ -70,12 +99,18 @@ export async function verifyLoginOtp(req, res) {
   if (allowed.length === 1) accountRole = allowed[0]
   else if (role) accountRole = role
   else {
-    const existing = (await accountsFor(app, phone)).find((a) => a && a.status !== 'deleted')
+    const existing = (await accountsFor(app, phone)).find(
+      (a) => a && a.status !== 'deleted'
+    )
     if (!existing) {
-      throw new ApiError(422, 'Choose whether you are a medicine vendor or a caretaker.', {
-        code: 'ROLE_REQUIRED',
-        fieldErrors: { role: 'Choose a role' },
-      })
+      throw new ApiError(
+        422,
+        ROLE_REQUIRED_MESSAGE[app] ?? 'Choose which kind of account this is.',
+        {
+          code: 'ROLE_REQUIRED',
+          fieldErrors: { role: 'Choose a role' },
+        }
+      )
     }
     accountRole = existing.role
   }
@@ -94,7 +129,13 @@ export async function verifyLoginOtp(req, res) {
   await user.save()
   await consumeOtp(phone)
 
-  const tokens = await issueTokens({ subjectType: 'user', subject: user._id, app, account: accountRole, req })
+  const tokens = await issueTokens({
+    subjectType: 'user',
+    subject: user._id,
+    app,
+    account: accountRole,
+    req,
+  })
   res.json({
     success: true,
     data: { ...tokens, isNewUser, user: user.toPublic() },
@@ -104,18 +145,32 @@ export async function verifyLoginOtp(req, res) {
 /** POST /api/v1/auth/refresh  { refreshToken } */
 export async function refresh(req, res) {
   const result = await rotateRefreshToken(req.body.refreshToken, 'user', req)
-  const user = await loadAccountForToken({ sub: result.subject, app: result.app, acct: result.account })
-  if (!user || user.status !== 'active') throw new ApiError(401, 'Session expired', { code: 'USER_INACTIVE' })
+  const user = await loadAccountForToken({
+    sub: result.subject,
+    app: result.app,
+    acct: result.account,
+  })
+  if (!user || user.status !== 'active')
+    throw new ApiError(401, 'Session expired', { code: 'USER_INACTIVE' })
   res.json({
     success: true,
-    data: { accessToken: result.accessToken, refreshToken: result.refreshToken, refreshExpiresAt: result.refreshExpiresAt },
+    data: {
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      refreshExpiresAt: result.refreshExpiresAt,
+    },
   })
 }
 
 /** POST /api/v1/auth/logout  { refreshToken, fcmToken? } */
 export async function logout(req, res) {
   await revokeRefreshToken(req.body?.refreshToken)
-  if (req.body?.fcmToken) await Device.deleteOne({ fcmToken: req.body.fcmToken, user: req.user._id, app: req.clientApp })
+  if (req.body?.fcmToken)
+    await Device.deleteOne({
+      fcmToken: req.body.fcmToken,
+      user: req.user._id,
+      app: req.clientApp,
+    })
   res.json({ success: true, message: 'Signed out' })
 }
 
@@ -164,7 +219,14 @@ export async function registerDevice(req, res) {
   const { fcmToken, platform, appVersion = '', deviceModel = '' } = req.body
   await Device.findOneAndUpdate(
     { fcmToken },
-    { user: req.user._id, app: req.clientApp, platform, appVersion, deviceModel, lastSeenAt: new Date() },
+    {
+      user: req.user._id,
+      app: req.clientApp,
+      platform,
+      appVersion,
+      deviceModel,
+      lastSeenAt: new Date(),
+    },
     { upsert: true }
   )
   res.json({ success: true, message: 'Device registered' })

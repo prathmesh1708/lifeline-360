@@ -9,7 +9,14 @@ const { Schema } = mongoose
  * fares; convert to paise only at the payment gateway.
  */
 
-export const SERVICES = ['ambulance', 'medicine', 'nursing', 'lab', 'doctor', 'membership']
+export const SERVICES = [
+  'ambulance',
+  'medicine',
+  'nursing',
+  'lab',
+  'doctor',
+  'membership',
+]
 
 /** One customer payment for one booking/order — online (gateway) or cash collected by the partner. */
 const paymentSchema = new Schema(
@@ -20,7 +27,11 @@ const paymentSchema = new Schema(
     bookingCode: String,
     method: { type: String, enum: ['online', 'cash'], required: true },
     provider: { type: String, enum: ['razorpay', 'mock', 'cash'], required: true },
-    status: { type: String, enum: ['created', 'paid', 'failed', 'refunded', 'partially_refunded'], default: 'created' },
+    status: {
+      type: String,
+      enum: ['created', 'paid', 'failed', 'refunded', 'partially_refunded'],
+      default: 'created',
+    },
     amount: { type: Number, required: true }, // charged, after discount
     grossAmount: Number, // before discount
     discount: { type: Number, default: 0 },
@@ -28,12 +39,29 @@ const paymentSchema = new Schema(
     providerOrderId: { type: String, index: true },
     providerPaymentId: String,
     paidAt: Date,
-    refunds: [{ amount: Number, reason: String, providerRefundId: String, at: { type: Date, default: Date.now }, by: { type: Schema.Types.ObjectId, ref: 'AdminUser' } }],
+    refunds: [
+      {
+        amount: Number,
+        reason: String,
+        providerRefundId: String,
+        at: { type: Date, default: Date.now },
+        by: { type: Schema.Types.ObjectId, ref: 'AdminUser' },
+      },
+    ],
     refundedAmount: { type: Number, default: 0 },
     failureReason: String,
     /** Cash: the partner login that took it (driver, vendor, caretaker, lab) — whose balance it counts against. */
-    collectedBy: { type: Schema.Types.ObjectId, ref: (doc) => (doc?.collectedByRole === 'admin' ? 'AdminUser' : refByRoleField('collectedByRole')(doc)) },
-    collectedByRole: { type: String, enum: ['driver', 'vendor', 'caretaker', 'lab', 'admin'] },
+    collectedBy: {
+      type: Schema.Types.ObjectId,
+      ref: (doc) =>
+        doc?.collectedByRole === 'admin'
+          ? 'AdminUser'
+          : refByRoleField('collectedByRole')(doc),
+    },
+    collectedByRole: {
+      type: String,
+      enum: ['driver', 'vendor', 'caretaker', 'lab', 'admin'],
+    },
   },
   // `service` doubles as the discriminator key: each service has its own payment
   // schema (see ./payments.js) but all live in the one `payments` collection.
@@ -58,8 +86,16 @@ export const paymentModelFor = registered.modelFor
 const ledgerEntrySchema = new Schema(
   {
     user: { type: Schema.Types.ObjectId, ref: refByRoleField('role'), required: true }, // the partner's login account (by `role`)
-    role: { type: String, enum: ['driver', 'vendor', 'caretaker', 'lab', 'blood_bank'], required: true },
-    kind: { type: String, enum: ['earning', 'cash_collected', 'payout', 'adjustment'], required: true },
+    role: {
+      type: String,
+      enum: ['driver', 'medicine_delivery', 'vendor', 'caretaker', 'lab', 'blood_bank'],
+      required: true,
+    },
+    kind: {
+      type: String,
+      enum: ['earning', 'cash_collected', 'payout', 'adjustment'],
+      required: true,
+    },
     amount: { type: Number, required: true },
     service: { type: String, enum: [...SERVICES, ''], default: '' },
     bookingId: Schema.Types.ObjectId,
@@ -75,13 +111,27 @@ const ledgerEntrySchema = new Schema(
 )
 ledgerEntrySchema.index({ user: 1, createdAt: -1 })
 // A job can only earn once (protects against double completion).
-ledgerEntrySchema.index({ bookingId: 1, kind: 1 }, { unique: true, partialFilterExpression: { kind: { $in: ['earning', 'cash_collected'] } } })
+ledgerEntrySchema.index(
+  { bookingId: 1, kind: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { kind: { $in: ['earning', 'cash_collected'] } },
+  }
+)
 export const LedgerEntry = mongoose.model('LedgerEntry', ledgerEntrySchema)
 
 /** A commission override's partner lives in the login collection of the service's partner role. */
-const SERVICE_PARTNER_ROLE = { ambulance: 'driver', medicine: 'vendor', nursing: 'caretaker', lab: 'lab' }
+const SERVICE_PARTNER_ROLE = {
+  ambulance: 'driver',
+  medicine: 'vendor',
+  nursing: 'caretaker',
+  lab: 'lab',
+}
 function commissionPartnerRef(doc) {
-  return ACCOUNT_MODEL_NAMES[SERVICE_PARTNER_ROLE[(doc ?? this)?.service]] || ACCOUNT_MODEL_NAMES.driver
+  return (
+    ACCOUNT_MODEL_NAMES[SERVICE_PARTNER_ROLE[(doc ?? this)?.service]] ||
+    ACCOUNT_MODEL_NAMES.driver
+  )
 }
 
 /** Platform commission per service, optionally overridden for one partner. */
@@ -142,7 +192,12 @@ const couponRedemptionSchema = new Schema(
     coupon: { type: Schema.Types.ObjectId, ref: 'Coupon', required: true },
     code: String,
     customer: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', required: true },
-    payment: { type: Schema.Types.ObjectId, ref: 'Payment', required: true, unique: true },
+    payment: {
+      type: Schema.Types.ObjectId,
+      ref: 'Payment',
+      required: true,
+      unique: true,
+    },
     discount: Number,
   },
   { timestamps: true }
