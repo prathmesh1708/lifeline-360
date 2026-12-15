@@ -140,7 +140,8 @@ default, else 20%. Amounts are whole rupees (₹).
 
 Customer (`/api/v1/app/medicine`): `POST /prescriptions` (multipart `file`) → `{ fileId }`, `POST /cart` (price preview),
 `POST /orders { items:[{medicine,qty}], address, paymentMethod: cod|online, prescriptionFileId? }`, `GET /orders`,
-`GET /orders/:id` (includes `deliveryOtp` while packing/ready), `POST /orders/:id/quote { accept }`, `/cancel`, `/retry`.
+`GET /orders/:id` (includes `deliveryOtp` while packing/ready/picked_up, and `rider` + `deliveryId` once a Lifeline
+rider has it), `POST /orders/:id/quote { accept }`, `/cancel`, `/retry`.
 
 Pharmacy (`/api/v1/partner/vendor`): `GET|POST /store { open }`, `GET /catalogue`, `PUT /catalogue/:code { price ≤ MRP,
 stock, lowStockAt, inStock }`, `GET /orders`, `POST /orders/:id/accept { items? }` (edits: `unavailable`, `substitute`,
@@ -150,7 +151,37 @@ stock, lowStockAt, inStock }`, `GET /orders`, `POST /orders/:id/accept { items? 
 Admin: `/bookings/medicine` (+ `/:id`, `/:id/cancel { reason }`, `/:id/retry`); prescriptions open via `/files/:id`
 for staff with `bookings.view`.
 
-Statuses: `searching → new (offered) → quote_sent ⇄ packing → ready → delivered`, plus `cancelled`, `no_vendor`.
+Statuses: `searching → new (offered) → quote_sent ⇄ packing → ready → picked_up → delivered`, plus `cancelled`,
+`no_vendor`. `picked_up` only happens when a Lifeline delivery rider carries the order (below).
+
+## Medicine delivery riders (Phase 16)
+
+Riders are a second Driver-app login: role `medicine_delivery`, its own collection `medicine_delivery_logins` (phone +
+OTP, no password). A new number signing in to the Driver app gets `422 ROLE_REQUIRED` and retries
+`/auth/otp/verify` with `role: driver | medicine_delivery`; a number that already has one of the two logins goes
+straight in. Their profile and KYC use `/api/v1/partner` like every partner (documents: driving licence, Aadhaar, RC,
+insurance, police clearance — role `medicine_delivery` in Admin → Document types), approved in the KYC queue.
+
+When a pharmacy marks an order `ready`, a delivery (`medicine_deliveries`, `MedicineDelivery`: rider, pickup, drop,
+offers and `times`) is created and offered to one rider at a time — the nearest approved, online, free rider within
+`ops.deliveryRadiusKm` (20) of the pharmacy, for `ops.deliveryOfferSeconds` (45). A rider is held to one offer or job
+at a time. If nobody takes it the delivery is `no_rider` and the **pharmacy still delivers it itself**; a rider coming
+online later is offered anything still waiting. Delivery statuses: `searching → offered → assigned → picked_up →
+delivered`, plus `no_rider`, `cancelled` (the pharmacy delivered it itself, or the order was cancelled — the rider is
+stood down and told with `delivery:cancelled`).
+
+Rider (`/api/v1/delivery`, role `medicine_delivery` only): `GET /state` (`{ presence, offer, job }`), `POST /status
+{ online }`, `POST /location { lat, lng }` (or the socket's `driver:location`), `POST /offers/:id/accept`,
+`/offers/:id/decline { reason }`, `POST /jobs/:id/pickup`, `POST /jobs/:id/delivered { otp, cashCollected? }` (the
+customer's existing 4-digit code), `GET /jobs`. Earnings at `/partner/earnings`.
+
+Money: the delivery fee is the rider's earning (ledger role `medicine_delivery`, booked against the delivery's id); the
+pharmacy's share on a rider-delivered order is items − commission. COD cash is recorded against the rider. An `online`
+order is paid in the app after delivery, so the rider collects nothing.
+
+Live tracking: customers (and the rider, and ops admins) join `delivery:watch <deliveryId>` and receive
+`rider:location`. The pharmacy's order view shows the `rider` collecting it and `riderHasIt`; it can no longer mark an
+order delivered once a rider has accepted it (`409 RIDER_ASSIGNED`).
 
 ## Nursing bookings (Phase 8)
 
@@ -194,7 +225,7 @@ Partner panels (staff with a `scope`): `/panel/blood/requests…`, `/panel/blood
 
 ```bash
 npm test                                                      # unit tests, no database
-TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm run test:api   # all 9 end-to-end suites, Phases 1–10 (~3 min)
+TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm run test:api   # every end-to-end suite, p1–p16 (~8 min)
 TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm run test:api -- p7 p8   # just some suites
 ```
 

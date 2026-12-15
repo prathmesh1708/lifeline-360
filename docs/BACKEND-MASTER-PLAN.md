@@ -51,7 +51,7 @@ Legend: ✅ UI built (mock data) · ⚠️ partly built · ❌ not built. **Ever
 | §3 Notification preferences | Only a placeholder in User app; no per-channel toggles | Phase 10 |
 | §3 Language selection during onboarding | Present in User app; missing in Driver app onboarding | Phase 2 |
 | §3 Doctor consultation — video call | Video-call screen is UI-only; needs a video SDK (Agora / 100ms / Twilio Video) | Phase 9 |
-| §4 Vendor — delivery handover | Rider is mock; **no delivery-partner system in scope** → decide: vendor's own rider, or third-party (Dunzo/Porter/Shadowfax) | Decision |
+| §4 Vendor — delivery handover | **Decided 2026-12-15: Lifeline's own delivery riders**, a second Driver-app login with its own collection; the pharmacy's own rider stays as the fallback when no rider is free. See `docs/superpowers/specs/2026-12-15-medicine-delivery-rider-design.md` | Phase 16 |
 | §5 Caretaker ratings & reviews | Shown, but no way for the user to submit a review | Phase 8 |
 | §6 Driver navigation / live GPS | Opens Google Maps link only; no background location service, no live map | Phase 5 |
 | §7 Blood Bank panel (all features) | Not built; User app shows blood banks from static data | Phase 9B |
