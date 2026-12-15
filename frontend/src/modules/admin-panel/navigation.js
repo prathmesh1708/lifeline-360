@@ -1,6 +1,7 @@
 import {
   Activity,
   Ambulance,
+  Bike,
   BadgePercent,
   BarChart3,
   BookOpen,
@@ -47,6 +48,7 @@ export const NAV_GROUPS = [
     items: [
       { to: 'users', label: 'App users', icon: Users, permission: 'users.view' },
       { to: 'drivers', label: 'Drivers & fleet', icon: Ambulance, permission: 'drivers.view' },
+      { to: 'delivery-riders', label: 'Delivery riders', icon: Bike, permission: 'drivers.view' },
       { to: 'vendors', label: 'Medicine vendors', icon: Pill, permission: 'vendors.view' },
       { to: 'caretakers', label: 'Nurses & caretakers', icon: HeartHandshake, permission: 'caretakers.view' },
       { to: 'labs', label: 'Laboratories', icon: FlaskConical, permission: 'labs.view' },

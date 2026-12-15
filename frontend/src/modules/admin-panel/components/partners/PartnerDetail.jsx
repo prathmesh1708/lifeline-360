@@ -4,7 +4,7 @@ import { useAdminAuth } from '../../context/AuthContext'
 import { partnersApi } from '../../services/adminApi'
 import { Alert, Badge, Btn, Field, Modal, Spinner, formatDateTime } from '../common/ui'
 
-export const ROLE_LABELS = { driver: 'Driver', vendor: 'Medicine vendor', caretaker: 'Nurse / caretaker', blood_bank: 'Blood bank', lab: 'Laboratory', hospital: 'Hospital' }
+export const ROLE_LABELS = { driver: 'Driver', medicine_delivery: 'Delivery rider', vendor: 'Medicine vendor', caretaker: 'Nurse / caretaker', blood_bank: 'Blood bank', lab: 'Laboratory', hospital: 'Hospital' }
 export const STATUS = {
   draft: ['Signing up', 'gray'],
   pending: ['Waiting for review', 'amber'],
@@ -39,6 +39,17 @@ function profileRows(p) {
       ['Vehicle number', v.plate || '—'],
       ['Model / year', [v.model, v.year].filter(Boolean).join(' · ') || '—'],
       ['Equipment', join(v.equipment)],
+    ]
+  }
+  if (p.role === 'medicine_delivery') {
+    const v = d.vehicle || {}
+    return [
+      ['Date of birth', d.dob || '—'],
+      ['Email', d.email || '—'],
+      ['Languages', join(d.languages)],
+      ['Vehicle', v.kind ? v.kind.charAt(0).toUpperCase() + v.kind.slice(1) : '—'],
+      ['Vehicle number', v.plate || '—'],
+      ['Model / year', [v.model, v.year].filter(Boolean).join(' · ') || '—'],
     ]
   }
   if (p.role === 'vendor') {

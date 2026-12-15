@@ -5,7 +5,7 @@ import { useList } from '../../hooks/useList'
 import { DataTable, SearchBox } from '../../components/common/DataTable'
 import { Alert, Badge, Btn, Field, Modal, PageHeader, formatDateTime } from '../../components/common/ui'
 
-const ROLE_LABELS = { customer: 'Customer', driver: 'Driver', vendor: 'Vendor', caretaker: 'Caretaker', lab: 'Lab', blood_bank: 'Blood bank' }
+const ROLE_LABELS = { customer: 'Customer', driver: 'Driver', medicine_delivery: 'Delivery rider', vendor: 'Vendor', caretaker: 'Caretaker', lab: 'Lab', blood_bank: 'Blood bank' }
 
 const formatPhone = (phone) => phone.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2')
 

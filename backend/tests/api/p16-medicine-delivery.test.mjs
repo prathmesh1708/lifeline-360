@@ -289,5 +289,31 @@ r = await A('GET', '/partners?role=medicine_delivery')
 ok('admin lists delivery riders', (r.b.data || []).length >= 3 && r.b.data.every((p) => p.role === 'medicine_delivery'), r.b.data?.length)
 for (const t of [rider, rider2, rider3]) await offline(t)
 
+/* ------------------------------------------------- admin access and the approval notice */
+
+// Staff who look after drivers see riders too (no separate permission to grant).
+await adminLogin()
+r = await A('POST', '/roles', { name: 'Fleet Desk P16', description: 'Drivers only', permissions: ['dashboard.view', 'drivers.view', 'drivers.write'] })
+const fleetRole = r.b.data?.id
+r = await A('POST', '/staff', { name: 'Fleet Desk', email: `fleet.p16.${Date.now()}@lifeline.test`, password: 'Fleet@123456789', role: fleetRole })
+ok('a drivers-only staff login is created', r.s === 201, r.b)
+const staffJar = {}
+const S = async (m, p, b) => {
+  const res = await fetch(B + '/admin' + p, { method: m, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', Cookie: Object.entries(staffJar).map(([k, v]) => `${k}=${v}`).join('; ') }, body: b ? JSON.stringify(b) : undefined })
+  for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); staffJar[kv.slice(0, i)] = kv.slice(i + 1) }
+  const t = await res.text(); let body; try { body = JSON.parse(t) } catch { body = t } return { s: res.status, b: body }
+}
+await S('POST', '/auth/login', { email: r.b.data?.email, password: 'Fleet@123456789' })
+r = await S('GET', '/partners?role=medicine_delivery')
+ok('staff with drivers.view see the delivery riders', r.s === 200 && (r.b.data || []).length >= 3, r.s === 200 ? r.b.data?.length : r.b)
+
+// A rider's review notice reaches the Driver app they use, not the Partner app.
+await adminLogin()
+const pendingRow = ((await A('GET', '/partners?role=medicine_delivery&status=pending')).b.data || []).find((p) => p.displayName === 'Pending Rider')
+r = await A('POST', `/partners/${pendingRow?.id}/review`, { decision: 'reject', reason: 'Aadhaar photo is blurred' })
+ok('admin can send a rider back for changes', r.s === 200, r.b)
+r = await j('GET', '/me/notifications', null, T(riderPending))
+ok('the rider is told in the Driver app', (r.b.data || []).some((n) => /Aadhaar photo is blurred/.test(n.body || '')), r.b.data)
+
 console.log(`\n${fails ? '❌' : '✅'} p16: ${fails} failure(s)`)
 process.exit(fails ? 1 : 0)

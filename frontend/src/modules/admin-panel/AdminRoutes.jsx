@@ -95,6 +95,7 @@ export default function AdminRoutes() {
           <Route path="blood-banks" element={<Can permission="bloodBanks.view"><BloodBanksPage /></Can>} />
           <Route path="hospitals-partners" element={<Can permission="hospitals.view"><HospitalPartnersPage /></Can>} />
           <Route path="drivers" element={<Can permission="drivers.view"><PartnersPage key="driver" role="driver" title="Drivers & fleet" description="Ambulance drivers and their vehicles. Open one to see documents, or to suspend or reinstate." /></Can>} />
+          <Route path="delivery-riders" element={<Can permission="drivers.view"><PartnersPage key="medicine_delivery" role="medicine_delivery" title="Delivery riders" description="Riders who deliver medicines from partner pharmacies. Open one to review documents, or to suspend or reinstate." /></Can>} />
           <Route path="vendors" element={<Can permission="vendors.view"><PartnersPage key="vendor" role="vendor" title="Medicine vendors" description="Pharmacies selling through Lifeline 360." /></Can>} />
           <Route path="caretakers" element={<Can permission="caretakers.view"><PartnersPage key="caretaker" role="caretaker" title="Nurses & caretakers" description="Home nursing and caretaker partners." /></Can>} />
           {PLACEHOLDER_SECTIONS.map((section) => (

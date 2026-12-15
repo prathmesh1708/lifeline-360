@@ -9,13 +9,84 @@ export const MED_STATUS = {
   new: ['Waiting for pharmacy', 'amber'],
   quote_sent: ['Waiting for customer', 'amber'],
   packing: ['Packing', 'blue'],
-  ready: ['Out for delivery', 'blue'],
+  ready: ['Packed · going out', 'blue'],
+  picked_up: ['With the rider', 'blue'],
   delivered: ['Delivered', 'green'],
   cancelled: ['Cancelled', 'gray'],
   no_vendor: ['No pharmacy found', 'red'],
 }
 export const MedStatus = ({ status }) => <Badge tone={MED_STATUS[status]?.[1]}>{MED_STATUS[status]?.[0] ?? status}</Badge>
-const ACTIVE = ['searching', 'new', 'quote_sent', 'packing', 'ready', 'no_vendor']
+const ACTIVE = ['searching', 'new', 'quote_sent', 'packing', 'ready', 'picked_up', 'no_vendor']
+/** The Lifeline rider's delivery (models/bookings/MedicineDelivery.js). */
+const DELIVERY_STATUS = {
+  searching: ['Looking for a rider', 'amber'],
+  offered: ['Offered to a rider', 'amber'],
+  assigned: ['Rider going to the pharmacy', 'blue'],
+  picked_up: ['Rider has the order', 'blue'],
+  delivered: ['Delivered by the rider', 'green'],
+  no_rider: ['No rider available', 'red'],
+  cancelled: ['Called off', 'gray'],
+}
+const RIDER_RESPONSE = { accepted: 'Accepted', declined: 'Declined', timeout: 'Didn’t answer', withdrawn: 'Went offline' }
+
+/** Who carried the order: the rider, the times, and every rider asked. */
+function DeliverySection({ order: o }) {
+  const d = o.delivery
+  if (!d || typeof d !== 'object') {
+    return (
+      <section>
+        <h3 className="mb-2 font-semibold text-ink-900">Delivery</h3>
+        <p className="text-ink-500">{o.status === 'delivered' ? 'Delivered by the pharmacy’s own staff.' : 'A rider is looked for once the pharmacy marks the order packed.'}</p>
+      </section>
+    )
+  }
+  const [label, tone] = DELIVERY_STATUS[d.status] || [d.status, 'gray']
+  const pharmacyDelivered = o.status === 'delivered' && d.status !== 'delivered'
+  const times = [
+    ['Riders asked from', d.times?.offeredAt],
+    ['Rider accepted', d.times?.assignedAt],
+    ['Picked up', d.times?.pickedUpAt],
+    ['Delivered', d.times?.deliveredAt],
+    ['No rider found', d.times?.noRiderAt],
+  ].filter(([, at]) => at)
+  return (
+    <section>
+      <h3 className="mb-2 flex items-center gap-2 font-semibold text-ink-900">
+        Delivery <span className="font-normal text-ink-500">{d.code}</span> <Badge tone={tone}>{label}</Badge>
+      </h3>
+      {d.riderSnapshot?.name ? (
+        <p className="mb-2 text-ink-900">
+          {d.riderSnapshot.name}
+          {d.riderSnapshot.vehicle || d.riderSnapshot.plate ? <span className="text-ink-500"> · {[d.riderSnapshot.vehicle, d.riderSnapshot.plate].filter(Boolean).join(' · ')}</span> : null}
+        </p>
+      ) : null}
+      {pharmacyDelivered && d.times?.noRiderAt ? <p className="mb-2 text-ink-700">No rider was available — the pharmacy delivered it.</p> : null}
+      {times.length ? (
+        <ul className="mb-3 space-y-1">
+          {times.map(([what, at]) => (
+            <li key={what} className="flex gap-3">
+              <span className="w-40 shrink-0 text-ink-500">{what}</span>
+              <span className="text-ink-900">{formatDateTime(at)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="mb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">Riders asked ({d.offers?.length || 0})</p>
+      {d.offers?.length ? (
+        <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200">
+          {d.offers.map((x, i) => (
+            <li key={i} className="flex justify-between gap-3 px-3 py-2">
+              <span>{x.rider?.name || 'Rider'}{x.distanceKm != null ? ` · ${x.distanceKm} km` : ''}</span>
+              <span className="text-ink-500">{RIDER_RESPONSE[x.response] || 'Waiting…'}{x.reason ? ` — ${x.reason}` : ''} · {formatDateTime(x.offeredAt)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-ink-500">Nobody was free nearby.</p>
+      )}
+    </section>
+  )
+}
 const OFFER_RESPONSE = { accepted: 'Accepted', rejected: 'Turned down', timeout: 'Didn’t answer', withdrawn: 'Withdrawn' }
 
 /** One medicine order: items (with the pharmacy's changes), money split, prescription, pharmacies asked and timeline. */
@@ -142,6 +213,8 @@ export default function MedicineOrderDetail({ id, onClose, onChanged }) {
               <p className="text-ink-500">Nobody yet.</p>
             )}
           </section>
+
+          <DeliverySection order={o} />
 
           <section>
             <h3 className="mb-2 font-semibold text-ink-900">Timeline</h3>

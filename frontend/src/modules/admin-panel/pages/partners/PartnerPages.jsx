@@ -17,6 +17,7 @@ const DOC_TYPE_OPTIONS = [...ROLE_OPTIONS, { value: 'customer', label: 'Customer
 const roleSummary = (p) => {
   const d = p.details || {}
   if (p.role === 'driver') return d.vehicle?.plate ? `${d.vehicle.type?.toUpperCase()} · ${d.vehicle.plate}` : '—'
+  if (p.role === 'medicine_delivery') return d.vehicle?.plate ? `${(d.vehicle.kind || 'bike').toUpperCase()} · ${d.vehicle.plate}` : '—'
   if (p.role === 'vendor') return d.ownerName ? `Owner: ${d.ownerName}` : '—'
   if (p.role === 'blood_bank') return d.licenceNo ? `Licence ${d.licenceNo}` : '—'
   if (p.role === 'hospital') return d.registrationNo ? `Reg. ${d.registrationNo}${d.ayushman?.hospitalCode ? ` · PM-JAY ${d.ayushman.hospitalCode}` : ''}` : '—'
