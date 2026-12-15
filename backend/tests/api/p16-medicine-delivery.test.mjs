@@ -146,5 +146,47 @@ ok('the settled online payment stands', r.b.data?.payment?.status === 'paid' && 
 r = await j('GET', '/delivery/jobs', null, T(rider3))
 ok('the rider earned the fee on an online order too', (await j('GET', '/partner/earnings', null, T(rider3))).b.data?.entries?.some((e) => e.amount === 30), 'no 30 entry')
 
+/* ------------------------------------------------- the customer follows the rider live */
+
+const sock = (token) => { const s = ioClient(ORIGIN, { path: '/api/socket.io', auth: { token }, transports: ['websocket'], forceNew: true }); return new Promise((res) => s.on('connect', () => res(s))) }
+/** An ack that never comes (no handler on the server) fails the assertion instead of hanging the suite. */
+const ackOf = (s, event, data) => s.timeout(3000).emitWithAck(event, data).catch(() => ({ ok: 'no-ack' }))
+await j('POST', '/delivery/status', { online: false }, T(rider3))
+await j('POST', '/delivery/status', { online: true }, T(rider))
+await j('POST', '/delivery/location', { lat: 28.633, lng: 77.218 }, T(rider))
+const o4 = await packedOrder()
+await j('POST', `/partner/vendor/orders/${o4.id}/ready`, null, T(v1))
+const off4 = await waitRiderOffer(rider, o4.code)
+const d4 = off4?.id
+await j('POST', `/delivery/offers/${d4}/accept`, {}, T(rider))
+await j('POST', `/delivery/jobs/${d4}/pickup`, null, T(rider))
+r = await j('GET', `/app/medicine/orders/${o4.id}`, null, T(cust))
+ok('the order tells the customer which delivery to follow', r.b.data?.deliveryId === d4, r.b.data?.deliveryId)
+const cs = await sock(cust), os = await sock(other), rs = await sock(rider)
+let ack = await ackOf(cs, 'delivery:watch', d4)
+ok('the customer may follow their own delivery', ack?.ok === true, ack)
+ack = await ackOf(os, 'delivery:watch', d4)
+ok('another customer may not follow it', ack?.ok === false, ack)
+ack = await ackOf(cs, 'delivery:watch', 'not-an-id')
+ok('a malformed id is refused', ack?.ok === false, ack)
+const next = () => new Promise((res) => { cs.once('rider:location', res); setTimeout(() => res(null), 3000) })
+let seen = next()
+await j('POST', '/delivery/location', { lat: 28.6322, lng: 77.2178 }, T(rider))
+let got = await seen
+ok('the rider’s position reaches the customer (app sends it over REST)', got?.lat === 28.6322, got)
+seen = next()
+ack = await ackOf(rs, 'driver:location', { lat: 28.6333, lng: 77.2188 })
+got = await seen
+ok('the rider’s position reaches the customer (app streams it over the socket)', ack?.ok === true && got?.lat === 28.6333, { ack, got })
+let leaked = null
+os.once('rider:location', (x) => { leaked = x })
+await j('POST', '/delivery/location', { lat: 28.6344, lng: 77.2199 }, T(rider))
+await sleep(500)
+ok('the other customer hears nothing', leaked === null, leaked)
+cs.close(); os.close(); rs.close()
+// close it so the rider is free for what follows
+const otp4 = (await j('GET', `/app/medicine/orders/${o4.id}`, null, T(cust))).b.data?.deliveryOtp
+r = await j('POST', `/delivery/jobs/${d4}/delivered`, { otp: otp4, cashCollected: true }, T(rider)); ok('tracked delivery closed', r.b.data?.status === 'delivered', r.b)
+
 console.log(`\n${fails ? '❌' : '✅'} p16: ${fails} failure(s)`)
 process.exit(fails ? 1 : 0)

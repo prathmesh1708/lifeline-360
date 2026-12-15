@@ -4,7 +4,10 @@ import app from './app.js'
 import { initSockets } from './sockets/index.js'
 import { recoverDispatch, updateLocation } from './services/dispatch.service.js'
 import { recoverMedicine } from './services/medicine.service.js'
-import { recoverDelivery } from './services/deliveryDispatch.service.js'
+import {
+  recoverDelivery,
+  updateRiderLocation,
+} from './services/deliveryDispatch.service.js'
 import { recoverNursing } from './services/nursing.service.js'
 import { startReminderJobs } from './services/notify.service.js'
 import { assertProductionConfig, env, reportConfigWarnings } from './config/env.js'
@@ -18,7 +21,10 @@ await connectDB()
 
 // HTTP + Socket.IO on the same port (live dispatch, tracking, admin board).
 const server = http.createServer(app)
-initSockets(server, { onDriverLocation: updateLocation })
+initSockets(server, {
+  onDriverLocation: updateLocation,
+  onRiderLocation: updateRiderLocation,
+})
 await recoverDispatch()
 await recoverMedicine()
 await recoverDelivery()

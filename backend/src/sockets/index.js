@@ -2,6 +2,7 @@ import { Server } from 'socket.io'
 import { env } from '../config/env.js'
 import AdminUser from '../models/auth/AdminUser.js'
 import AmbulanceBooking from '../models/bookings/AmbulanceBooking.js'
+import MedicineDelivery from '../models/bookings/MedicineDelivery.js'
 import { ADMIN_ACCESS_COOKIE, verifyAccessToken } from '../services/token.service.js'
 import { hasPermission, loadAccountForToken } from '../middleware/authMiddleware.js'
 
@@ -22,7 +23,7 @@ const cookieValue = (header = '', name) =>
     .map((c) => c.trim().split('='))
     .find(([k]) => k === name)?.[1]
 
-export function initSockets(httpServer, { onDriverLocation } = {}) {
+export function initSockets(httpServer, { onDriverLocation, onRiderLocation } = {}) {
   io = new Server(httpServer, {
     path: '/api/socket.io',
     cors: { origin: env.clientUrls, credentials: true },
@@ -70,6 +71,15 @@ export function initSockets(httpServer, { onDriverLocation } = {}) {
             .catch((err) => ack?.({ ok: false, error: err.message }))
         })
       }
+      // Medicine delivery riders use the same Driver app and the same event name;
+      // their position goes to their own presence and the delivery they carry.
+      if (d.roles.includes('medicine_delivery') && onRiderLocation) {
+        socket.on('driver:location', (loc, ack) => {
+          onRiderLocation(d.userId, loc)
+            .then(() => ack?.({ ok: true }))
+            .catch((err) => ack?.({ ok: false, error: err.message }))
+        })
+      }
     } else if (d.kind === 'admin' && d.canOps) {
       socket.join('ops')
     }
@@ -90,6 +100,23 @@ export function initSockets(httpServer, { onDriverLocation } = {}) {
       ack?.({ ok: allowed })
     })
     socket.on('booking:unwatch', (bookingId) => socket.leave(`booking:${bookingId}`))
+    // Follow one medicine delivery — only its customer, its rider, or ops admins.
+    socket.on('delivery:watch', async (deliveryId, ack) => {
+      if (typeof deliveryId !== 'string' || !/^[a-f\d]{24}$/i.test(deliveryId))
+        return ack?.({ ok: false })
+      let allowed = d.kind === 'admin' && d.canOps
+      if (!allowed && d.kind === 'user') {
+        allowed = Boolean(
+          await MedicineDelivery.exists({
+            _id: deliveryId,
+            $or: [{ customer: d.userId }, { rider: d.userId }],
+          })
+        )
+      }
+      if (allowed) socket.join(`delivery:${deliveryId}`)
+      ack?.({ ok: allowed })
+    })
+    socket.on('delivery:unwatch', (deliveryId) => socket.leave(`delivery:${deliveryId}`))
   })
 
   return io
