@@ -103,6 +103,8 @@ export function orderFromServer(o: ServerOrder): VendorOrder {
     completedAt: t(o.deliveredAt),
     rejectReason: o.status === 'cancelled' ? o.cancelReason || 'Cancelled' : o.status === 'searching' || o.status === 'no_vendor' ? 'Passed to another pharmacy' : undefined,
     serverCommission: o.totals.commission,
+    // What the pharmacy actually earns (a Lifeline rider's delivery fee is the rider's).
+    serverVendorShare: o.totals.vendorShare,
     serverCommissionPercent: o.totals.commissionPercent,
   };
 }
@@ -135,4 +137,14 @@ export function mergeCategories(local: Category[], server: { id: string; label: 
   const kept = local.filter((c) => server.some((s) => s.id === c.id));
   const added = server.filter((s) => !local.some((c) => c.id === s.id)).map((s) => ({ ...s, hidden: false }));
   return [...kept.map((c) => ({ ...c, label: server.find((s) => s.id === c.id)!.label })), ...added];
+}
+/**
+ * What the pharmacy earns on a delivered order. The server's figure wins: when
+ * a Lifeline rider delivered it, the delivery fee went to the rider, so the
+ * pharmacy earns the medicines less commission.
+ */
+export function vendorEarning(o: VendorOrder) {
+  if (o.serverVendorShare != null) return o.serverVendorShare;
+  const total = o.items.filter((i) => !i.unavailable).reduce((s, i) => s + i.price * i.qty, 0) + (o.deliveryFee || 0);
+  return total - (o.serverCommission ?? 0);
 }

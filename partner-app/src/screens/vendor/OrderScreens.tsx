@@ -13,6 +13,7 @@ import { currentLocation } from '../../api/caretaker';
 import { useKyc } from '../../store/useKyc';
 import { OrderStatusPill, ReasonSheet, RxPaper, TabHeader } from '../../components/partner';
 import { COMMISSION, REJECT_REASONS } from '../../data/seed';
+import { vendorEarning } from '../../api/vendor';
 
 export const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -434,7 +435,8 @@ export function OrderDetailScreen() {
             {order.status === 'completed' ? (
               <>
                 <InfoRow label={`Lifeline commission (${commissionPct}% of medicines)`} value={`− ${rupees(commission)}`} />
-                <InfoRow label="You earn" value={rupees(total - commission)} bold />
+                {order.rider ? <InfoRow label="Delivery fee (to the Lifeline rider)" value={`− ${rupees(order.deliveryFee)}`} /> : null}
+                <InfoRow label="You earn" value={rupees(vendorEarning(order))} bold />
               </>
             ) : null}
           </View>

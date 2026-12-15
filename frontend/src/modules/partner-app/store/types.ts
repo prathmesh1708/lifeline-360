@@ -161,6 +161,8 @@ export interface VendorOrder {
   /** Set by the server on delivery. */
   serverCommission?: number;
   serverCommissionPercent?: number;
+  /** What the pharmacy earns, from the server (excludes the delivery fee when a Lifeline rider delivered). */
+  serverVendorShare?: number;
 }
 
 /* --------------------------------------------------------- Caretaker */
