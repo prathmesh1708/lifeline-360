@@ -779,6 +779,11 @@ export async function settleOrder(
       { updatePipeline: true }
     )
   }
+  // Delivered by the pharmacy's own rider: call off any Lifeline rider search still running.
+  if (!byRider) {
+    const { cancelDeliveryFor } = await import('./deliveryDispatch.service.js')
+    await cancelDeliveryFor(o._id, { by: 'vendor', note: 'delivered by the pharmacy' })
+  }
   // The pharmacy is told its order arrived; today it hears nothing.
   push(
     'vendor.order_delivered',
@@ -904,6 +909,9 @@ export async function cancelOrder(orderId, { by, reason = '', customerId }) {
       code: 'STALE',
     })
   clearTimer(orderId)
+  // A rider looking for, or carrying, this order is stood down.
+  const { cancelDeliveryFor } = await import('./deliveryDispatch.service.js')
+  await cancelDeliveryFor(orderId, { by, note: reason || 'order cancelled' })
   const vendor = before.vendor || before.offer?.vendor
   if (vendor)
     emitToUser(String(vendor), 'vendor:order:gone', { id: String(orderId), reason })

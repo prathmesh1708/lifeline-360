@@ -188,5 +188,100 @@ cs.close(); os.close(); rs.close()
 const otp4 = (await j('GET', `/app/medicine/orders/${o4.id}`, null, T(cust))).b.data?.deliveryOtp
 r = await j('POST', `/delivery/jobs/${d4}/delivered`, { otp: otp4, cashCollected: true }, T(rider)); ok('tracked delivery closed', r.b.data?.status === 'delivered', r.b)
 
+/* ------------------------------------------------- the awkward cases */
+
+/** Declines whatever is on these riders' screens until none has an offer: clears out deliveries left by earlier steps. */
+const drain = async (toks) => {
+  for (let i = 0; i < 40; i++) {
+    let any = false
+    for (const tok of toks) {
+      const o = (await j('GET', '/delivery/state', null, T(tok))).b.data?.offer
+      if (o) { any = true; await j('POST', `/delivery/offers/${o.id}/decline`, { reason: 'clearing' }, T(tok)) }
+    }
+    if (!any) return
+    await sleep(250)
+  }
+}
+const online = async (tok) => { await j('POST', '/delivery/status', { online: true }, T(tok)); await j('POST', '/delivery/location', { lat: 28.633, lng: 77.218 }, T(tok)) }
+const offline = (tok) => j('POST', '/delivery/status', { online: false }, T(tok))
+const adminDelivery = async (orderId) => { await adminLogin(); return (await A('GET', `/bookings/medicine/${orderId}`)).b.data }
+
+// nobody available → the pharmacy still delivers
+for (const t of [rider, rider2, rider3]) await offline(t)
+const o5 = await packedOrder()
+r = await j('POST', `/partner/vendor/orders/${o5.id}/ready`, null, T(v1)); ok('ready with no rider online', r.b.data?.status === 'ready', r.b)
+await sleep(1500)
+let ad = await adminDelivery(o5.id)
+ok('the admin sees the delivery on the order', Boolean(ad?.delivery?.code), ad?.delivery)
+ok('the delivery records that no rider was found', ad?.delivery?.status === 'no_rider' && Boolean(ad.delivery.times?.noRiderAt), ad?.delivery)
+ok('the order is not stuck — still ready', ad?.status === 'ready', ad?.status)
+const otp5 = (await j('GET', `/app/medicine/orders/${o5.id}`, null, T(cust))).b.data.deliveryOtp
+r = await j('POST', `/partner/vendor/orders/${o5.id}/delivered`, { otp: otp5, cashCollected: true }, T(v1))
+ok('the pharmacy can still close it itself', r.b.data?.status === 'delivered', r.b)
+ad = await adminDelivery(o5.id)
+ok('the rider search is called off once the pharmacy delivers it', ad?.delivery?.status === 'cancelled', ad?.delivery?.status)
+await online(rider); await sleep(1000)
+r = await j('GET', '/delivery/state', null, T(rider))
+ok('a rider coming online is not offered an order already delivered', r.b.data?.offer?.orderCode !== o5.code, r.b.data?.offer)
+await drain([rider]); await offline(rider)
+
+// a rider coming online picks up a delivery nobody took
+const o6 = await packedOrder()
+await j('POST', `/partner/vendor/orders/${o6.id}/ready`, null, T(v1))
+await sleep(1200)
+await online(rider)
+const off6 = await waitRiderOffer(rider, o6.code)
+ok('a rider coming online is offered the waiting delivery', Boolean(off6), 'not re-offered')
+
+// going offline before pickup releases the delivery
+await j('POST', `/delivery/offers/${off6?.id}/accept`, {}, T(rider))
+r = await offline(rider)
+ok('a rider may go offline before pickup', r.s === 200, r.b)
+await sleep(800)
+ad = await adminDelivery(o6.id)
+ok('going offline releases the delivery', ['searching', 'offered', 'no_rider'].includes(ad?.delivery?.status) && !ad.delivery?.rider, ad?.delivery)
+r = await j('GET', '/delivery/state', null, T(rider)); ok('the rider is no longer locked', r.b.data?.job === null, r.b.data)
+// tidy: the pharmacy delivers it, so nothing is left waiting for the steps below
+const otp6 = (await j('GET', `/app/medicine/orders/${o6.id}`, null, T(cust))).b.data.deliveryOtp
+await j('POST', `/partner/vendor/orders/${o6.id}/delivered`, { otp: otp6, cashCollected: true }, T(v1))
+
+// one rider, one job at a time
+await online(rider); await drain([rider])
+const oA = await packedOrder(), oB = await packedOrder()
+await j('POST', `/partner/vendor/orders/${oA.id}/ready`, null, T(v1))
+await j('POST', `/partner/vendor/orders/${oB.id}/ready`, null, T(v1))
+await sleep(1500)
+const dA = (await adminDelivery(oA.id))?.delivery, dB = (await adminDelivery(oB.id))?.delivery
+ok('a rider with an offer on screen is not offered a second delivery', [dA, dB].filter((d) => d?.status === 'offered').length === 1, { a: dA?.status, b: dB?.status })
+await offline(rider)
+for (const o of [oA, oB]) { const otp = (await j('GET', `/app/medicine/orders/${o.id}`, null, T(cust))).b.data.deliveryOtp; await j('POST', `/partner/vendor/orders/${o.id}/delivered`, { otp, cashCollected: true }, T(v1)) }
+
+// a declined offer moves to the next rider
+await online(rider); await online(rider2); await drain([rider, rider2])
+const o7 = await packedOrder()
+await j('POST', `/partner/vendor/orders/${o7.id}/ready`, null, T(v1))
+const first = await waitAnyRiderOffer([['rider', rider], ['rider2', rider2]])
+ok('one of the two riders was offered it', first?.offer?.orderCode === o7.code, first?.offer)
+r = await j('POST', `/delivery/offers/${first?.offer?.id}/decline`, { reason: 'Too far' }, T(first?.tok)); ok('declined', r.s === 200, r.b)
+const secondTok = first?.who === 'rider' ? rider2 : rider
+ok('passed to the other rider', Boolean(await waitRiderOffer(secondTok, o7.code)), 'not passed on')
+
+// an admin cancels an order a rider is carrying
+await j('POST', `/delivery/offers/${(await j('GET', '/delivery/state', null, T(secondTok))).b.data?.offer?.id}/accept`, {}, T(secondTok))
+await adminLogin()
+r = await A('POST', `/bookings/medicine/${o7.id}/cancel`, { reason: 'Customer asked by phone' })
+ok('admin cancels an order a rider holds', r.b.data?.status === 'cancelled', r.b)
+ad = await adminDelivery(o7.id)
+ok('its delivery is cancelled too', ad?.delivery?.status === 'cancelled', ad?.delivery?.status)
+r = await j('GET', '/delivery/state', null, T(secondTok))
+ok('the rider is freed, not left driving to a cancelled order', r.b.data?.job === null, r.b.data)
+
+// the rider's own history, and the admin's list of riders
+r = await j('GET', '/delivery/jobs', null, T(rider3)); ok('a rider sees their finished deliveries', Array.isArray(r.b.data) && r.b.data.length >= 1, r.b)
+await adminLogin()
+r = await A('GET', '/partners?role=medicine_delivery')
+ok('admin lists delivery riders', (r.b.data || []).length >= 3 && r.b.data.every((p) => p.role === 'medicine_delivery'), r.b.data?.length)
+for (const t of [rider, rider2, rider3]) await offline(t)
+
 console.log(`\n${fails ? '❌' : '✅'} p16: ${fails} failure(s)`)
 process.exit(fails ? 1 : 0)

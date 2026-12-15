@@ -125,10 +125,31 @@ export async function startDelivery(order) {
 export async function offerToNextRider(deliveryId) {
   const d = await MedicineDelivery.findById(deliveryId)
   if (!d || !['searching', 'no_rider'].includes(d.status)) return
+  // The pharmacy may have delivered it itself, or it was cancelled: no rider is needed any more.
+  if (!(await MedicineOrder.exists({ _id: d.order, status: 'ready' }))) {
+    await cancelDeliveryFor(d.order, {
+      by: 'system',
+      note: 'order no longer waiting for a rider',
+    })
+    return
+  }
   const radiusKm = Number(await getSetting('ops.deliveryRadiusKm')) || 20
   const seconds = Number(await getSetting('ops.deliveryOfferSeconds')) || 45
   const asked = (d.offers || []).map((o) => o.rider)
-  const [next] = await riderCandidates(d.pickup?.location, radiusKm, asked)
+
+  // Reserve the nearest free rider so they can't hold two offers at once
+  // (the same rule ambulance dispatch follows with DriverPresence.busyWith).
+  let next = null
+  for (const candidate of await riderCandidates(d.pickup?.location, radiusKm, asked)) {
+    const reserved = await DeliveryRiderPresence.findOneAndUpdate(
+      { user: candidate.rider, online: true, busyWith: null },
+      { busyWith: d._id }
+    )
+    if (reserved) {
+      next = candidate
+      break
+    }
+  }
 
   if (!next) {
     const none = await MedicineDelivery.findOneAndUpdate(
@@ -169,7 +190,13 @@ export async function offerToNextRider(deliveryId) {
     },
     { returnDocument: 'after' }
   )
-  if (!offered) return
+  if (!offered) {
+    await DeliveryRiderPresence.updateOne(
+      { user: next.rider, busyWith: d._id },
+      { busyWith: null }
+    )
+    return
+  }
 
   const { deliveryOut } = await import('./delivery.view.js')
   await offered.populate('order', 'code')
@@ -227,8 +254,56 @@ export async function endRiderOffer(deliveryId, riderId, response, reason = '') 
     }
   )
   if (!d) return false
+  await DeliveryRiderPresence.updateOne(
+    { user: riderId, busyWith: d._id },
+    { busyWith: null }
+  )
+  if (response === 'timeout')
+    emitToUser(String(riderId), 'delivery:expired', { id: String(d._id) })
   await offerToNextRider(deliveryId)
   return true
+}
+
+/**
+ * The order no longer needs a Lifeline rider — the pharmacy delivered it
+ * itself, or it was cancelled. Calls off the search or the job, frees whoever
+ * was holding it, and tells them.
+ */
+export async function cancelDeliveryFor(orderId, { by = 'system', note = '' } = {}) {
+  const d = await MedicineDelivery.findOne({
+    order: orderId,
+    status: { $in: [...DELIVERY_ACTIVE, 'no_rider'] },
+  })
+  if (!d) return null
+  clearTimer(d._id)
+  const holder = d.rider || d.offer?.rider
+  const cancelled = await MedicineDelivery.findOneAndUpdate(
+    { _id: d._id, status: d.status },
+    {
+      status: 'cancelled',
+      $unset: { offer: 1 },
+      $push: { timeline: { status: 'cancelled', by, note } },
+    },
+    { returnDocument: 'after' }
+  )
+  if (!cancelled) return null
+  if (holder) {
+    await DeliveryRiderPresence.updateOne(
+      { user: holder, busyWith: d._id },
+      { busyWith: null }
+    )
+    emitToUser(String(holder), 'delivery:cancelled', {
+      id: String(d._id),
+      code: d.code,
+      reason: note,
+    })
+  }
+  emitToOps('ops:delivery', {
+    id: String(cancelled._id),
+    code: cancelled.code,
+    status: cancelled.status,
+  })
+  return cancelled
 }
 
 /* -------------------------------------------------------------- rider actions */
