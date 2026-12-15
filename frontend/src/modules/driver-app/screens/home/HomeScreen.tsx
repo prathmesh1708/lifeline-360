@@ -8,12 +8,19 @@ import T from '../../components/T';
 import { useDriverStore } from '../../store/DriverStore';
 import { rupees } from '../../utils/format';
 import { AvailabilityCard, D, MiniStat, ShiftCard, StandbyZoneCard } from './DashboardParts';
+import DeliveryHomeScreen from './DeliveryHomeScreen';
 
 /**
  * Driver dashboard (web). Enhanced layout over the same data and actions as the
  * mobile app's Home screen: everything comes from DriverStore.
  */
 export default function HomeScreen() {
+  const { isRider } = useDriverStore();
+  // Medicine delivery riders get their own home; ambulance drivers the dashboard below.
+  return isRider ? <DeliveryHomeScreen /> : <AmbulanceHomeScreen />;
+}
+
+function AmbulanceHomeScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { profile, isOnline, toggleOnline, todayStats, activeTrip, kyc } = useDriverStore();

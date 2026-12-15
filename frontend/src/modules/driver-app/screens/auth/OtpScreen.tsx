@@ -43,6 +43,11 @@ export default function OtpScreen() {
       else nav.reset({ index: 0, routes: [{ name: status.kycStatus !== 'approved' ? 'KycPending' : 'MainTabs' }] });
     } catch (e) {
       const err = e as ApiError;
+      // A number with no Driver-app login yet: ambulance or medicine delivery? The code stays valid.
+      if (err.code === 'ROLE_REQUIRED') {
+        nav.navigate('DriverKind', { phone, code });
+        return;
+      }
       setError(err.fieldErrors?.code || err.message);
       setCode('');
     } finally {

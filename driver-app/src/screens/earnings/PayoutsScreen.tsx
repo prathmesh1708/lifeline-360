@@ -16,7 +16,7 @@ const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-IN', 
 
 export default function PayoutsScreen() {
   const { bottom: safeBottom } = useSafeAreaInsets();
-  const { kyc, applyKyc } = useDriverStore();
+  const { kyc, applyKyc, isRider } = useDriverStore();
   const bank = kyc?.partner.bank;
   const [data, setData] = useState<Earnings | null>(null);
   const [editing, setEditing] = useState(!bank?.last4);
@@ -27,9 +27,9 @@ export default function PayoutsScreen() {
 
   const load = useCallback(async () => {
     try {
-      setData(await earningsApi.get('/driver'));
+      setData(await earningsApi.get(isRider ? '/partner' : '/driver'));
     } catch {}
-  }, []);
+  }, [isRider]);
   useFocusEffect(
     useCallback(() => {
       load();

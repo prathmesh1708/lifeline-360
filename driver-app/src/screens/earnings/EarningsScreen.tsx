@@ -17,19 +17,19 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'nume
 export default function EarningsScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { kyc } = useDriverStore();
+  const { kyc, isRider } = useDriverStore();
   const [data, setData] = useState<Earnings | null>(null);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setData(await earningsApi.get('/driver'));
+      setData(await earningsApi.get(isRider ? '/partner' : '/driver'));
       setError('');
     } catch (e) {
       setError(errorText(e));
     }
-  }, []);
+  }, [isRider]);
 
   useFocusEffect(
     useCallback(() => {

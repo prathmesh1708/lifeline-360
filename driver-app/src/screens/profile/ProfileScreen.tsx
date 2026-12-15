@@ -13,16 +13,19 @@ import {
   ChevronRight,
   Star,
   Award,
+  Bike,
 } from 'lucide-react-native';
 import { AppBar, Card, ListRow, Avatar, Button, Badge } from '../../components/ui';
 import T from '../../components/T';
 import { colors, radius } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
+import { vehicleKindLabel } from '../../api/delivery';
 
 export default function ProfileScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { profile, logout } = useDriverStore();
+  const { profile, logout, isRider, kyc } = useDriverStore();
+  const riderVehicle = kyc?.partner.details?.vehicle || {};
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out from the Driver Console?', [
@@ -80,10 +83,10 @@ export default function ProfileScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        {/* Ambulance specs card */}
+        {/* Vehicle card: the ambulance, or a rider's bike / scooter */}
         <Card
           style={{ marginBottom: 14 }}
-          onPress={() => nav.navigate('VehicleProfile')}>
+          onPress={isRider ? undefined : () => nav.navigate('VehicleProfile')}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View
@@ -95,18 +98,18 @@ export default function ProfileScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <Ambulance size={20} color={colors.teal} />
+                {isRider ? <Bike size={20} color={colors.teal} /> : <Ambulance size={20} color={colors.teal} />}
               </View>
               <View>
                 <T w="bold" size={15}>
-                  {profile.vehicleType} Ambulance
+                  {isRider ? `${vehicleKindLabel(riderVehicle.kind) || 'Two-wheeler'} · Medicine delivery` : `${profile.vehicleType} Ambulance`}
                 </T>
                 <T size={12} color={colors.muted}>
-                  {profile.vehiclePlate} · {profile.vehicleModel}
+                  {isRider ? `${riderVehicle.plate || ''} · ${riderVehicle.model || ''}` : `${profile.vehiclePlate} · ${profile.vehicleModel}`}
                 </T>
               </View>
             </View>
-            <ChevronRight size={18} color={colors.muted} />
+            {isRider ? null : <ChevronRight size={18} color={colors.muted} />}
           </View>
         </Card>
 
@@ -126,12 +129,14 @@ export default function ProfileScreen() {
             subtitle="Driving licence, RC, permit, and renewals"
             onPress={() => nav.navigate('DocumentList')}
           />
-          <ListRow
-            icon={<ShieldAlert size={18} color={colors.red} />}
-            title="SOS Dispatch Emergency"
-            subtitle="Direct line to Lifeline 360 Control Room"
-            onPress={() => nav.navigate('SosControl')}
-          />
+          {isRider ? null : (
+            <ListRow
+              icon={<ShieldAlert size={18} color={colors.red} />}
+              title="SOS Dispatch Emergency"
+              subtitle="Direct line to Lifeline 360 Control Room"
+              onPress={() => nav.navigate('SosControl')}
+            />
+          )}
           <ListRow
             icon={<Settings size={18} color={colors.ink} />}
             title="App Settings"

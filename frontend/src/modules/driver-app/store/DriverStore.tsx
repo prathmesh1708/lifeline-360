@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert } from '@/modules/app-kit/rn';
 import AsyncStorage from '@/modules/app-kit/native/async-storage';
-import { authApi, localPhone } from '../api/auth';
+import { authApi, localPhone, type DriverRole } from '../api/auth';
+import { deliveryApi } from '../api/delivery';
+import { DeliveryStoreProvider } from './DeliveryStore';
 import { loadSession, setSessionExpiredHandler } from '../api/client';
 import { initPush, stopPush } from '../api/push';
 import { isoToDmy, partnerApi, type PartnerState } from '../api/partner';
@@ -86,6 +88,8 @@ interface DriverSession {
   isLoggedIn: boolean;
   isOnboarded: boolean;
   kycStatus: 'pending' | 'approved';
+  /** Ambulance driver or medicine delivery rider. Unset in sessions saved before riders existed (= driver). */
+  role?: DriverRole | null;
 }
 
 interface ShiftState {
@@ -115,7 +119,10 @@ interface DriverStoreContextType {
     acceptanceRate: number;
   };
   loginPhone: (phone: string) => void;
-  verifyOtp: (phone: string, otp: string) => Promise<{ isOnboarded: boolean; kycStatus: 'pending' | 'approved'; state: PartnerState }>;
+  /** `role` answers ROLE_REQUIRED for a number with no Driver-app login yet. */
+  verifyOtp: (phone: string, otp: string, role?: DriverRole) => Promise<{ isOnboarded: boolean; kycStatus: 'pending' | 'approved'; state: PartnerState }>;
+  /** True for a medicine delivery rider (their console replaces the ambulance one). */
+  isRider: boolean;
   updateProfile: (details: Partial<DriverProfile>) => void;
   /** Server-side onboarding state (Phase 4): profile, document checklist, review status. */
   kyc: PartnerState | null;
@@ -139,7 +146,7 @@ interface DriverStoreContextType {
 const STORAGE_KEY = '@lifeline360_driver_store_v2';
 
 const IDLE_TRIP: ActiveTripState = { stage: 'IDLE', request: null, progress: 0, paymentCollected: false, patientRating: 5 };
-const FIRST_RUN_SESSION: DriverSession = { phone: '', isLoggedIn: false, isOnboarded: false, kycStatus: 'pending' };
+const FIRST_RUN_SESSION: DriverSession = { phone: '', isLoggedIn: false, isOnboarded: false, kycStatus: 'pending', role: null };
 const today = () => new Date().toDateString();
 const freshShift = (): ShiftState => ({ onlineSince: null, bankedMs: 0, day: today(), offered: 0, accepted: 0 });
 
@@ -250,7 +257,9 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
   }, [showTrip]);
 
   // Live connection while signed in and approved: offers arrive instantly.
-  const live = hydrated && session.isLoggedIn && session.kycStatus === 'approved';
+  // Medicine delivery riders get theirs from DeliveryStore instead.
+  const isRider = session.role === 'medicine_delivery';
+  const live = hydrated && session.isLoggedIn && session.kycStatus === 'approved' && !isRider;
   useEffect(() => {
     if (!live) return;
     connectLive({
@@ -327,7 +336,7 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
     const p = state.partner;
     const v = p.details?.vehicle || {};
     setKyc(state);
-    setSession((s) => ({ ...s, isOnboarded: p.status !== 'draft', kycStatus: p.status === 'approved' ? 'approved' : 'pending' }));
+    setSession((s) => ({ ...s, role: p.role === 'medicine_delivery' ? 'medicine_delivery' : 'driver', isOnboarded: p.status !== 'draft', kycStatus: p.status === 'approved' ? 'approved' : 'pending' }));
     setDocuments(
       state.documents.map((d) => ({
         id: d.type,
@@ -374,11 +383,11 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
   }, [hydrated, session.isLoggedIn]);
 
   /** Checks the code with the server, then signs in. Throws ApiError on a wrong/expired code. */
-  const verifyOtp = async (phone: string, otp: string) => {
-    const { user } = await authApi.verifyOtp(phone, otp);
-    const samePerson = session.phone === localPhone(user.phone);
-    // A different person on this phone starts fresh.
-    setSession((s) => (samePerson ? { ...s, isLoggedIn: true } : { ...FIRST_RUN_SESSION, phone: localPhone(user.phone), isLoggedIn: true }));
+  const verifyOtp = async (phone: string, otp: string, role?: DriverRole) => {
+    const { user } = await authApi.verifyOtp(phone, otp, role);
+    const samePerson = session.phone === localPhone(user.phone) && (session.role ?? 'driver') === user.role;
+    // A different person (or the same number's other login) on this phone starts fresh.
+    setSession((s) => (samePerson ? { ...s, isLoggedIn: true, role: user.role } : { ...FIRST_RUN_SESSION, phone: localPhone(user.phone), isLoggedIn: true, role: user.role }));
     setProfile((p) => ({ ...(samePerson ? p : INITIAL_DRIVER), phone: localPhone(user.phone), ...(user.name ? { name: user.name } : {}) }));
     if (!samePerson) setDocuments(INITIAL_DOCUMENTS);
     // Where to go next comes from the server (KYC is reviewed in the admin panel).
@@ -485,6 +494,7 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
 
   const logout = () => {
     if (isOnline) driverApi.setOnline(false).catch(() => {});
+    if (isRider) deliveryApi.setOnline(false).catch(() => {});
     disconnectLive();
     stopLocation();
     authApi.logout();
@@ -512,6 +522,7 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
     todayStats,
     loginPhone,
     verifyOtp,
+    isRider,
     updateProfile,
     kyc,
     refreshKyc,
@@ -526,7 +537,12 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
     logout,
   };
 
-  return <DriverContext.Provider value={value}>{children}</DriverContext.Provider>;
+  const riderActive = hydrated && session.isLoggedIn && session.kycStatus === 'approved' && isRider;
+  return (
+    <DriverContext.Provider value={value}>
+      <DeliveryStoreProvider active={riderActive}>{children}</DeliveryStoreProvider>
+    </DriverContext.Provider>
+  );
 }
 
 export function useDriverStore() {

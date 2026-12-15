@@ -22,7 +22,7 @@ export default function DocumentListScreen() {
   const { bottom: safeBottom } = useSafeAreaInsets();
   const nav = useNavigation<any>();
   const route = useRoute<any>();
-  const { kyc, refreshKyc, submitKyc } = useDriverStore();
+  const { kyc, refreshKyc, submitKyc, isRider } = useDriverStore();
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -62,7 +62,7 @@ export default function DocumentListScreen() {
           Mandatory Fleet Documents
         </T>
         <T size={13} color={colors.muted} style={{ marginBottom: 16 }}>
-          All documents must be verified before you can accept emergency trips.
+          {isRider ? 'All documents must be verified before you can take deliveries.' : 'All documents must be verified before you can accept emergency trips.'}
         </T>
 
         {status === 'rejected' && kyc?.partner.rejectionReason ? (

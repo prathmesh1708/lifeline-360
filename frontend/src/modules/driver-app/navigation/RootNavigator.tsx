@@ -3,20 +3,23 @@ import { StatusBar } from '@/modules/app-kit/rn';
 import LumaBar from '@/components/ui/futuristic-nav';
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@/modules/app-kit/navigation';
 import { useDriverStore } from '../store/DriverStore';
+import { useDeliveryStore } from '../store/DeliveryStore';
 import { createNativeStackNavigator } from '@/modules/app-kit/navigation';
 import { BottomTabBarProps, createBottomTabNavigator } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
-import { House, Ambulance, Wallet, User } from 'lucide-react';
+import { House, Ambulance, Wallet, User, Package } from 'lucide-react';
 import { colors } from '../theme';
 
 // Auth screens
 import SplashScreen from '../screens/auth/SplashScreen';
 import PhoneLoginScreen from '../screens/auth/PhoneLoginScreen';
 import OtpScreen from '../screens/auth/OtpScreen';
+import DriverKindScreen from '../screens/auth/DriverKindScreen';
 
 // KYC screens
 import DriverDetailsScreen from '../screens/kyc/DriverDetailsScreen';
 import VehicleDetailsScreen from '../screens/kyc/VehicleDetailsScreen';
+import RiderVehicleScreen from '../screens/kyc/RiderVehicleScreen';
 import DocumentListScreen from '../screens/kyc/DocumentListScreen';
 import DocumentUploadScreen from '../screens/kyc/DocumentUploadScreen';
 import KycPendingScreen from '../screens/kyc/KycPendingScreen';
@@ -40,11 +43,15 @@ import SettingsScreen from '../screens/profile/SettingsScreen';
 import SosControlScreen from '../screens/profile/SosControlScreen';
 import MaskedCallModal from '../screens/profile/MaskedCallModal';
 
+// Medicine delivery riders
+import IncomingDeliveryModal from '../screens/delivery/IncomingDeliveryModal';
+import ActiveDeliveryScreen from '../screens/delivery/ActiveDeliveryScreen';
+
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef<any>();
 
 /** Screens drawn on the navy background get light status-bar icons; everything else dark. */
-const DARK_SCREENS = new Set(['Splash', 'IncomingRequest', 'ActiveTrip', 'MaskedCall']);
+const DARK_SCREENS = new Set(['Splash', 'IncomingRequest', 'IncomingDelivery', 'ActiveTrip', 'MaskedCall']);
 function syncStatusBar() {
   const name = navigationRef.getCurrentRoute()?.name;
   StatusBar.setBarStyle(name && DARK_SCREENS.has(name) ? 'light-content' : 'dark-content', true);
@@ -59,6 +66,17 @@ function RequestWatcher() {
   }, [incomingRequest]);
   return null;
 }
+/** Opens the incoming-delivery screen from anywhere in the app when a medicine delivery is offered. */
+function DeliveryWatcher() {
+  const { offer } = useDeliveryStore();
+  React.useEffect(() => {
+    if (!offer || !navigationRef.isReady()) return;
+    if (navigationRef.getCurrentRoute()?.name !== 'IncomingDelivery') navigationRef.navigate('IncomingDelivery');
+    // A new offer is a new id; the same offer re-read by polling must not reopen the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offer?.id]);
+  return null;
+}
 const Tab = createBottomTabNavigator();
 
 const TABS = [
@@ -68,9 +86,16 @@ const TABS = [
   { name: 'Profile', label: 'Profile', Icon: User, component: ProfileScreen },
 ];
 
+/** Riders see their deliveries where ambulance drivers see trips. */
+const tabFor = (name: string, isRider: boolean) => {
+  const t = TABS.find((x) => x.name === name)!;
+  return isRider && t.name === 'Trips' ? { ...t, label: 'Deliveries', Icon: Package } : t;
+};
+
 /** Web: glassy floating pill (LumaBar) with a glow behind the active tab. Same tabs and behaviour as the app. */
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { isRider } = useDriverStore();
   return (
     <LumaBar
       placement="inline"
@@ -83,7 +108,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
       inactiveColor="#64748B"
       hoverColor="#0F8B83"
       items={state.routes.map((r, i) => {
-        const tab = TABS.find((t) => t.name === r.name)!;
+        const tab = tabFor(r.name, isRider);
         const focused = state.index === i;
         return { key: r.key, label: tab.label, icon: <tab.Icon size={22} strokeWidth={focused ? 2.2 : 1.8} /> };
       })}
@@ -111,7 +136,7 @@ function MainTabs() {
 /** Web: the app lives at /driver; every screen gets a URL (sign-in, KYC steps and live alerts are never reopened from a link). */
 const LINKING = {
   basePath: '/driver',
-  skip: ['Splash', 'PhoneLogin', 'OtpVerification', 'DriverDetails', 'VehicleDetails', 'DocumentList', 'DocumentUpload', 'KycPending', 'WelcomeApproved', 'IncomingRequest', 'DeclineSheet', 'TripComplete', 'MaskedCall', 'ActiveTrip'],
+  skip: ['Splash', 'PhoneLogin', 'OtpVerification', 'DriverKind', 'DriverDetails', 'VehicleDetails', 'RiderVehicle', 'DocumentList', 'DocumentUpload', 'KycPending', 'WelcomeApproved', 'IncomingRequest', 'IncomingDelivery', 'DeclineSheet', 'TripComplete', 'MaskedCall', 'ActiveTrip', 'ActiveDelivery'],
 };
 const TAB_GROUPS = { MainTabs: TABS.map((t) => t.name) };
 
@@ -142,6 +167,7 @@ export default function RootNavigator() {
     <NavigationContainer ref={navigationRef} theme={theme} onReady={syncStatusBar} onStateChange={syncStatusBar} linking={LINKING}>
       <DriverAuthWatcher />
       <RequestWatcher />
+      <DeliveryWatcher />
       <Stack.Navigator
         screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
         initialRouteName="Splash"
@@ -150,10 +176,12 @@ export default function RootNavigator() {
         <Stack.Screen name="Splash" component={SplashScreen} options={{ animation: 'fade' }} />
         <Stack.Screen name="PhoneLogin" component={PhoneLoginScreen} options={{ animation: 'fade' }} />
         <Stack.Screen name="OtpVerification" component={OtpScreen} />
+        <Stack.Screen name="DriverKind" component={DriverKindScreen} />
 
         {/* KYC Stack */}
         <Stack.Screen name="DriverDetails" component={DriverDetailsScreen} />
         <Stack.Screen name="VehicleDetails" component={VehicleDetailsScreen} />
+        <Stack.Screen name="RiderVehicle" component={RiderVehicleScreen} />
         <Stack.Screen name="DocumentList" component={DocumentListScreen} />
         <Stack.Screen name="DocumentUpload" component={DocumentUploadScreen} />
         <Stack.Screen name="KycPending" component={KycPendingScreen} />
@@ -169,6 +197,14 @@ export default function RootNavigator() {
         <Stack.Screen name="VehicleProfile" component={VehicleProfileScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="SosControl" component={SosControlScreen} />
+
+        {/* Medicine delivery riders */}
+        <Stack.Screen name="ActiveDelivery" component={ActiveDeliveryScreen} options={{ animation: 'fade' }} />
+        <Stack.Screen
+          name="IncomingDelivery"
+          component={IncomingDeliveryModal}
+          options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }}
+        />
 
         {/* Priority Modals */}
         <Stack.Screen

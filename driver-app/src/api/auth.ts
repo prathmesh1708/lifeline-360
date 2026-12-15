@@ -2,6 +2,9 @@ import { api, loadSession, saveSession } from './client';
 import { currentPushToken, stopPush } from './push';
 import { CLIENT_APP } from './config';
 
+/** The Driver app's two logins. Each has its own account on the server. */
+export type DriverRole = 'driver' | 'medicine_delivery';
+
 export type ApiUser = {
   id: string;
   phone: string; // +91XXXXXXXXXX
@@ -11,6 +14,8 @@ export type ApiUser = {
   dob: string; // YYYY-MM-DD
   bloodGroup: string;
   language: string;
+  /** Which Driver-app login this is: an ambulance driver or a medicine delivery rider. */
+  role: DriverRole;
   roles: string[];
   status: string;
   profileCompleted: boolean;
@@ -21,7 +26,12 @@ export const authApi = {
   sendOtp: (phone: string) =>
     api<{ data: { expiresIn: number; resendAfter: number } }>('POST', '/auth/otp/send', { phone, app: CLIENT_APP }, false),
 
-  async verifyOtp(phone: string, code: string, role?: 'vendor' | 'caretaker') {
+  /**
+   * A number with no Driver-app login yet gets ApiError code ROLE_REQUIRED: ask
+   * ambulance or medicine delivery, then call again with `role`. The code is
+   * still valid for that second call.
+   */
+  async verifyOtp(phone: string, code: string, role?: DriverRole) {
     const res = await api<{ data: { accessToken: string; refreshToken: string; isNewUser: boolean; user: ApiUser } }>(
       'POST',
       '/auth/otp/verify',

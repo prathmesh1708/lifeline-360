@@ -8,8 +8,15 @@ import T from '../../components/T';
 import { colors, radius } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
 import { rupees } from '../../utils/format';
+import DeliveriesListScreen from '../delivery/DeliveriesListScreen';
 
+/** Medicine delivery riders see their deliveries here; ambulance drivers their trips. */
 export default function TripsListScreen() {
+  const { isRider } = useDriverStore();
+  return isRider ? <DeliveriesListScreen /> : <AmbulanceTripsListScreen />;
+}
+
+function AmbulanceTripsListScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { trips } = useDriverStore();

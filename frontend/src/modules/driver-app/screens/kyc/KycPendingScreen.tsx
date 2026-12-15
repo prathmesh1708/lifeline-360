@@ -14,7 +14,7 @@ const POLL_MS = 30000;
 export default function KycPendingScreen() {
   const { bottom: safeBottom } = useSafeAreaInsets();
   const nav = useNavigation<any>();
-  const { kyc, refreshKyc } = useDriverStore();
+  const { kyc, refreshKyc, isRider } = useDriverStore();
   const [refreshing, setRefreshing] = useState(false);
   const status = kyc?.partner.status;
 
@@ -79,7 +79,7 @@ export default function KycPendingScreen() {
             <T size={12} color={colors.muted} lh={18}>
               1. The fleet team checks each document.{'\n'}
               2. If anything needs fixing, you will see it here.{'\n'}
-              3. Once approved, you can go online and receive emergency trips.
+              {isRider ? '3. Once approved, you can go online and receive medicine deliveries.' : '3. Once approved, you can go online and receive emergency trips.'}
             </T>
           </Card>
         ) : null}

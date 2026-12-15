@@ -152,9 +152,10 @@ export function connectLive(handlers: Record<string, (data: any) => void>) {
   }
   for (const [event, fn] of Object.entries(handlers)) socket.on(event, fn);
   // An expired token is refused at connect; refresh it through any API call, then retry.
+  // /auth/me works for both Driver-app logins (ambulance and medicine delivery).
   socket.on('connect_error', () => {
     loadSession()
-      .then((s) => (s ? driverApi.state() : null))
+      .then((s) => (s ? api('GET', '/auth/me') : null))
       .catch(() => {});
   });
   return socket;
@@ -170,6 +171,13 @@ export function disconnectLive() {
 
 let watchId: number | null = null;
 let lastSent = 0;
+
+type Loc = { lat: number; lng: number; heading?: number; accuracy?: number };
+/** Where a GPS fix goes when the socket is down. Riders post to /delivery/location instead. */
+let sendOverRest: (loc: Loc) => Promise<unknown> = (loc) => driverApi.sendLocation(loc);
+export function setLocationSender(fn: (loc: Loc) => Promise<unknown>) {
+  sendOverRest = fn;
+}
 
 async function askLocationPermission() {
   if (Platform.OS !== 'android') return true;
@@ -201,7 +209,7 @@ const publishLocation = (pos: any) => {
   lastSent = Date.now();
   const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude, heading: pos.coords.heading ?? undefined, accuracy: pos.coords.accuracy ?? undefined };
   if (socket?.connected) socket.emit('driver:location', loc);
-  else driverApi.sendLocation(loc).catch(() => {});
+  else sendOverRest(loc).catch(() => {});
 };
 
 /**

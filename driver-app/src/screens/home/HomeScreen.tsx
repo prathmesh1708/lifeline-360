@@ -22,8 +22,15 @@ import { OnlineToggle, StatTile } from '../../components/driver-ui';
 import { colors, radius, shadow } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
 import { rupees } from '../../utils/format';
+import DeliveryHomeScreen from './DeliveryHomeScreen';
 
+/** Medicine delivery riders get their own home; ambulance drivers this one. */
 export default function HomeScreen() {
+  const { isRider } = useDriverStore();
+  return isRider ? <DeliveryHomeScreen /> : <AmbulanceHomeScreen />;
+}
+
+function AmbulanceHomeScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const {

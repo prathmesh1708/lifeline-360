@@ -14,7 +14,7 @@ export default function DriverDetailsScreen() {
   const { bottom: safeBottom } = useSafeAreaInsets();
   const nav = useNavigation<any>();
   const route = useRoute<any>();
-  const { profile, kyc, applyKyc, logout } = useDriverStore();
+  const { profile, kyc, applyKyc, logout, isRider } = useDriverStore();
   // Step 1 is opened with reset() after sign-in, so there is no screen to go back to: Back signs out and returns to login.
   const signOut = () => {
     logout();
@@ -27,6 +27,7 @@ export default function DriverDetailsScreen() {
   const [exp, setExp] = useState(String(p?.details?.experienceYears ?? profile.experienceYears ?? ''));
   const [city, setCity] = useState(p?.city || '');
   const [area, setArea] = useState(p?.area || '');
+  const [dob, setDob] = useState<string>(p?.details?.dob || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,10 +42,13 @@ export default function DriverDetailsScreen() {
           displayName: name.trim(),
           city: city.trim(),
           area: area.trim(),
-          details: { ...(p?.details || {}), email: email.trim(), experienceYears: Number(exp) || 0 },
+          // Riders: date of birth instead of ambulance experience.
+          details: isRider
+            ? { ...(p?.details || {}), email: email.trim(), dob: dob.trim() }
+            : { ...(p?.details || {}), email: email.trim(), experienceYears: Number(exp) || 0 },
         }),
       );
-      nav.navigate('VehicleDetails');
+      nav.navigate(isRider ? 'RiderVehicle' : 'VehicleDetails');
     } catch (e) {
       const err = e as ApiError;
       setErrors(err.fieldErrors || {});
@@ -68,7 +72,18 @@ export default function DriverDetailsScreen() {
 
         <Field label="Full Legal Name" value={name} onChangeText={setName} error={errors.displayName} autoCapitalize="words" />
         <Field label="Email Address (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" error={errors['details.email']} />
-        <Field label="Ambulance Driving Experience (Years)" value={exp} onChangeText={(t) => setExp(t.replace(/\D/g, ''))} keyboardType="numeric" error={errors['details.experienceYears']} />
+        {isRider ? (
+          <Field
+            label="Date of Birth (YYYY-MM-DD)"
+            value={dob}
+            onChangeText={(t) => setDob(t.replace(/[^\d-]/g, '').slice(0, 10))}
+            keyboardType="numbers-and-punctuation"
+            placeholder="1995-04-02"
+            error={errors['details.dob']}
+          />
+        ) : (
+          <Field label="Ambulance Driving Experience (Years)" value={exp} onChangeText={(t) => setExp(t.replace(/\D/g, ''))} keyboardType="numeric" error={errors['details.experienceYears']} />
+        )}
         <Field label="City / Base Station" value={city} onChangeText={setCity} error={errors.city} />
         <Field label="Area (optional)" value={area} onChangeText={setArea} error={errors.area} />
 
@@ -78,7 +93,7 @@ export default function DriverDetailsScreen() {
           </T>
         ) : null}
         <View style={{ height: 16 }} />
-        <Button title="Continue to Vehicle Details" loading={busy} onPress={handleNext} />
+        <Button title={isRider ? 'Continue to Bike Details' : 'Continue to Vehicle Details'} loading={busy} onPress={handleNext} />
       </ScrollView>
     </View>
   );

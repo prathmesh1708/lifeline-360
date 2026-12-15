@@ -15,7 +15,7 @@ export type Earnings = {
 };
 
 export const earningsApi = {
-  /** Driver app → /driver/earnings; Partner app → /partner/earnings. */
+  /** Ambulance drivers → /driver/earnings; delivery riders and the Partner app → /partner/earnings (same handler). */
   get: (base: '/driver' | '/partner' = '/driver') => api<{ data: Earnings }>('GET', `${base}/earnings`).then((r) => r.data),
 };
 

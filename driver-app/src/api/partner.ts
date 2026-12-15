@@ -37,7 +37,7 @@ export type ChecklistItem = {
 export type PartnerState = {
   partner: {
     id: string;
-    role: 'driver' | 'vendor' | 'caretaker';
+    role: 'driver' | 'medicine_delivery' | 'vendor' | 'caretaker';
     status: PartnerStatus;
     displayName: string;
     city: string;
