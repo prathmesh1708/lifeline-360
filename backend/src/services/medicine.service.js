@@ -122,12 +122,35 @@ export function orderOut(o, viewer = 'customer') {
       acceptBy: o.offer?.expiresAt ?? null,
       distanceKm: o.offers?.at?.(-1)?.distanceKm ?? null,
       cashCollected: o.cashCollected,
+      /**
+       * The Lifeline rider collecting this order, once one has taken it — hand
+       * the medicines to them. Null while riders are still being asked, or
+       * when the pharmacy delivers it itself.
+       */
+      rider:
+        o.delivery?.riderSnapshot?.name &&
+        ['assigned', 'picked_up', 'delivered'].includes(o.delivery.status)
+          ? {
+              name: o.delivery.riderSnapshot.name,
+              vehicle: o.delivery.riderSnapshot.vehicle,
+              plate: o.delivery.riderSnapshot.plate,
+            }
+          : null,
+      /** The rider has the medicines: nothing left for the counter to do. */
+      riderHasIt: ['picked_up', 'delivered'].includes(o.delivery?.status),
     }
   }
   return { ...(o.toObject?.() ?? o), id: o._id }
 }
 
-const vendorView = async (o) => orderOut(await o.populate('customer', 'name'), 'vendor')
+const vendorView = async (o) =>
+  orderOut(
+    await o.populate([
+      { path: 'customer', select: 'name' },
+      { path: 'delivery', select: 'status riderSnapshot' },
+    ]),
+    'vendor'
+  )
 
 async function notify(o, extraVars = {}) {
   bookingEvent('medicine', o, extraVars)

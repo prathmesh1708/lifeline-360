@@ -3,21 +3,41 @@ import MedicineOrder from '../../models/bookings/MedicineOrder.js'
 import VendorItem from '../../models/partners/VendorItem.js'
 import { Partner } from '../../models/partners/index.js'
 import { Medicine, MedicineCategory } from '../../models/catalog/index.js'
-import { acceptOrder, requoteOrder, endOffer, markDelivered, markReady, offerWaitingOrders, orderOut, rejectOrder } from '../../services/medicine.service.js'
+import {
+  acceptOrder,
+  requoteOrder,
+  endOffer,
+  markDelivered,
+  markReady,
+  offerWaitingOrders,
+  orderOut,
+  rejectOrder,
+} from '../../services/medicine.service.js'
 import { sendPrivateFile } from '../../services/partner.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { escapeRegex } from '../../utils/pagination.js'
 
 /** Vendor endpoints need an approved pharmacy. */
 async function vendor(req, { approved = true } = {}) {
-  if (req.user.role !== 'vendor') throw new ApiError(403, 'Pharmacies only', { code: 'NOT_VENDOR' })
+  if (req.user.role !== 'vendor')
+    throw new ApiError(403, 'Pharmacies only', { code: 'NOT_VENDOR' })
   const p = await Partner.findOne({ user: req.user._id, role: 'vendor' })
   if (!p) throw new ApiError(403, 'Finish signing up first', { code: 'NOT_VENDOR' })
-  if (approved && p.status !== 'approved') throw new ApiError(403, 'Your pharmacy must be verified first', { code: 'NOT_APPROVED' })
+  if (approved && p.status !== 'approved')
+    throw new ApiError(403, 'Your pharmacy must be verified first', {
+      code: 'NOT_APPROVED',
+    })
   return p
 }
 
-const view = async (o) => orderOut(await o.populate('customer', 'name'), 'vendor')
+const view = async (o) =>
+  orderOut(
+    await o.populate([
+      { path: 'customer', select: 'name' },
+      { path: 'delivery', select: 'status riderSnapshot' },
+    ]),
+    'vendor'
+  )
 
 /** GET /api/v1/partner/vendor/store */
 export async function getStore(req, res) {
@@ -31,8 +51,14 @@ export async function setStore(req, res) {
   p.storeOpen = req.body.open
   await p.save()
   if (!p.storeOpen) {
-    const waiting = await MedicineOrder.find({ status: 'new', 'offer.vendor': req.user._id }).select('_id').lean()
-    for (const o of waiting) await endOffer(o._id, req.user._id, 'rejected', 'store closed')
+    const waiting = await MedicineOrder.find({
+      status: 'new',
+      'offer.vendor': req.user._id,
+    })
+      .select('_id')
+      .lean()
+    for (const o of waiting)
+      await endOffer(o._id, req.user._id, 'rejected', 'store closed')
   } else {
     setImmediate(() => offerWaitingOrders().catch(console.error))
   }
@@ -60,10 +86,12 @@ const itemOut = (m, v) => ({
 })
 
 const MEDICINE_DETAILS = ['name', 'maker', 'pack', 'category', 'mrp', 'rx']
-const invalid = (fieldErrors) => ApiError.validation('Please correct the highlighted fields.', fieldErrors)
+const invalid = (fieldErrors) =>
+  ApiError.validation('Please correct the highlighted fields.', fieldErrors)
 
 async function assertCategory(code) {
-  if (!(await MedicineCategory.exists({ code, active: true }))) throw invalid({ category: 'Pick one of the Lifeline 360 categories' })
+  if (!(await MedicineCategory.exists({ code, active: true })))
+    throw invalid({ category: 'Pick one of the Lifeline 360 categories' })
 }
 
 /** GET /api/v1/partner/vendor/catalogue — the master catalogue with this pharmacy's price and stock. */
@@ -91,13 +119,29 @@ export async function catalogue(req, res) {
 export async function addMedicine(req, res) {
   const p = await vendor(req, { approved: false })
   const { price, stock, lowStockAt, inStock, ...details } = req.body
-  if (price > details.mrp) throw invalid({ price: `Can’t be more than the MRP (₹${details.mrp})` })
+  if (price > details.mrp)
+    throw invalid({ price: `Can’t be more than the MRP (₹${details.mrp})` })
   await assertCategory(details.category)
-  const same = await Medicine.findOne({ name: new RegExp(`^${escapeRegex(details.name)}$`, 'i'), pack: new RegExp(`^${escapeRegex(details.pack)}$`, 'i'), ...visibleTo(req.user._id) }).lean()
+  const same = await Medicine.findOne({
+    name: new RegExp(`^${escapeRegex(details.name)}$`, 'i'),
+    pack: new RegExp(`^${escapeRegex(details.pack)}$`, 'i'),
+    ...visibleTo(req.user._id),
+  }).lean()
   if (same) {
-    throw new ApiError(409, same.active ? `${same.name} is already in the catalogue. Search for it and set your price and stock.` : `You’ve already added ${same.name}. It’s waiting for approval.`, { code: 'ALREADY_IN_CATALOGUE' })
+    throw new ApiError(
+      409,
+      same.active
+        ? `${same.name} is already in the catalogue. Search for it and set your price and stock.`
+        : `You’ve already added ${same.name}. It’s waiting for approval.`,
+      { code: 'ALREADY_IN_CATALOGUE' }
+    )
   }
-  const slug = details.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'medicine'
+  const slug =
+    details.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 30) || 'medicine'
   const last = await Medicine.findOne().sort({ sortOrder: -1 }).select('sortOrder').lean()
   const med = await Medicine.create({
     ...details,
@@ -108,27 +152,47 @@ export async function addMedicine(req, res) {
     addedBy: req.user._id,
     addedByName: p.displayName,
   })
-  const item = await VendorItem.create({ vendor: req.user._id, medicine: med.code, price, stock, lowStockAt, inStock })
+  const item = await VendorItem.create({
+    vendor: req.user._id,
+    medicine: med.code,
+    price,
+    stock,
+    lowStockAt,
+    inStock,
+  })
   res.status(201).json({ success: true, data: itemOut(med, item) })
 }
 
 /** PUT /api/v1/partner/vendor/catalogue/:code  { price, stock, lowStockAt, inStock, ...details while waiting for approval } */
 export async function updateItem(req, res) {
   await vendor(req, { approved: false })
-  const med = await Medicine.findOne({ code: req.params.code, ...visibleTo(req.user._id) })
-  if (!med) throw new ApiError(404, 'This medicine is no longer in the Lifeline 360 catalogue.', { code: 'NOT_IN_CATALOGUE' })
+  const med = await Medicine.findOne({
+    code: req.params.code,
+    ...visibleTo(req.user._id),
+  })
+  if (!med)
+    throw new ApiError(404, 'This medicine is no longer in the Lifeline 360 catalogue.', {
+      code: 'NOT_IN_CATALOGUE',
+    })
   const { price, stock, lowStockAt, inStock, ...details } = req.body
   // A pharmacy can correct its own medicine until an admin approves it; live ones are edited by admins only.
   if (!med.active) {
-    if (details.category !== undefined && details.category !== med.category) await assertCategory(details.category)
-    for (const key of MEDICINE_DETAILS) if (details[key] !== undefined) med[key] = details[key]
+    if (details.category !== undefined && details.category !== med.category)
+      await assertCategory(details.category)
+    for (const key of MEDICINE_DETAILS)
+      if (details[key] !== undefined) med[key] = details[key]
   }
-  if (price > med.mrp) throw invalid({ price: `Can’t be more than the MRP (₹${med.mrp})` })
+  if (price > med.mrp)
+    throw invalid({ price: `Can’t be more than the MRP (₹${med.mrp})` })
   if (!med.active) {
     med.price = price
     await med.save()
   }
-  const item = await VendorItem.findOneAndUpdate({ vendor: req.user._id, medicine: med.code }, { price, stock, lowStockAt, inStock, vendor: req.user._id, medicine: med.code }, { upsert: true, returnDocument: 'after' })
+  const item = await VendorItem.findOneAndUpdate(
+    { vendor: req.user._id, medicine: med.code },
+    { price, stock, lowStockAt, inStock, vendor: req.user._id, medicine: med.code },
+    { upsert: true, returnDocument: 'after' }
+  )
   res.json({ success: true, data: itemOut(med, item) })
 }
 
@@ -136,21 +200,30 @@ export async function updateItem(req, res) {
 export async function orders(req, res) {
   await vendor(req)
   const me = req.user._id
-  const list = await MedicineOrder.find({ $or: [{ status: 'new', 'offer.vendor': me }, { vendor: me }] })
+  const list = await MedicineOrder.find({
+    $or: [{ status: 'new', 'offer.vendor': me }, { vendor: me }],
+  })
     .sort({ createdAt: -1 })
     .limit(100)
     .populate('customer', 'name')
+    .populate('delivery', 'status riderSnapshot')
   res.json({ success: true, data: list.map((o) => orderOut(o, 'vendor')) })
 }
 
 export async function accept(req, res) {
   await vendor(req)
-  res.json({ success: true, data: await view(await acceptOrder(req.user._id, req.params.id, req.body)) })
+  res.json({
+    success: true,
+    data: await view(await acceptOrder(req.user._id, req.params.id, req.body)),
+  })
 }
 /** POST /vendor/orders/:id/quote — changes found while packing go back to the customer. */
 export async function requote(req, res) {
   await vendor(req)
-  res.json({ success: true, data: await view(await requoteOrder(req.user._id, req.params.id, req.body)) })
+  res.json({
+    success: true,
+    data: await view(await requoteOrder(req.user._id, req.params.id, req.body)),
+  })
 }
 export async function reject(req, res) {
   await vendor(req)
@@ -159,17 +232,28 @@ export async function reject(req, res) {
 }
 export async function ready(req, res) {
   await vendor(req)
-  res.json({ success: true, data: await view(await markReady(req.user._id, req.params.id)) })
+  res.json({
+    success: true,
+    data: await view(await markReady(req.user._id, req.params.id)),
+  })
 }
 export async function delivered(req, res) {
   await vendor(req)
-  res.json({ success: true, data: await view(await markDelivered(req.user._id, req.params.id, req.body)) })
+  res.json({
+    success: true,
+    data: await view(await markDelivered(req.user._id, req.params.id, req.body)),
+  })
 }
 
 /** GET /api/v1/partner/vendor/orders/:id/prescription — only while the order is offered to or with this pharmacy. */
 export async function prescription(req, res) {
   await vendor(req)
-  const o = await MedicineOrder.findOne({ _id: req.params.id, $or: [{ 'offer.vendor': req.user._id }, { vendor: req.user._id }] }).select('prescription').lean()
+  const o = await MedicineOrder.findOne({
+    _id: req.params.id,
+    $or: [{ 'offer.vendor': req.user._id }, { vendor: req.user._id }],
+  })
+    .select('prescription')
+    .lean()
   if (!o?.prescription?.file) throw new ApiError(404, 'No prescription on this order')
   await sendPrivateFile(res, o.prescription.file)
 }

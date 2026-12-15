@@ -153,6 +153,8 @@ export interface VendorOrder {
   quoteSentAt?: number;
   readyAt?: number;
   rider?: Rider;
+  /** A Lifeline rider has collected it: the counter has nothing left to do. */
+  riderHasIt?: boolean;
   handoverOtp: string;
   completedAt?: number;
   rejectReason?: string;

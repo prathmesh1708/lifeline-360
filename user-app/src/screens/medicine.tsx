@@ -10,8 +10,9 @@ import { medCategories, medicines, medTint } from '../data/catalog';
 import { useStore } from '../store/AppStore';
 import { rupees } from '../utils/format';
 import { RadioDot } from '../components/ui';
-import { MEDICINE_STEP, clearPrescription, currentPrescription, medicineApi, pickPrescriptionPhoto, type Availability, type MedicineOrder, type RxRead } from '../api/medicine';
+import { MEDICINE_STEP, clearPrescription, currentPrescription, followDelivery, medicineApi, pickPrescriptionPhoto, type Availability, type MedicineOrder, type RiderPosition, type RxRead } from '../api/medicine';
 import { getUserSocket } from '../api/ambulance';
+import { LiveMap } from '../components/LiveMap';
 import { payForBooking } from '../api/payments';
 import { ApiError } from '../api/client';
 import { useCatalogVersion } from '../api/catalog';
@@ -612,7 +613,7 @@ function LiveOrderTracking({ navigation, route }: any) {
 
   const apply = useCallback(
     (next: MedicineOrder) => {
-      if (lastStatus.current && lastStatus.current !== next.status && ['quote_sent', 'ready', 'delivered', 'no_vendor'].includes(next.status)) {
+      if (lastStatus.current && lastStatus.current !== next.status && ['quote_sent', 'ready', 'picked_up', 'delivered', 'no_vendor'].includes(next.status)) {
         notify({ title: MEDICINE_STEP[next.status].title, text: `Order ${next.code}`, service: 'medicine' });
       }
       lastStatus.current = next.status;
@@ -654,6 +655,14 @@ function LiveOrderTracking({ navigation, route }: any) {
     };
   }, [id, load, apply]);
 
+  // While a Lifeline rider has the order, follow their position on the map.
+  const [riderAt, setRiderAt] = useState<RiderPosition | null>(null);
+  const followId = o?.deliveryId && o.rider && ['ready', 'picked_up'].includes(o.status) ? o.deliveryId : null;
+  useEffect(() => {
+    if (!followId) return;
+    return followDelivery(followId, setRiderAt);
+  }, [followId]);
+
   const act = async (fn: () => Promise<MedicineOrder | boolean>) => {
     setBusy(true);
     try {
@@ -689,7 +698,17 @@ function LiveOrderTracking({ navigation, route }: any) {
             <View style={{ flex: 1 }}>
               <T w="extrabold" size={20}>{step.title}</T>
               <T size={13} color={colors.ink2} style={{ marginTop: 4 }}>
-                {o.status === 'no_vendor' ? o.noVendorMessage || 'No nearby pharmacy has these medicines right now.' : o.status === 'cancelled' ? o.cancelReason || 'This order was cancelled.' : o.vendor?.name ? `${o.vendor.name}${o.vendor.area ? `, ${o.vendor.area}` : ''}` : 'Matching you with the nearest pharmacy'}
+                {o.status === 'no_vendor'
+                  ? o.noVendorMessage || 'No nearby pharmacy has these medicines right now.'
+                  : o.status === 'cancelled'
+                    ? o.cancelReason || 'This order was cancelled.'
+                    : o.rider && o.status === 'ready'
+                      ? `${o.rider.name} is collecting it from ${o.vendor?.name || 'the pharmacy'}`
+                      : o.rider && o.status === 'picked_up'
+                        ? `${o.rider.name} is bringing your medicines`
+                        : o.vendor?.name
+                          ? `${o.vendor.name}${o.vendor.area ? `, ${o.vendor.area}` : ''}`
+                          : 'Matching you with the nearest pharmacy'}
               </T>
             </View>
             <StatusBadge status={step.badge} />
@@ -708,6 +727,17 @@ function LiveOrderTracking({ navigation, route }: any) {
               <Button title="Decline" variant="ghost" disabled={busy} style={{ flex: 1 }} onPress={() => act(() => medicineApi.respondToQuote(o.id, false))} />
               <Button title={`Approve ${rupees(o.totals.total)}`} disabled={busy} style={{ flex: 1.4 }} onPress={() => act(() => medicineApi.respondToQuote(o.id, true))} />
             </View>
+          </Section>
+        ) : null}
+
+        {o.rider && ['ready', 'picked_up'].includes(o.status) ? (
+          <Section title="Your delivery partner">
+            <InfoRow label={o.rider.name} value={[o.rider.vehicle ? o.rider.vehicle.charAt(0).toUpperCase() + o.rider.vehicle.slice(1) : '', o.rider.plate].filter(Boolean).join(' · ')} bold />
+            <View style={{ height: 10 }} />
+            <LiveMap height={200} vehicle={riderAt} destination={o.address?.location ?? null} destinationLabel="You" />
+            <T size={12} color={colors.muted} style={{ marginTop: 6 }}>
+              {riderAt ? 'Live location of your delivery partner.' : 'Their location appears here once they are on the move.'}
+            </T>
           </Section>
         ) : null}
 

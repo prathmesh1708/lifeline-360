@@ -41,3 +41,24 @@ test('an order the pharmacy delivers itself has no rider', () => {
 test('the customer still sees the delivery code once a rider has picked it up', () => {
   assert.equal(orderOut(order(), 'customer').deliveryOtp, '4321')
 })
+test('the pharmacy sees which Lifeline rider is collecting its order', () => {
+  const out = orderOut(order({ status: 'ready', delivery: { _id: 'd1', status: 'assigned', riderSnapshot: { name: 'Ravi Kumar', vehicle: 'bike', plate: 'DL05RD0099' } } }), 'vendor')
+  assert.equal(out.rider.name, 'Ravi Kumar')
+  assert.equal(out.rider.plate, 'DL05RD0099')
+  assert.equal(out.riderHasIt, false)
+})
+
+test('the pharmacy is told once the rider has the medicines', () => {
+  const out = orderOut(order(), 'vendor')
+  assert.equal(out.riderHasIt, true)
+  assert.equal(out.status, 'picked_up')
+})
+
+test('while riders are only being asked, the pharmacy sees no rider', () => {
+  const out = orderOut(order({ status: 'ready', delivery: { _id: 'd1', status: 'offered', riderSnapshot: {} } }), 'vendor')
+  assert.equal(out.rider, null)
+})
+
+test('the pharmacy never sees the customer code, even with a rider on it', () => {
+  assert.equal(JSON.stringify(orderOut(order(), 'vendor')).includes('4321'), false)
+})

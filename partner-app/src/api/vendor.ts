@@ -12,7 +12,7 @@ type ServerItem = { medicine: string; name: string; pack: string; rx: boolean; q
 export type ServerOrder = {
   id: string;
   code: string;
-  status: 'searching' | 'new' | 'quote_sent' | 'packing' | 'ready' | 'delivered' | 'cancelled' | 'no_vendor';
+  status: 'searching' | 'new' | 'quote_sent' | 'packing' | 'ready' | 'picked_up' | 'delivered' | 'cancelled' | 'no_vendor';
   items: ServerItem[];
   needsPrescription: boolean;
   hasPrescription: boolean;
@@ -29,6 +29,10 @@ export type ServerOrder = {
   address: { line?: string; area?: string; city?: string; pincode?: string };
   acceptBy: string | null;
   distanceKm: number | null;
+  /** The Lifeline rider collecting it, once one has taken it (hand the order to them). Never a phone number. */
+  rider?: { name: string; vehicle?: string; plate?: string } | null;
+  /** The rider has collected the medicines. */
+  riderHasIt?: boolean;
 };
 
 export type ItemEdit = { medicine: string; unavailable?: boolean; price?: number; qty?: number; substitute?: string };
@@ -41,6 +45,7 @@ const STATUS: Record<ServerOrder['status'], OrderStatus> = {
   quote_sent: 'quote_sent',
   packing: 'packing',
   ready: 'ready',
+  picked_up: 'ready', // with the Lifeline rider, on the way to the customer
   delivered: 'completed',
   cancelled: 'rejected',
   no_vendor: 'rejected',
@@ -92,6 +97,9 @@ export function orderFromServer(o: ServerOrder): VendorOrder {
     quoteSentAt: t(o.quoteSentAt),
     readyAt: t(o.readyAt),
     handoverOtp: '', // checked by the server
+    // A Lifeline delivery rider (the existing rider card shows them; no phone is shared).
+    rider: o.rider ? { name: o.rider.name, phone: '', vehicle: [o.rider.vehicle ? o.rider.vehicle.charAt(0).toUpperCase() + o.rider.vehicle.slice(1) : '', o.rider.plate].filter(Boolean).join(' · ') } : undefined,
+    riderHasIt: Boolean(o.riderHasIt),
     completedAt: t(o.deliveredAt),
     rejectReason: o.status === 'cancelled' ? o.cancelReason || 'Cancelled' : o.status === 'searching' || o.status === 'no_vendor' ? 'Passed to another pharmacy' : undefined,
     serverCommission: o.totals.commission,

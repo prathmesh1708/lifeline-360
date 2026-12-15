@@ -3,7 +3,7 @@ import { launchCamera, launchImageLibrary, type Asset } from '@/modules/app-kit/
 import { ApiError, api, loadSession } from './client';
 import { API_URL } from './config';
 import { formFile } from '@/modules/app-kit/config';
-import type { LatLng } from './ambulance';
+import { getUserSocket, type LatLng } from './ambulance';
 
 /**
  * Medicine orders (/api/v1/app/medicine, Phase 7). The order goes to the
@@ -12,7 +12,7 @@ import type { LatLng } from './ambulance';
  * delivery person the 4-digit code shown in the app.
  */
 
-export type MedicineStatus = 'searching' | 'new' | 'quote_sent' | 'packing' | 'ready' | 'delivered' | 'cancelled' | 'no_vendor';
+export type MedicineStatus = 'searching' | 'new' | 'quote_sent' | 'packing' | 'ready' | 'picked_up' | 'delivered' | 'cancelled' | 'no_vendor';
 
 export type MedicineOrder = {
   id: string;
@@ -26,6 +26,11 @@ export type MedicineOrder = {
   payment: { status: 'due' | 'paid'; method?: 'online' | 'cash'; amount?: number } | null;
   vendor: { name?: string; area?: string } | null;
   deliveryOtp?: string;
+  address?: { label?: string; line: string; area?: string; city?: string; pincode?: string; location?: LatLng };
+  /** The Lifeline delivery partner carrying it, once one has taken it. Never a phone number. Null while the pharmacy delivers it itself. */
+  rider?: { name: string; vehicle?: string; plate?: string } | null;
+  /** The delivery to follow on the map (followDelivery). */
+  deliveryId?: string | null;
   cancelReason?: string;
   /** Set when no pharmacy could take the order: no_open_store | out_of_range | not_stocked | all_declined. */
   noVendorReason?: string;
@@ -118,8 +123,28 @@ export const MEDICINE_STEP: Record<MedicineStatus, { title: string; badge: strin
   new: { title: 'Waiting for the pharmacy', badge: 'Confirmed', step: 0 },
   quote_sent: { title: 'Please review the changes', badge: 'Action needed', step: 1 },
   packing: { title: 'Pharmacist verified · packing', badge: 'Preparing', step: 2 },
-  ready: { title: 'Out for delivery', badge: 'Out for delivery', step: 3 },
+  ready: { title: 'Packed · on its way soon', badge: 'Out for delivery', step: 3 },
+  picked_up: { title: 'On the way to you', badge: 'Out for delivery', step: 3 },
   delivered: { title: 'Delivered', badge: 'Delivered', step: 4 },
   cancelled: { title: 'Order cancelled', badge: 'Cancelled', step: -1 },
   no_vendor: { title: 'No pharmacy available', badge: 'Action needed', step: -1 },
 };
+
+export type RiderPosition = { lat: number; lng: number; heading?: number };
+
+/**
+ * Follows a Lifeline rider live (socket room `delivery:<id>`): their position
+ * arrives as they move. Re-joins after a reconnect. Returns a stop function.
+ */
+export function followDelivery(deliveryId: string, onRider: (p: RiderPosition) => void) {
+  const s = getUserSocket();
+  const watch = () => s.emit('delivery:watch', deliveryId);
+  s.on('connect', watch);
+  s.on('rider:location', onRider);
+  if (s.connected) watch();
+  return () => {
+    s.emit('delivery:unwatch', deliveryId);
+    s.off('connect', watch);
+    s.off('rider:location', onRider);
+  };
+}

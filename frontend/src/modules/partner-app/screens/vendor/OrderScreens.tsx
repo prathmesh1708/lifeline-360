@@ -451,7 +451,11 @@ export function OrderDetailScreen() {
                   {order.rider.name}
                 </T>
                 <T size={12} color={colors.muted}>
-                  {order.status === 'completed' ? `Picked up at ${formatTime(order.completedAt ?? now)}` : order.rider.vehicle}
+                  {order.status === 'completed'
+                    ? `Delivered at ${formatTime(order.completedAt ?? now)}`
+                    : order.riderHasIt
+                      ? `Picked up · on the way to the customer${order.rider.vehicle ? ` · ${order.rider.vehicle}` : ''}`
+                      : `Lifeline rider coming to collect${order.rider.vehicle ? ` · ${order.rider.vehicle}` : ''}`}
                 </T>
               </View>
             ) : (
@@ -508,7 +512,13 @@ export function OrderDetailScreen() {
           <Button title="Open packing checklist" icon={<ClipboardList size={18} color={colors.white} />} onPress={() => nav.navigate('Packing', { id: order.id })} style={{ flex: 1 }} />
         </BottomBar>
       ) : null}
-      {order.status === 'ready' ? (
+      {order.status === 'ready' && order.rider ? (
+        <BottomBar>
+          <T size={13} color={colors.ink2} style={{ flex: 1 }} lh={18}>
+            {order.riderHasIt ? `${order.rider.name} has the order and is delivering it.` : `Hand order ${order.code} to ${order.rider.name}. The customer gives them the delivery code.`}
+          </T>
+        </BottomBar>
+      ) : order.status === 'ready' ? (
         <BottomBar>
           <Button title="Mark delivered" onPress={() => nav.navigate('Handover', { id: order.id })} style={{ flex: 1 }} />
         </BottomBar>
