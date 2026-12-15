@@ -793,7 +793,8 @@ export async function settleOrder(
     gross: byRider ? o.totals.items : o.totals.total,
     percent,
     commission,
-    cashCollected: cash,
+    // Cash sits with whoever took it at the door: the rider, when a rider delivered.
+    cashCollected: cash && !byRider,
   })
   for (const it of o.items.filter((i) => !i.unavailable)) {
     await VendorItem.updateOne(

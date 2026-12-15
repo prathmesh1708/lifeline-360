@@ -435,7 +435,9 @@ export async function riderDelivered(riderId, deliveryId, { otp, cashCollected }
     gross: done.deliveryFee ?? 0,
     percent: 0,
     commission: 0,
+    // The rider holds the whole order total in cash, not just their fee.
     cashCollected: Boolean(settled.cashCollected),
+    cashAmount: settled.totals?.total ?? 0,
   })
   await DeliveryRiderPresence.updateOne({ user: riderId }, { busyWith: null })
   await notifyCustomer(done)

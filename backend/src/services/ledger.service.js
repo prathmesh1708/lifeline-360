@@ -6,7 +6,11 @@ const FALLBACK_PERCENT = 20
 
 /** Platform commission % for a service, using the partner's own rule if they have one. */
 export async function commissionPercent(service, partnerUserId) {
-  const rules = await CommissionRule.find({ service, active: true, partner: { $in: [partnerUserId || null, null] } }).lean()
+  const rules = await CommissionRule.find({
+    service,
+    active: true,
+    partner: { $in: [partnerUserId || null, null] },
+  }).lean()
   const own = rules.find((r) => r.partner && String(r.partner) === String(partnerUserId))
   const base = rules.find((r) => !r.partner)
   return (own ?? base)?.percent ?? FALLBACK_PERCENT
@@ -24,11 +28,54 @@ export function split(gross, percent) {
  *   − cash_collected (they already hold the full amount).
  * Safe to call twice — the unique index stops double entries.
  */
-export async function recordJobEarning({ user, role, service, bookingId, bookingCode, gross, percent, cashCollected, commission: fixedCommission }) {
+/**
+ * `cashAmount`: the cash the partner took at the door, when it isn't the job's
+ * gross — a delivery rider earns the delivery fee but holds the whole order
+ * total in cash. Defaults to `gross`.
+ */
+export async function recordJobEarning({
+  user,
+  role,
+  service,
+  bookingId,
+  bookingCode,
+  gross,
+  percent,
+  cashCollected,
+  cashAmount,
+  commission: fixedCommission,
+}) {
   // `commission` can be passed when it isn't a plain % of the whole (e.g. medicines: % of items only, delivery fee kept by the pharmacy).
-  const { commission, share } = fixedCommission != null ? { commission: fixedCommission, share: gross - fixedCommission } : split(gross, percent)
-  const entries = [{ user, role, kind: 'earning', amount: share, service, bookingId, bookingCode, gross, commission, commissionPercent: percent }]
-  if (cashCollected) entries.push({ user, role, kind: 'cash_collected', amount: -gross, service, bookingId, bookingCode, gross, note: 'Customer paid cash to the partner' })
+  const { commission, share } =
+    fixedCommission != null
+      ? { commission: fixedCommission, share: gross - fixedCommission }
+      : split(gross, percent)
+  const entries = [
+    {
+      user,
+      role,
+      kind: 'earning',
+      amount: share,
+      service,
+      bookingId,
+      bookingCode,
+      gross,
+      commission,
+      commissionPercent: percent,
+    },
+  ]
+  if (cashCollected)
+    entries.push({
+      user,
+      role,
+      kind: 'cash_collected',
+      amount: -(cashAmount ?? gross),
+      service,
+      bookingId,
+      bookingCode,
+      gross: cashAmount ?? gross,
+      note: 'Customer paid cash to the partner',
+    })
   try {
     await LedgerEntry.insertMany(entries, { ordered: false })
   } catch (err) {
@@ -39,7 +86,10 @@ export async function recordJobEarning({ user, role, service, bookingId, booking
 
 /** Current balance (positive = we owe the partner). */
 export async function balanceOf(userId) {
-  const [row] = await LedgerEntry.aggregate([{ $match: { user: new mongoose.Types.ObjectId(String(userId)) } }, { $group: { _id: null, total: { $sum: '$amount' } } }])
+  const [row] = await LedgerEntry.aggregate([
+    { $match: { user: new mongoose.Types.ObjectId(String(userId)) } },
+    { $group: { _id: null, total: { $sum: '$amount' } } },
+  ])
   return row?.total ?? 0
 }
 
@@ -53,8 +103,20 @@ export async function balancesByUser(match = {}) {
         role: { $first: '$role' },
         balance: { $sum: '$amount' },
         earned: { $sum: { $cond: [{ $eq: ['$kind', 'earning'] }, '$amount', 0] } },
-        paidOut: { $sum: { $cond: [{ $eq: ['$kind', 'payout'] }, { $multiply: ['$amount', -1] }, 0] } },
-        cash: { $sum: { $cond: [{ $eq: ['$kind', 'cash_collected'] }, { $multiply: ['$amount', -1] }, 0] } },
+        paidOut: {
+          $sum: {
+            $cond: [{ $eq: ['$kind', 'payout'] }, { $multiply: ['$amount', -1] }, 0],
+          },
+        },
+        cash: {
+          $sum: {
+            $cond: [
+              { $eq: ['$kind', 'cash_collected'] },
+              { $multiply: ['$amount', -1] },
+              0,
+            ],
+          },
+        },
         lastAt: { $max: '$createdAt' },
       },
     },
