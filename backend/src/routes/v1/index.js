@@ -5,6 +5,7 @@ import publicRoutes from './public.routes.js'
 import partnerRoutes from './partner.routes.js'
 import appRoutes from './app.routes.js'
 import driverRoutes from './driver.routes.js'
+import deliveryRoutes from './delivery.routes.js'
 import meRoutes from './me.routes.js'
 import bloodbankRoutes from './bloodbank.routes.js'
 import labRoutes from './lab.routes.js'
@@ -30,6 +31,7 @@ router.use('/public', publicRoutes)
 router.use('/partner', partnerRoutes)
 router.use('/app', appRoutes)
 router.use('/driver', driverRoutes)
+router.use('/delivery', deliveryRoutes)
 router.use('/me', meRoutes)
 router.use('/bloodbank', bloodbankRoutes)
 router.use('/lab', labRoutes)

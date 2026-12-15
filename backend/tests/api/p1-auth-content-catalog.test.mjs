@@ -43,7 +43,12 @@ const s3 = (await j('POST', '/auth/otp/verify', { phone: '9811100001', app: 'use
 r = await j('POST', '/auth/logout', { refreshToken: s3.refreshToken }, T(s3.accessToken)); ok('logout', r.s === 200)
 r = await j('POST', '/auth/refresh', { refreshToken: s3.refreshToken }); ok('logged-out refresh token dead', r.s === 401)
 await j('POST', '/auth/otp/send', { phone: '9811100002', app: 'driver' })
-r = await j('POST', '/auth/otp/verify', { phone: '9811100002', app: 'driver', code: '123456' }); ok('driver app sign-in', r.s === 200 && r.b.data.user.roles.includes('driver'), r.b)
+r = await j('POST', '/auth/otp/verify', { phone: '9811100002', app: 'driver', code: '123456' }); ok('a new Driver app number must choose its kind', r.s === 422 && r.b.code === 'ROLE_REQUIRED', r.b)
+r = await j('POST', '/auth/otp/verify', { phone: '9811100002', app: 'driver', code: '123456', role: 'driver' }); ok('driver app sign-in', r.s === 200 && r.b.data.user.roles.includes('driver'), r.b)
+await j('POST', '/auth/otp/send', { phone: '9811100003', app: 'driver' })
+r = await j('POST', '/auth/otp/verify', { phone: '9811100003', app: 'driver', code: '123456', role: 'medicine_delivery' }); ok('medicine delivery rider sign-in', r.s === 200 && r.b.data.user.role === 'medicine_delivery', r.b)
+await j('POST', '/auth/otp/send', { phone: '9811100003', app: 'driver' })
+r = await j('POST', '/auth/otp/verify', { phone: '9811100003', app: 'driver', code: '123456' }); ok('a registered rider needs no second choice', r.s === 200 && r.b.data.user.role === 'medicine_delivery', r.b)
 const drvTok = r.b.data.accessToken
 r = await j('GET', '/app/membership', null, T(drvTok)); ok('driver token can’t use customer endpoints', r.s === 403, r.s)
 

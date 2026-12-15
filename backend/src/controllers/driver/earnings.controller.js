@@ -35,6 +35,7 @@ export async function earnings(req, res) {
 /** Which bookings belong to a partner, per login role. */
 const JOBS = {
   driver: { service: 'ambulance', model: () => import('../../models/bookings/AmbulanceBooking.js'), field: 'driver' },
+  medicine_delivery: { service: 'medicine', model: () => import('../../models/bookings/MedicineDelivery.js'), field: 'rider' },
   vendor: { service: 'medicine', model: () => import('../../models/bookings/MedicineOrder.js'), field: 'vendor' },
   caretaker: { service: 'nursing', model: () => import('../../models/bookings/NursingBooking.js'), field: 'caretaker' },
   lab: { service: 'lab', model: () => import('../../models/bookings/LabBooking.js'), field: 'labUser' },

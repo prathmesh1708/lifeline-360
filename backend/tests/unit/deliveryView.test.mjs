@@ -34,6 +34,17 @@ test('the rider sees the pickup, the drop and what to collect', () => {
   assert.equal(out.pickedUpAt.toISOString(), '2026-12-15T10:12:00.000Z')
 })
 
+test('the rider is told which order to collect', () => {
+  // `order` populated (the dispatcher populates it when offering).
+  const out = deliveryOut({ ...base(), order: { _id: 'o1', code: 'LL-M-10001' } }, 'rider')
+  assert.equal(out.orderCode, 'LL-M-10001')
+})
+
+test('an unpopulated order leaves the code empty rather than printing an id', () => {
+  const out = deliveryOut({ ...base(), order: 'o1' }, 'rider')
+  assert.equal(out.orderCode, null)
+})
+
 test('a prepaid delivery tells the rider to collect nothing', () => {
   assert.equal(deliveryOut({ ...base(), paymentMethod: 'online', collectAmount: 0 }, 'rider').collectAmount, 0)
 })

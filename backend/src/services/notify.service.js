@@ -157,10 +157,19 @@ const EVENTS = {
     }),
   },
   medicine: {
-    statuses: ['quote_sent', 'packing', 'ready', 'delivered', 'no_vendor', 'cancelled'],
+    statuses: [
+      'quote_sent',
+      'packing',
+      'ready',
+      'picked_up',
+      'delivered',
+      'no_vendor',
+      'cancelled',
+    ],
     vars: (o) => ({
       code: o.code,
       vendor: o.vendorSnapshot?.name || 'The pharmacy',
+      rider: 'Your rider',
       amount: rupees(o.totals?.total),
       reason: o.cancelReason || '',
     }),

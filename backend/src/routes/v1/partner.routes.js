@@ -5,18 +5,44 @@ import { uploadDocument } from '../../middleware/upload.js'
 import { earnings, payments } from '../../controllers/driver/earnings.controller.js'
 import * as vendorCtl from '../../controllers/partner/vendor.controller.js'
 import * as ct from '../../controllers/partner/caretaker.controller.js'
-import { availabilitySchema, availableSchema, checkInSchema, completeSchema, declineSchema, shiftSchema } from '../../validation/nursingSchemas.js'
+import {
+  availabilitySchema,
+  availableSchema,
+  checkInSchema,
+  completeSchema,
+  declineSchema,
+  shiftSchema,
+} from '../../validation/nursingSchemas.js'
 import { validate } from '../../middleware/validate.js'
-import { deliveredSchema, storeStatusSchema, vendorAcceptSchema, vendorItemSchema, vendorMedicineSchema, vendorRejectSchema } from '../../validation/medicineSchemas.js'
+import {
+  deliveredSchema,
+  storeStatusSchema,
+  vendorAcceptSchema,
+  vendorItemSchema,
+  vendorMedicineSchema,
+  vendorRejectSchema,
+} from '../../validation/medicineSchemas.js'
 
 /**
- * Driver app, Partner app (vendor / caretaker) and the Blood Bank, Laboratory
- * and Hospital panels: profile, bank, KYC documents.
+ * Driver app (ambulance driver / medicine delivery rider), Partner app
+ * (vendor / caretaker) and the Blood Bank, Laboratory and Hospital panels:
+ * profile, bank, KYC documents.
  * Mounted at /api/v1/partner. The role comes from the app the person signed in to.
  */
 const router = Router()
 
-router.use(protect, requireRole('driver', 'vendor', 'caretaker', 'blood_bank', 'lab', 'hospital'))
+router.use(
+  protect,
+  requireRole(
+    'driver',
+    'medicine_delivery',
+    'vendor',
+    'caretaker',
+    'blood_bank',
+    'lab',
+    'hospital'
+  )
+)
 router.get('/me', partner.me)
 router.put('/profile', partner.updateProfile)
 router.put('/profile/draft', partner.saveDraft)
@@ -39,7 +65,11 @@ router.post('/vendor/orders/:id/accept', validate(vendorAcceptSchema), vendorCtl
 router.post('/vendor/orders/:id/quote', validate(vendorAcceptSchema), vendorCtl.requote)
 router.post('/vendor/orders/:id/reject', validate(vendorRejectSchema), vendorCtl.reject)
 router.post('/vendor/orders/:id/ready', vendorCtl.ready)
-router.post('/vendor/orders/:id/delivered', validate(deliveredSchema), vendorCtl.delivered)
+router.post(
+  '/vendor/orders/:id/delivered',
+  validate(deliveredSchema),
+  vendorCtl.delivered
+)
 router.get('/vendor/orders/:id/prescription', vendorCtl.prescription)
 
 // Caretakers (Phase 8)

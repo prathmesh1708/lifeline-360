@@ -131,6 +131,9 @@ const vendorView = async (o) => orderOut(await o.populate('customer', 'name'), '
 
 async function notify(o, extraVars = {}) {
   bookingEvent('medicine', o, extraVars)
+  // The customer's view shows the rider, which lives on the delivery document.
+  if (o.delivery && !o.populated?.('delivery'))
+    await o.populate?.('delivery', 'status riderSnapshot times')
   emitToUser(
     String(o.customer?._id ?? o.customer),
     'order:update',
@@ -722,40 +725,49 @@ export async function markReady(vendorId, orderId) {
   return o
 }
 
-/** Delivered: earning into the ledger (commission on items; delivery fee stays with the pharmacy), stock reduced. */
-export async function markDelivered(vendorId, orderId, { cashCollected, otp } = {}) {
-  const current = await vendorOrder(vendorId, orderId, ['ready'])
-  if (current.deliveryOtp && String(otp || '') !== current.deliveryOtp) {
-    throw ApiError.validation('Please correct the highlighted fields.', {
-      otp: 'That code doesn’t match. Ask the customer for the code in their app.',
-    })
-  }
-  const cash = current.paymentMethod === 'cod' ? cashCollected !== false : false
+/**
+ * Moves an order to `delivered` and does the bookkeeping once, whoever
+ * delivered it: the pharmacy's earning and commission, the stock reduction and
+ * the cash record. The only place an order becomes `delivered`.
+ *
+ * `byRider`: a Lifeline rider delivered it, so the delivery fee is theirs and
+ * the pharmacy's share is the medicines less commission. The pharmacy's own
+ * rider keeps the fee, as it did before delivery riders existed.
+ */
+export async function settleOrder(
+  current,
+  { cashCollected, collectedBy, collectedByRole, byRider = false } = {}
+) {
+  const vendorId = current.vendor
+  const alreadyPaid = current.payment?.status === 'paid'
+  const cash =
+    current.paymentMethod === 'cod' && !alreadyPaid ? cashCollected !== false : false
   const percent = await commissionPercent('medicine', vendorId)
   const { commission } = split(current.totals.items, percent)
   const o = await MedicineOrder.findOneAndUpdate(
-    { _id: orderId, vendor: vendorId, status: 'ready' },
+    { _id: current._id, vendor: vendorId, status: { $in: ['ready', 'picked_up'] } },
     {
       status: 'delivered',
       deliveredAt: new Date(),
       cashCollected: cash,
       'totals.commission': commission,
       'totals.commissionPercent': percent,
-      'totals.vendorShare': current.totals.total - commission,
-      payment: current.payment?.status === 'paid' ? current.payment : { status: 'due' },
-      $push: { timeline: { status: 'delivered', by: 'vendor' } },
+      'totals.vendorShare':
+        (byRider ? current.totals.items : current.totals.total) - commission,
+      payment: alreadyPaid ? current.payment : { status: 'due' },
+      $push: { timeline: { status: 'delivered', by: byRider ? 'rider' : 'vendor' } },
     },
     { returnDocument: 'after' }
   )
   if (!o) throw new ApiError(409, 'This order has moved on — refresh', { code: 'STALE' })
-  // Commission is on the medicines only; the delivery fee stays with the pharmacy.
+  // Commission is on the medicines only.
   await recordJobEarning({
     user: vendorId,
     role: 'vendor',
     service: 'medicine',
     bookingId: o._id,
     bookingCode: o.code,
-    gross: o.totals.total,
+    gross: byRider ? o.totals.items : o.totals.total,
     percent,
     commission,
     cashCollected: cash,
@@ -767,6 +779,16 @@ export async function markDelivered(vendorId, orderId, { cashCollected, otp } = 
       { updatePipeline: true }
     )
   }
+  // The pharmacy is told its order arrived; today it hears nothing.
+  push(
+    'vendor.order_delivered',
+    vendorId,
+    { code: o.code },
+    {
+      ref: { type: 'medicine', id: String(o._id) },
+      dedupeKey: `vendor.order_delivered:${o._id}`,
+    }
+  ).catch(() => {})
   if (cash) {
     await recordCashPayment({
       customerId: o.customer,
@@ -774,13 +796,42 @@ export async function markDelivered(vendorId, orderId, { cashCollected, otp } = 
       bookingId: o._id,
       bookingCode: o.code,
       amount: o.totals.total,
-      collectedBy: vendorId,
-      collectedByRole: 'vendor',
+      collectedBy: collectedBy ?? vendorId,
+      collectedByRole: collectedByRole ?? 'vendor',
     })
     return MedicineOrder.findById(o._id).then(async (x) => (await notify(x), x))
   }
   await notify(o)
   return o
+}
+
+/** Delivered by the pharmacy's own rider. Refused once a Lifeline rider holds the order. */
+export async function markDelivered(vendorId, orderId, { cashCollected, otp } = {}) {
+  const current = await vendorOrder(vendorId, orderId, ['ready'])
+  const { default: MedicineDelivery } =
+    await import('../models/bookings/MedicineDelivery.js')
+  const held =
+    current.delivery &&
+    (await MedicineDelivery.exists({
+      _id: current.delivery,
+      status: { $in: ['assigned', 'picked_up', 'delivered'] },
+    }))
+  if (held) {
+    throw new ApiError(409, 'A Lifeline rider is delivering this order.', {
+      code: 'RIDER_ASSIGNED',
+    })
+  }
+  if (current.deliveryOtp && String(otp || '') !== current.deliveryOtp) {
+    throw ApiError.validation('Please correct the highlighted fields.', {
+      otp: 'That code doesn’t match. Ask the customer for the code in their app.',
+    })
+  }
+  return settleOrder(current, {
+    cashCollected,
+    collectedBy: vendorId,
+    collectedByRole: 'vendor',
+    byRider: false,
+  })
 }
 
 /* -------------------------------------------------------------- customer actions */

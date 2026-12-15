@@ -86,6 +86,20 @@ export const NOTIFICATION_TEMPLATES = [
     body: 'Order {{code}} is on its way. Your delivery code is in the app.',
   },
   {
+    key: 'medicine.picked_up',
+    to: 'customer',
+    service: 'medicine',
+    title: 'Your medicines are on the way',
+    body: '{{rider}} picked up order {{code}}. Give them your 4-digit code on delivery.',
+  },
+  {
+    key: 'vendor.order_delivered',
+    to: 'vendor',
+    service: 'medicine',
+    title: 'Order delivered',
+    body: 'Order {{code}} was delivered to the customer.',
+  },
+  {
     key: 'medicine.delivered',
     to: 'customer',
     service: 'medicine',

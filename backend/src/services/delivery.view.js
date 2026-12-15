@@ -19,6 +19,8 @@ export function deliveryOut(d, viewer = 'customer') {
   if (viewer === 'rider') {
     return {
       ...base,
+      /** The order to ask the pharmacy for. Null until `order` is populated. */
+      orderCode: obj.order?.code ?? null,
       pickup: obj.pickup,
       drop: obj.drop,
       /** What to collect at the door: 0 when the order is already paid. */

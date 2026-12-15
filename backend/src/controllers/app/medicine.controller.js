@@ -1,6 +1,15 @@
 import MedicineOrder from '../../models/bookings/MedicineOrder.js'
 import { processPrescription } from '../../services/rxRead.service.js'
-import { availabilityNear, cancelOrder, createOrder, noVendorMessage, orderOut, priceCart, respondToQuote, retryOrder } from '../../services/medicine.service.js'
+import {
+  availabilityNear,
+  cancelOrder,
+  createOrder,
+  noVendorMessage,
+  orderOut,
+  priceCart,
+  respondToQuote,
+  retryOrder,
+} from '../../services/medicine.service.js'
 import { sendPrivateFile, storePrivateFile } from '../../services/partner.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { PrivateFile } from '../../models/partners/index.js'
@@ -20,18 +29,54 @@ export async function uploadPrescription(req, res) {
  * the final price in its quote). `status` is pending until reading finishes.
  */
 export async function prescriptionRead(req, res) {
-  if (!/^[a-f\d]{24}$/i.test(req.params.id)) throw new ApiError(404, 'Prescription not found')
-  const file = await PrivateFile.findOne({ _id: req.params.id, owner: req.user._id, purpose: 'prescription' }).select('extraction').lean()
+  if (!/^[a-f\d]{24}$/i.test(req.params.id))
+    throw new ApiError(404, 'Prescription not found')
+  const file = await PrivateFile.findOne({
+    _id: req.params.id,
+    owner: req.user._id,
+    purpose: 'prescription',
+  })
+    .select('extraction')
+    .lean()
   if (!file) throw new ApiError(404, 'Prescription not found')
   const x = file.extraction || {}
   const lines = x.lines || []
-  const meds = await Medicine.find({ code: { $in: lines.map((l) => l.medicine).filter(Boolean) }, active: true }).select('code name pack price mrp rx').lean()
+  const meds = await Medicine.find({
+    code: { $in: lines.map((l) => l.medicine).filter(Boolean) },
+    active: true,
+  })
+    .select('code name pack price mrp rx')
+    .lean()
   const out = lines.map((l) => {
     const m = meds.find((d) => d.code === l.medicine)
-    return { text: l.text, dosage: l.dosage, days: l.days, qty: l.qty, status: m ? l.status : 'unmatched', medicine: m?.code, name: m?.name, pack: m?.pack, price: m?.price, mrp: m?.mrp, rx: m?.rx }
+    return {
+      text: l.text,
+      dosage: l.dosage,
+      days: l.days,
+      qty: l.qty,
+      status: m ? l.status : 'unmatched',
+      medicine: m?.code,
+      name: m?.name,
+      pack: m?.pack,
+      price: m?.price,
+      mrp: m?.mrp,
+      rx: m?.rx,
+    }
   })
-  const estimate = out.reduce((n, l) => n + (l.status === 'matched' && l.price ? l.price * l.qty : 0), 0)
-  res.json({ success: true, data: { status: x.status || 'pending', isPrescription: x.isPrescription !== false, doctor: x.doctor || '', lines: out, estimate } })
+  const estimate = out.reduce(
+    (n, l) => n + (l.status === 'matched' && l.price ? l.price * l.qty : 0),
+    0
+  )
+  res.json({
+    success: true,
+    data: {
+      status: x.status || 'pending',
+      isPrescription: x.isPrescription !== false,
+      doctor: x.doctor || '',
+      lines: out,
+      estimate,
+    },
+  })
 }
 
 /** POST /api/v1/app/medicine/cart — prices + delivery fee for a cart before ordering. */
@@ -48,7 +93,15 @@ export async function priceCartPreview(req, res) {
 export async function availability(req, res) {
   const { address, items } = req.body
   const r = await availabilityNear(address, items)
-  res.json({ success: true, data: { stores: r.stores, available: r.available, reason: r.reason, message: r.reason ? noVendorMessage(r.reason) : '' } })
+  res.json({
+    success: true,
+    data: {
+      stores: r.stores,
+      available: r.available,
+      reason: r.reason,
+      message: r.reason ? noVendorMessage(r.reason) : '',
+    },
+  })
 }
 
 /** POST /api/v1/app/medicine/orders */
@@ -57,13 +110,22 @@ export async function create(req, res) {
   res.status(201).json({ success: true, data: orderOut(o, 'customer') })
 }
 
+/** Just enough of the rider's delivery for the customer's view (no pharmacy phone, no offers). */
+const DELIVERY_FIELDS = 'status riderSnapshot times'
+
 export async function list(req, res) {
-  const items = await MedicineOrder.find({ customer: req.user._id }).sort({ createdAt: -1 }).limit(50)
+  const items = await MedicineOrder.find({ customer: req.user._id })
+    .populate('delivery', DELIVERY_FIELDS)
+    .sort({ createdAt: -1 })
+    .limit(50)
   res.json({ success: true, data: items.map((o) => orderOut(o, 'customer')) })
 }
 
 export async function getOne(req, res) {
-  const o = await MedicineOrder.findOne({ _id: req.params.id, customer: req.user._id })
+  const o = await MedicineOrder.findOne({
+    _id: req.params.id,
+    customer: req.user._id,
+  }).populate('delivery', DELIVERY_FIELDS)
   if (!o) throw new ApiError(404, 'Order not found')
   res.json({ success: true, data: orderOut(o, 'customer') })
 }
@@ -75,7 +137,11 @@ export async function quote(req, res) {
 }
 
 export async function cancel(req, res) {
-  const o = await cancelOrder(req.params.id, { by: 'customer', reason: req.body.reason, customerId: req.user._id })
+  const o = await cancelOrder(req.params.id, {
+    by: 'customer',
+    reason: req.body.reason,
+    customerId: req.user._id,
+  })
   res.json({ success: true, data: orderOut(o, 'customer') })
 }
 
@@ -86,7 +152,9 @@ export async function retry(req, res) {
 
 /** GET /api/v1/app/medicine/orders/:id/prescription */
 export async function prescription(req, res) {
-  const o = await MedicineOrder.findOne({ _id: req.params.id, customer: req.user._id }).select('prescription').lean()
+  const o = await MedicineOrder.findOne({ _id: req.params.id, customer: req.user._id })
+    .select('prescription')
+    .lean()
   if (!o?.prescription?.file) throw new ApiError(404, 'No prescription on this order')
   await sendPrivateFile(res, o.prescription.file)
 }

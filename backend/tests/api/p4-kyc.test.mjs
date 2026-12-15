@@ -16,7 +16,7 @@ const upload = async (t, type, fields = {}, bytes = png, mime = 'image/png', nam
 const future = '2030-01-31'
 
 // ---------- driver
-const dt = await signIn('9400000001', 'driver')
+const dt = await signIn('9400000001', 'driver', 'driver')
 let r = await j('GET', '/partner/me', null, T(dt)); ok('driver me (draft, 6 docs missing)', r.b.data.partner.status === 'draft' && r.b.data.documents.length === 6 && r.b.data.documents.every(d => d.state === 'missing'), r.b)
 ok('blockers listed', r.b.data.blockers.includes('Complete your profile details'))
 r = await j('POST', '/partner/submit', null, T(dt)); ok('cannot submit incomplete', r.s === 422 && r.b.code === 'INCOMPLETE')
@@ -42,7 +42,7 @@ const policeFile = r.b.data.documents.find(d => d.type === 'police').document.fi
 let f = await fetch(B + '/partner/files/' + policeFile, { headers: T(dt) }); ok('owner can download own file', f.status === 200 && f.headers.get('content-type') === 'application/pdf')
 f = await fetch(B + '/public/media/' + policeFile); ok('KYC file NOT public', f.status === 404)
 r = await j('POST', '/partner/submit', null, T(dt)); ok('driver submits', r.b.data?.partner.status === 'pending', r.b)
-const dt2 = await signIn('9400000002', 'driver')
+const dt2 = await signIn('9400000002', 'driver', 'driver')
 f = await fetch(B + '/partner/files/' + policeFile, { headers: T(dt2) }); ok('other partner cannot download file', f.status === 404)
 const ct = await signIn('9400000003', 'user')
 r = await j('GET', '/partner/me', null, T(ct)); ok('customer blocked from partner API', r.s === 403)

@@ -93,7 +93,7 @@ for (let i = 0; i < 60; i++) {
 
 // Order matters a little: KYC needs an empty review queue; payments counts online payments (dispatch only adds cash ones)
 // and leaves a driver online, so dispatch goes first.
-const ORDER = ['p1', 'p4', 'p5', 'p5b', 'p6', 'p7', 'p7b', 'p8', 'p9a', 'p9b', 'p10', 'p12', 'p13', 'p14', 'p15']
+const ORDER = ['p1', 'p4', 'p5', 'p5b', 'p6', 'p7', 'p7b', 'p8', 'p9a', 'p9b', 'p10', 'p12', 'p13', 'p14', 'p15', 'p16']
 const only = process.argv.slice(2)
 const suites = readdirSync(path.join(here, 'api'))
   .filter((f) => f.endsWith('.test.mjs') && (!only.length || only.some((o) => f.includes(o))))
@@ -104,7 +104,7 @@ let partnersReady = false
 for (const f of suites) {
   // The KYC suite needs an empty review queue, so the sample partners are added after it.
   if (!partnersReady && !['p1', 'p4'].includes(f.split('-')[0])) {
-    await setup(['tests/api/drivers.setup.mjs', 'tests/api/vendors.setup.mjs', 'tests/api/caretakers.setup.mjs', 'tests/api/plans.setup.mjs'])
+    await setup(['tests/api/drivers.setup.mjs', 'tests/api/delivery-riders.setup.mjs', 'tests/api/vendors.setup.mjs', 'tests/api/caretakers.setup.mjs', 'tests/api/plans.setup.mjs'])
     partnersReady = true
   }
   console.log(`\n▶ ${f}`)

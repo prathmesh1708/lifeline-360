@@ -172,6 +172,7 @@ export async function offerToNextRider(deliveryId) {
   if (!offered) return
 
   const { deliveryOut } = await import('./delivery.view.js')
+  await offered.populate('order', 'code')
   emitToUser(String(next.rider), 'delivery:offer', {
     ...deliveryOut(offered, 'rider'),
     offer: { expiresAt, seconds },
@@ -305,6 +306,70 @@ export async function markPickedUp(riderId, deliveryId) {
   }
   emitToOps('ops:delivery', { id: String(d._id), code: d.code, status: d.status })
   return d
+}
+
+/**
+ * Handed over against the customer's code. Settles the order once (through
+ * medicine.service's settleOrder) and records the rider's own earning: the
+ * delivery fee, with no commission on it.
+ */
+export async function riderDelivered(riderId, deliveryId, { otp, cashCollected } = {}) {
+  const d = await MedicineDelivery.findOne({
+    _id: deliveryId,
+    rider: riderId,
+    status: 'picked_up',
+  })
+  if (!d)
+    throw new ApiError(409, 'This delivery has moved on — refresh', { code: 'STALE' })
+  const order = await MedicineOrder.findById(d.order)
+  if (!order) throw new ApiError(404, 'Order not found')
+  if (order.deliveryOtp && String(otp || '') !== order.deliveryOtp) {
+    throw ApiError.validation('Please correct the highlighted fields.', {
+      otp: 'That code doesn’t match. Ask the customer for the code in their app.',
+    })
+  }
+
+  const { recordJobEarning } = await import('./ledger.service.js')
+  const { settleOrder } = await import('./medicine.service.js')
+  const settled = await settleOrder(order, {
+    cashCollected,
+    collectedBy: riderId,
+    collectedByRole: 'medicine_delivery',
+    byRider: true,
+  })
+
+  const done = await MedicineDelivery.findOneAndUpdate(
+    { _id: deliveryId, rider: riderId, status: 'picked_up' },
+    {
+      status: 'delivered',
+      cashCollected: Boolean(settled.cashCollected),
+      'times.deliveredAt': new Date(),
+      $push: { timeline: { status: 'delivered', by: 'rider' } },
+    },
+    { returnDocument: 'after' }
+  )
+  // The rider's earning is the delivery fee; the platform takes no cut of it.
+  // It is booked against the DELIVERY, not the order: the ledger allows one
+  // earning per booking id, and the pharmacy's earning already used the order's.
+  await recordJobEarning({
+    user: riderId,
+    role: 'medicine_delivery',
+    service: 'medicine',
+    bookingId: done._id,
+    bookingCode: settled.code,
+    gross: done.deliveryFee ?? 0,
+    percent: 0,
+    commission: 0,
+    cashCollected: Boolean(settled.cashCollected),
+  })
+  await DeliveryRiderPresence.updateOne({ user: riderId }, { busyWith: null })
+  await notifyCustomer(done)
+  emitToOps('ops:delivery', {
+    id: String(done._id),
+    code: done.code,
+    status: done.status,
+  })
+  return done
 }
 
 /* -------------------------------------------------------------- presence */

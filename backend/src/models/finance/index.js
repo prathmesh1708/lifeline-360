@@ -50,7 +50,7 @@ const paymentSchema = new Schema(
     ],
     refundedAmount: { type: Number, default: 0 },
     failureReason: String,
-    /** Cash: the partner login that took it (driver, vendor, caretaker, lab) — whose balance it counts against. */
+    /** Cash: the partner login that took it (driver, delivery rider, vendor, caretaker, lab) — whose balance it counts against. */
     collectedBy: {
       type: Schema.Types.ObjectId,
       ref: (doc) =>
@@ -60,7 +60,7 @@ const paymentSchema = new Schema(
     },
     collectedByRole: {
       type: String,
-      enum: ['driver', 'vendor', 'caretaker', 'lab', 'admin'],
+      enum: ['driver', 'medicine_delivery', 'vendor', 'caretaker', 'lab', 'admin'],
     },
   },
   // `service` doubles as the discriminator key: each service has its own payment
