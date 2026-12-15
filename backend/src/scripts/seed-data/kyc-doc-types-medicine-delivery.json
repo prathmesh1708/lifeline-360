@@ -1,0 +1,62 @@
+[
+  {
+    "role": "medicine_delivery",
+    "code": "dl",
+    "title": "Driving licence",
+    "description": "A valid two-wheeler driving licence in your own name",
+    "numberLabel": "Licence number",
+    "needsExpiry": true,
+    "photoOptional": true,
+    "required": true,
+    "active": true,
+    "sortOrder": 10
+  },
+  {
+    "role": "medicine_delivery",
+    "code": "aadhaar",
+    "title": "Aadhaar card",
+    "description": "Front and back of your Aadhaar card, for identity verification",
+    "numberLabel": "Aadhaar number",
+    "needsExpiry": false,
+    "photoOptional": false,
+    "required": true,
+    "active": true,
+    "sortOrder": 20
+  },
+  {
+    "role": "medicine_delivery",
+    "code": "rc",
+    "title": "Vehicle registration (RC)",
+    "description": "Registration certificate of the bike or scooter you deliver on",
+    "numberLabel": "Registration number",
+    "needsExpiry": false,
+    "photoOptional": true,
+    "required": true,
+    "active": true,
+    "sortOrder": 30
+  },
+  {
+    "role": "medicine_delivery",
+    "code": "insurance",
+    "title": "Vehicle insurance",
+    "description": "Current insurance policy for the vehicle",
+    "numberLabel": "Policy number",
+    "needsExpiry": true,
+    "photoOptional": true,
+    "required": true,
+    "active": true,
+    "sortOrder": 40
+  },
+  {
+    "role": "medicine_delivery",
+    "code": "police",
+    "title": "Police clearance certificate",
+    "description": "Optional — speeds up approval",
+    "numberLabel": "Reference number",
+    "needsExpiry": false,
+    "photoOptional": true,
+    "required": false,
+    "active": true,
+    "sortOrder": 50
+  }
+]

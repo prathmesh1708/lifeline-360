@@ -127,6 +127,10 @@ export function blockers(partner, checklist, { forApproval = false } = {}) {
   if (!partner.profileCompleted) out.push('Complete your profile details')
   if (partner.role === 'driver' && !partner.details?.vehicle?.plate)
     out.push('Add your ambulance details')
+  if (partner.role === 'medicine_delivery') {
+    if (!partner.details?.vehicle?.plate) out.push('Add your vehicle details')
+    if (!partner.details?.dob) out.push('Add your date of birth')
+  }
   if (partner.role === 'blood_bank' && !partner.details?.location?.lat)
     out.push('Set your blood bank’s location on the map')
   if (partner.role === 'hospital') {

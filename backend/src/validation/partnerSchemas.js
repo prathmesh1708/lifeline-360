@@ -2,17 +2,48 @@ import { z } from 'zod'
 import { DOC_TYPE_ROLES } from '../models/partners/index.js'
 
 const text = (max = 120) => z.string().trim().max(max).default('')
-const req = (what, max = 120) => z.string({ error: `Enter ${what}` }).trim().min(1, `Enter ${what}`).max(max)
+const req = (what, max = 120) =>
+  z
+    .string({ error: `Enter ${what}` })
+    .trim()
+    .min(1, `Enter ${what}`)
+    .max(max)
 const list = (max = 20) => z.array(z.string().trim().min(1).max(60)).max(max).default([])
-const years = z.coerce.number({ error: 'Enter a number' }).int().min(0, 'Cannot be negative').max(60, 'That looks too high').default(0)
-const time = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time, e.g. 09:00')
+const years = z.coerce
+  .number({ error: 'Enter a number' })
+  .int()
+  .min(0, 'Cannot be negative')
+  .max(60, 'That looks too high')
+  .default(0)
+const time = z
+  .string()
+  .trim()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time, e.g. 09:00')
 
 /** Indian vehicle number, e.g. KA01AB1234 / KA 01 AB 1234 / 22BH1234AA. Stored without spaces, upper-case. */
 const plate = z
   .string({ error: 'Enter the vehicle number' })
   .trim()
   .transform((v) => v.toUpperCase().replace(/[\s-]/g, ''))
-  .refine((v) => /^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}$/.test(v) || /^\d{2}BH\d{4}[A-Z]{1,2}$/.test(v), 'Enter a valid vehicle number, e.g. KA01AB1234')
+  .refine(
+    (v) =>
+      /^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}$/.test(v) || /^\d{2}BH\d{4}[A-Z]{1,2}$/.test(v),
+    'Enter a valid vehicle number, e.g. KA01AB1234'
+  )
+
+/** A date of birth that is at least `minAge` years ago. Delivery riders must be adults. */
+const dobAtLeast = (minAge) =>
+  z
+    .string({ error: 'Enter your date of birth' })
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the date format YYYY-MM-DD')
+    .refine((v) => {
+      const d = new Date(`${v}T00:00:00Z`)
+      if (Number.isNaN(d.getTime())) return false
+      const cutoff = new Date()
+      cutoff.setUTCFullYear(cutoff.getUTCFullYear() - minAge)
+      return d <= cutoff
+    }, `You must be at least ${minAge} to register`)
 
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
@@ -23,7 +54,12 @@ export const PROFILE_SCHEMAS = {
     city: req('your city', 80),
     area: text(80),
     details: z.object({
-      email: z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email')]).default(''),
+      email: z
+        .union([
+          z.literal(''),
+          z.string().trim().toLowerCase().email('Enter a valid email'),
+        ])
+        .default(''),
       experienceYears: years,
       languages: list(10),
       vehicle: z
@@ -31,8 +67,44 @@ export const PROFILE_SCHEMAS = {
           type: req('the ambulance type', 40), // AmbulanceType.code, checked in the controller
           plate,
           model: req('the vehicle model', 80),
-          year: z.coerce.number().int().min(1990, 'Too old').max(new Date().getFullYear() + 1, 'Check the year').optional(),
+          year: z.coerce
+            .number()
+            .int()
+            .min(1990, 'Too old')
+            .max(new Date().getFullYear() + 1, 'Check the year')
+            .optional(),
           equipment: list(30),
+        })
+        .optional(),
+    }),
+  }),
+  /** Medicine delivery rider (Driver app). Its own login collection: medicine_delivery_logins. */
+  medicine_delivery: z.object({
+    displayName: req('your full name', 80),
+    city: req('your city', 80),
+    area: text(80),
+    details: z.object({
+      email: z
+        .union([
+          z.literal(''),
+          z.string().trim().toLowerCase().email('Enter a valid email'),
+        ])
+        .default(''),
+      dob: dobAtLeast(18),
+      languages: list(10),
+      vehicle: z
+        .object({
+          kind: z.enum(['bike', 'scooter', 'other'], {
+            error: 'Choose bike, scooter or other',
+          }),
+          plate,
+          model: req('the vehicle model', 80),
+          year: z.coerce
+            .number()
+            .int()
+            .min(1990, 'Too old')
+            .max(new Date().getFullYear() + 1, 'Check the year')
+            .optional(),
         })
         .optional(),
     }),
@@ -53,12 +125,24 @@ export const PROFILE_SCHEMAS = {
         .refine((v) => v === '' || GSTIN.test(v), 'Enter a valid 15-character GSTIN')
         .default(''),
       address: req('the store address', 300),
-      pincode: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
+      pincode: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
       opensAt: time.default('09:00'),
       closesAt: time.default('21:00'),
-      deliveryRadiusKm: z.coerce.number().min(1, 'At least 1 km').max(50, 'At most 50 km').default(5),
+      deliveryRadiusKm: z.coerce
+        .number()
+        .min(1, 'At least 1 km')
+        .max(50, 'At most 50 km')
+        .default(5),
       /** Shop position (from the phone's GPS at the counter) — used to route nearby orders. */
-      location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
+      location: z
+        .object({
+          lat: z.coerce.number().min(-90).max(90),
+          lng: z.coerce.number().min(-180).max(180),
+        })
+        .optional(),
     }),
   }),
   caretaker: z.object({
@@ -75,7 +159,12 @@ export const PROFILE_SCHEMAS = {
       /** Nursing service codes offered (empty = all). */
       services: list(30),
       /** Home base, from the phone's GPS — used to offer nearby bookings. */
-      location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
+      location: z
+        .object({
+          lat: z.coerce.number().min(-90).max(90),
+          lng: z.coerce.number().min(-180).max(180),
+        })
+        .optional(),
     }),
   }),
   /** Blood bank (Blood Bank panel at /blood-bank). Becomes a catalogue listing once approved. */
@@ -84,7 +173,10 @@ export const PROFILE_SCHEMAS = {
     city: req('the city', 80),
     area: req('the area', 80),
     details: z.object({
-      category: z.enum(['Hospital-based', 'Standalone', 'Government', 'Charitable / NGO'], { error: 'Choose the type of blood bank' }),
+      category: z.enum(
+        ['Hospital-based', 'Standalone', 'Government', 'Charitable / NGO'],
+        { error: 'Choose the type of blood bank' }
+      ),
       parentHospital: text(120),
       inCharge: req('the medical officer in charge', 80),
       licenceNo: req('the blood bank licence number', 60),
@@ -92,18 +184,41 @@ export const PROFILE_SCHEMAS = {
         .string({ error: 'Enter the blood bank’s phone number' })
         .trim()
         .transform((v) => v.replace(/[\s-]/g, ''))
-        .refine((v) => /^(\+91)?\d{10,11}$/.test(v), 'Enter a 10–11 digit phone or landline number'),
-      email: z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email')]).default(''),
+        .refine(
+          (v) => /^(\+91)?\d{10,11}$/.test(v),
+          'Enter a 10–11 digit phone or landline number'
+        ),
+      email: z
+        .union([
+          z.literal(''),
+          z.string().trim().toLowerCase().email('Enter a valid email'),
+        ])
+        .default(''),
       address: req('the full address', 300),
-      pincode: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
+      pincode: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
       open24x7: z.boolean().default(true),
       opensAt: time.default('09:00'),
       closesAt: time.default('21:00'),
       /** How far (km) the bank accepts requests from; also used to sort it for customers. */
-      serviceRadiusKm: z.coerce.number().min(1, 'At least 1 km').max(200, 'At most 200 km').default(25),
+      serviceRadiusKm: z.coerce
+        .number()
+        .min(1, 'At least 1 km')
+        .max(200, 'At most 200 km')
+        .default(25),
       serviceAreas: list(30),
-      components: z.array(z.enum(['Whole blood', 'Red cells (PRBC)', 'Platelets', 'Plasma (FFP)'])).min(1, 'Choose at least one component you supply').default(['Whole blood']),
-      location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
+      components: z
+        .array(z.enum(['Whole blood', 'Red cells (PRBC)', 'Platelets', 'Plasma (FFP)']))
+        .min(1, 'Choose at least one component you supply')
+        .default(['Whole blood']),
+      location: z
+        .object({
+          lat: z.coerce.number().min(-90).max(90),
+          lng: z.coerce.number().min(-180).max(180),
+        })
+        .optional(),
     }),
   }),
   /** Diagnostic laboratory (Laboratory panel at /lab). Its tests go live to customers once approved. */
@@ -126,18 +241,43 @@ export const PROFILE_SCHEMAS = {
         .string({ error: 'Enter the lab’s phone number' })
         .trim()
         .transform((v) => v.replace(/[\s-]/g, ''))
-        .refine((v) => /^(\+91)?\d{10,11}$/.test(v), 'Enter a 10–11 digit phone or landline number'),
-      email: z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email')]).default(''),
+        .refine(
+          (v) => /^(\+91)?\d{10,11}$/.test(v),
+          'Enter a 10–11 digit phone or landline number'
+        ),
+      email: z
+        .union([
+          z.literal(''),
+          z.string().trim().toLowerCase().email('Enter a valid email'),
+        ])
+        .default(''),
       address: req('the full address', 300),
-      pincode: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
+      pincode: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
       opensAt: time.default('07:00'),
       closesAt: time.default('20:00'),
       about: text(1000),
       /** Home sample collection: on/off, how far, and bookings per collection slot. */
       homeCollection: z.boolean().default(true),
-      collectionRadiusKm: z.coerce.number().min(1, 'At least 1 km').max(100, 'At most 100 km').default(10),
-      slotCapacity: z.coerce.number().int().min(1, 'At least 1 booking per slot').max(200).default(10),
-      location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
+      collectionRadiusKm: z.coerce
+        .number()
+        .min(1, 'At least 1 km')
+        .max(100, 'At most 100 km')
+        .default(10),
+      slotCapacity: z.coerce
+        .number()
+        .int()
+        .min(1, 'At least 1 booking per slot')
+        .max(200)
+        .default(10),
+      location: z
+        .object({
+          lat: z.coerce.number().min(-90).max(90),
+          lng: z.coerce.number().min(-180).max(180),
+        })
+        .optional(),
     }),
   }),
   /** Hospital (Hospital panel at /hospital). Becomes a catalogue listing once approved. */
@@ -146,7 +286,10 @@ export const PROFILE_SCHEMAS = {
     city: req('the city', 80),
     area: req('the area', 80),
     details: z.object({
-      category: z.enum(['Government', 'Private', 'Trust / Charitable', 'Medical college'], { error: 'Choose the type of hospital' }),
+      category: z.enum(
+        ['Government', 'Private', 'Trust / Charitable', 'Medical college'],
+        { error: 'Choose the type of hospital' }
+      ),
       registrationNo: req('the clinical establishment registration number', 60),
       inCharge: req('the medical superintendent / director', 80),
       accreditation: text(80), // e.g. NABH, JCI
@@ -154,20 +297,39 @@ export const PROFILE_SCHEMAS = {
         .string({ error: 'Enter the hospital’s phone number' })
         .trim()
         .transform((v) => v.replace(/[\s-]/g, ''))
-        .refine((v) => /^(\+91)?\d{10,11}$/.test(v), 'Enter a 10–11 digit phone or landline number'),
+        .refine(
+          (v) => /^(\+91)?\d{10,11}$/.test(v),
+          'Enter a 10–11 digit phone or landline number'
+        ),
       emergencyPhone: z
         .string()
         .trim()
         .transform((v) => v.replace(/[\s-]/g, ''))
-        .refine((v) => v === '' || /^(\+91)?\d{10,11}$/.test(v), 'Enter a 10–11 digit phone or landline number')
+        .refine(
+          (v) => v === '' || /^(\+91)?\d{10,11}$/.test(v),
+          'Enter a 10–11 digit phone or landline number'
+        )
         .default(''),
-      email: z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email')]).default(''),
+      email: z
+        .union([
+          z.literal(''),
+          z.string().trim().toLowerCase().email('Enter a valid email'),
+        ])
+        .default(''),
       state: req('the state', 80),
       address: req('the full address', 300),
-      pincode: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
+      pincode: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, 'Enter a 6-digit pincode'),
       about: text(1000),
       specialities: list(40),
-      bedCount: z.coerce.number().int().min(0, 'Cannot be negative').max(10000, 'That looks too high').default(0),
+      bedCount: z.coerce
+        .number()
+        .int()
+        .min(0, 'Cannot be negative')
+        .max(10000, 'That looks too high')
+        .default(0),
       emergency24x7: z.boolean().default(true),
       bloodBank: z.boolean().default(false),
       /** PM-JAY (Ayushman Bharat) empanelment. `hospitalCode` is the government's own code. */
@@ -177,7 +339,12 @@ export const PROFILE_SCHEMAS = {
           hospitalCode: text(40),
         })
         .default({ empanelled: true, hospitalCode: '' }),
-      location: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).optional(),
+      location: z
+        .object({
+          lat: z.coerce.number().min(-90).max(90),
+          lng: z.coerce.number().min(-180).max(180),
+        })
+        .optional(),
     }),
   }),
 }
@@ -218,12 +385,24 @@ export const ayushmanFieldsSchema = z.object({
 })
 
 export const reviewDocSchema = z
-  .object({ decision: z.enum(['approve', 'reject']), reason: z.string().trim().max(500).default('') })
-  .refine((v) => v.decision === 'approve' || v.reason, { path: ['reason'], message: 'Tell the partner what to fix' })
+  .object({
+    decision: z.enum(['approve', 'reject']),
+    reason: z.string().trim().max(500).default(''),
+  })
+  .refine((v) => v.decision === 'approve' || v.reason, {
+    path: ['reason'],
+    message: 'Tell the partner what to fix',
+  })
 
 export const reviewPartnerSchema = z
-  .object({ decision: z.enum(['approve', 'reject', 'suspend', 'reinstate']), reason: z.string().trim().max(500).default('') })
-  .refine((v) => !['reject', 'suspend'].includes(v.decision) || v.reason, { path: ['reason'], message: 'Give a reason — the partner sees it' })
+  .object({
+    decision: z.enum(['approve', 'reject', 'suspend', 'reinstate']),
+    reason: z.string().trim().max(500).default(''),
+  })
+  .refine((v) => !['reject', 'suspend'].includes(v.decision) || v.reason, {
+    path: ['reason'],
+    message: 'Give a reason — the partner sees it',
+  })
 
 export const docTypeSchema = z.object({
   role: z.enum(DOC_TYPE_ROLES),
@@ -253,7 +432,10 @@ const draftValue = z.union([
   z.number().finite(),
   z.boolean(),
   z.array(z.string().trim().max(60)).max(30),
-  z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }),
+  z.object({
+    lat: z.coerce.number().min(-90).max(90),
+    lng: z.coerce.number().min(-180).max(180),
+  }),
 ])
 
 /**
@@ -263,7 +445,9 @@ const draftValue = z.union([
  * still runs on the real save, which is what marks the profile complete.
  */
 export function draftProfileSchema(role) {
-  const detailKeys = Object.keys(PROFILE_SCHEMAS[role].shape.details.shape).filter((k) => !DRAFT_EXCLUDED.has(k))
+  const detailKeys = Object.keys(PROFILE_SCHEMAS[role].shape.details.shape).filter(
+    (k) => !DRAFT_EXCLUDED.has(k)
+  )
   return z.object({
     displayName: draftString.max(120).optional(),
     city: draftString.max(80).optional(),
