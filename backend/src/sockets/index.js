@@ -9,6 +9,7 @@ import { hasPermission, loadAccountForToken } from '../middleware/authMiddleware
  * Socket.IO for live updates (Phase 5). Rooms:
  *   user:<id>     everything for one signed-in app user (customer or driver)
  *   booking:<id>  one trip's status and the driver's position (customer + admins)
+ *   delivery:<id> one medicine delivery's status and the rider's position (customer + rider + admins)
  *   ops           the admin Live operations board
  * Clients only listen; all changes go through the REST API, which then emits here.
  * Drivers may also send `driver:location` for frequent GPS updates.
@@ -45,7 +46,11 @@ export function initSockets(httpServer, { onDriverLocation } = {}) {
         const payload = verifyAccessToken(adminToken, 'admin')
         const admin = await AdminUser.findById(payload.sub).populate('role')
         if (!admin || admin.status !== 'active') return next(new Error('UNAUTHORIZED'))
-        socket.data = { kind: 'admin', adminId: String(admin._id), canOps: hasPermission(admin, 'operations.view') }
+        socket.data = {
+          kind: 'admin',
+          adminId: String(admin._id),
+          canOps: hasPermission(admin, 'operations.view'),
+        }
         return next()
       }
       next(new Error('UNAUTHORIZED'))
@@ -70,11 +75,15 @@ export function initSockets(httpServer, { onDriverLocation } = {}) {
     }
     // Follow one trip's live updates — only its customer, its driver, or ops admins.
     socket.on('booking:watch', async (bookingId, ack) => {
-      if (typeof bookingId !== 'string' || !/^[a-f\d]{24}$/i.test(bookingId)) return ack?.({ ok: false })
+      if (typeof bookingId !== 'string' || !/^[a-f\d]{24}$/i.test(bookingId))
+        return ack?.({ ok: false })
       let allowed = d.kind === 'admin' && d.canOps
       if (!allowed && d.kind === 'user') {
         allowed = Boolean(
-          await AmbulanceBooking.exists({ _id: bookingId, $or: [{ customer: d.userId }, { driver: d.userId }] })
+          await AmbulanceBooking.exists({
+            _id: bookingId,
+            $or: [{ customer: d.userId }, { driver: d.userId }],
+          })
         )
       }
       if (allowed) socket.join(`booking:${bookingId}`)
@@ -87,8 +96,12 @@ export function initSockets(httpServer, { onDriverLocation } = {}) {
 }
 
 /** Emit helpers — safe no-ops before sockets start (scripts, tests). */
-export const emitToUser = (userId, event, data) => io?.to(`user:${userId}`).emit(event, data)
-export const emitToBooking = (bookingId, event, data) => io?.to(`booking:${bookingId}`).emit(event, data)
+export const emitToUser = (userId, event, data) =>
+  io?.to(`user:${userId}`).emit(event, data)
+export const emitToBooking = (bookingId, event, data) =>
+  io?.to(`booking:${bookingId}`).emit(event, data)
+export const emitToDelivery = (deliveryId, event, data) =>
+  io?.to(`delivery:${deliveryId}`).emit(event, data)
 export const emitToOps = (event, data) => io?.to('ops').emit(event, data)
 
 /** Graceful shutdown: tell connected apps to reconnect elsewhere and close. */

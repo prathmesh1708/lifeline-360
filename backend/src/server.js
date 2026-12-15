@@ -4,6 +4,7 @@ import app from './app.js'
 import { initSockets } from './sockets/index.js'
 import { recoverDispatch, updateLocation } from './services/dispatch.service.js'
 import { recoverMedicine } from './services/medicine.service.js'
+import { recoverDelivery } from './services/deliveryDispatch.service.js'
 import { recoverNursing } from './services/nursing.service.js'
 import { startReminderJobs } from './services/notify.service.js'
 import { assertProductionConfig, env, reportConfigWarnings } from './config/env.js'
@@ -20,6 +21,7 @@ const server = http.createServer(app)
 initSockets(server, { onDriverLocation: updateLocation })
 await recoverDispatch()
 await recoverMedicine()
+await recoverDelivery()
 await recoverNursing()
 startReminderJobs()
 

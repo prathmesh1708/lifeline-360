@@ -129,8 +129,8 @@ export function orderOut(o, viewer = 'customer') {
 
 const vendorView = async (o) => orderOut(await o.populate('customer', 'name'), 'vendor')
 
-async function notify(o) {
-  bookingEvent('medicine', o)
+async function notify(o, extraVars = {}) {
+  bookingEvent('medicine', o, extraVars)
   emitToUser(
     String(o.customer?._id ?? o.customer),
     'order:update',
@@ -139,6 +139,14 @@ async function notify(o) {
   if (o.vendor) emitToUser(String(o.vendor), 'vendor:order', await vendorView(o))
   emitToOps('ops:order', orderOut(o, 'admin'))
 }
+
+/**
+ * Pushes an order's change out to everyone watching it. Exported for the
+ * delivery dispatcher, which moves the order into `picked_up` from outside
+ * this file. `extraVars` fills template placeholders this file can't know,
+ * such as the rider's name.
+ */
+export const notifyOrder = notify
 
 /* -------------------------------------------------------------- pricing */
 
@@ -706,6 +714,11 @@ export async function markReady(vendorId, orderId) {
       code: 'STALE',
     })
   await notify(o)
+  // Look for a Lifeline rider. If none is free the delivery becomes `no_rider`
+  // and this order stays `ready`, so the pharmacy can still deliver it itself.
+  import('./deliveryDispatch.service.js')
+    .then(({ startDelivery }) => startDelivery(o))
+    .catch((err) => console.error('[delivery]', err.message))
   return o
 }
 
