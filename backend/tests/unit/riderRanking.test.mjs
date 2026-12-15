@@ -31,3 +31,16 @@ test('every ranked rider carries a distance and an ETA', () => {
   assert.equal(typeof r.km, 'number')
   assert.equal(typeof r.etaMinutes, 'number')
 })
+import { newDeliveryCode } from '../../src/services/deliveryDispatch.service.js'
+
+test('a delivery code already in use is not reused', async () => {
+  const taken = new Set(['LL-D-10000', 'LL-D-10001'])
+  const seq = [0, 1 / 90000, 2 / 90000] // → 10000, 10001, 10002
+  let i = 0
+  const code = await newDeliveryCode((c) => taken.has(c), () => seq[i++])
+  assert.equal(code, 'LL-D-10002')
+})
+
+test('it gives up loudly rather than colliding forever', async () => {
+  await assert.rejects(newDeliveryCode(() => true, () => 0), /delivery code/i)
+})

@@ -324,8 +324,11 @@ in-process timers, restart recovery):
 2. **The delivery fee goes to the rider**, not the pharmacy.
 3. **Aadhaar is a KYC document**, not a profile field, so it is stored and
    reviewed like every other document.
-4. **One phone, one kind.** A person who wants both registers twice; their
-   logins share one person id.
+4. **One phone, one kind.** A number that already has a Driver-app login
+   always signs in to that login; the app offers no way to add the other
+   kind to the same number. Someone who wants both uses a second number.
+   (Corrected after implementation: an earlier draft said they could
+   register twice on one number.)
 5. **Nothing is migrated.** Existing drivers stay exactly as they are in
    `driver_logins` — the new collection starts empty, so there is no migration
    script and no risk to the live fleet.

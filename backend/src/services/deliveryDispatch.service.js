@@ -70,6 +70,22 @@ export async function riderCandidates(from, radiusKm, excludeRiderIds = []) {
 
 /* -------------------------------------------------------------- starting a delivery */
 
+/**
+ * A delivery code not already in use (LL-D-12345), tried up to 10 times like
+ * order codes. Throws rather than letting the unique index fail the insert,
+ * which would silently cost the order its rider search.
+ */
+export async function newDeliveryCode(
+  isTaken = (code) => MedicineDelivery.exists({ code }),
+  rand = Math.random
+) {
+  for (let i = 0; i < 10; i++) {
+    const code = `LL-D-${Math.floor(10000 + rand() * 90000)}`
+    if (!(await isTaken(code))) return code
+  }
+  throw new ApiError(500, 'Could not create a delivery code')
+}
+
 /** Where the pharmacy is, for ranking riders: its saved shop position, else the drop. */
 async function pharmacyPickup(order) {
   const partner = await Partner.findOne({ user: order.vendor, role: 'vendor' })
@@ -96,7 +112,7 @@ export async function startDelivery(order) {
   const pickup = await pharmacyPickup(order)
   const prepaid = order.payment?.status === 'paid' || order.paymentMethod === 'online'
   const delivery = await MedicineDelivery.create({
-    code: `LL-D-${Math.floor(10000 + Math.random() * 90000)}`,
+    code: await newDeliveryCode(),
     order: order._id,
     customer: order.customer?._id ?? order.customer,
     vendor: order.vendor,
@@ -236,7 +252,6 @@ export async function offerToNextRider(deliveryId) {
 
 /** Offer closed without acceptance — pass it on. */
 export async function endRiderOffer(deliveryId, riderId, response, reason = '') {
-  clearTimer(deliveryId)
   const d = await MedicineDelivery.findOneAndUpdate(
     { _id: deliveryId, status: 'offered', 'offer.rider': riderId },
     {
@@ -254,6 +269,9 @@ export async function endRiderOffer(deliveryId, riderId, response, reason = '') 
     }
   )
   if (!d) return false
+  // Only now that this rider is known to hold the offer: a stranger's decline
+  // must not stop the real holder's countdown.
+  clearTimer(deliveryId)
   await DeliveryRiderPresence.updateOne(
     { user: riderId, busyWith: d._id },
     { busyWith: null }
@@ -321,7 +339,6 @@ export async function acceptDelivery(riderId, deliveryId) {
       { code: 'NOT_APPROVED' }
     )
 
-  clearTimer(deliveryId)
   const d = await MedicineDelivery.findOneAndUpdate(
     {
       _id: deliveryId,
@@ -351,6 +368,8 @@ export async function acceptDelivery(riderId, deliveryId) {
     throw new ApiError(409, 'This delivery is no longer available.', {
       code: 'OFFER_GONE',
     })
+  // As in ambulance dispatch: the countdown stops only once this rider has won it.
+  clearTimer(deliveryId)
   await DeliveryRiderPresence.updateOne({ user: riderId }, { busyWith: d._id })
   await notifyCustomer(d)
   emitToOps('ops:delivery', { id: String(d._id), code: d.code, status: d.status })
@@ -503,7 +522,16 @@ export async function updateRiderLocation(riderId, loc) {
     { returnDocument: 'after' }
   )
   if (!presence) return null
-  if (presence.busyWith)
+  // busyWith is also set while an offer is only on screen; the customer sees
+  // the rider's position once they have taken the job, not before.
+  if (
+    presence.busyWith &&
+    (await MedicineDelivery.exists({
+      _id: presence.busyWith,
+      rider: riderId,
+      status: { $in: ['assigned', 'picked_up'] },
+    }))
+  )
     emitToDelivery(String(presence.busyWith), 'rider:location', {
       ...point,
       heading: loc.heading,

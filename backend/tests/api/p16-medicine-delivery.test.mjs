@@ -324,5 +324,44 @@ ok('admin can send a rider back for changes', r.s === 200, r.b)
 r = await j('GET', '/me/notifications', null, T(riderPending))
 ok('the rider is told in the Driver app', (r.b.data || []).some((n) => /Aadhaar photo is blurred/.test(n.body || '')), r.b.data)
 
+/* ------------------------------------------------- final review: privacy and timers */
+
+// A rider's position is only shared once they have taken the job.
+await online(rider); await drain([rider])
+const oP = await packedOrder()
+await j('POST', `/partner/vendor/orders/${oP.id}/ready`, null, T(v1))
+const offP = await waitRiderOffer(rider, oP.code)
+const dP = (await j('GET', `/app/medicine/orders/${oP.id}`, null, T(cust))).b.data?.deliveryId
+const cw = await sock(cust)
+ok('the customer can open the delivery room early', (await ackOf(cw, 'delivery:watch', dP))?.ok === true, dP)
+let early = null
+cw.on('rider:location', (x) => { if (!early) early = x })
+await j('POST', '/delivery/location', { lat: 28.6301, lng: 77.2101 }, T(rider))
+await sleep(600)
+ok('a rider who has only been offered the job is not tracked', early === null, early)
+await j('POST', `/delivery/offers/${offP?.id}/accept`, {}, T(rider))
+const later = new Promise((res) => { cw.once('rider:location', res); setTimeout(() => res(null), 3000) })
+await j('POST', '/delivery/location', { lat: 28.6302, lng: 77.2102 }, T(rider))
+ok('once they take it, the customer sees them', (await later)?.lat === 28.6302, 'no location after accept')
+cw.close()
+await adminLogin(); await A('POST', `/bookings/medicine/${oP.id}/cancel`, { reason: 'test cleanup' })
+await offline(rider)
+
+// Another rider poking at an offer must not stop it from timing out.
+await adminLogin()
+r = await A('PATCH', '/settings', { values: { 'ops.deliveryOfferSeconds': 15 } })
+ok('offer countdown set to 15 s for this check', r.s === 200, r.b)
+await online(rider); await drain([rider])
+const oT = await packedOrder()
+await j('POST', `/partner/vendor/orders/${oT.id}/ready`, null, T(v1))
+const offT = await waitRiderOffer(rider, oT.code)
+r = await j('POST', `/delivery/offers/${offT?.id}/accept`, {}, T(rider2)); ok('a stranger cannot accept it', r.s === 409, r.b)
+r = await j('POST', `/delivery/offers/${offT?.id}/decline`, { reason: 'not mine' }, T(rider3)); ok('a stranger cannot decline it', r.s === 409, r.b)
+await sleep(17500)
+const dT = (await adminDelivery(oT.id))?.delivery
+ok('the ignored offer still times out on schedule', dT?.status === 'no_rider' && dT.offers?.[0]?.response === 'timeout', { status: dT?.status, response: dT?.offers?.[0]?.response })
+await adminLogin(); await A('PATCH', '/settings', { values: { 'ops.deliveryOfferSeconds': 45 } })
+await offline(rider)
+
 console.log(`\n${fails ? '❌' : '✅'} p16: ${fails} failure(s)`)
 process.exit(fails ? 1 : 0)
