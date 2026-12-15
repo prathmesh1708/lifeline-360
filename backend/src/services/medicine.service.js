@@ -88,7 +88,23 @@ export function orderOut(o, viewer = 'customer') {
       vendor: o.vendor
         ? { name: o.vendorSnapshot?.name, area: o.vendorSnapshot?.area }
         : null,
-      deliveryOtp: ['packing', 'ready'].includes(o.status) ? o.deliveryOtp : undefined,
+      /**
+       * The Lifeline rider carrying this order, once one has taken it. Name,
+       * vehicle and plate only — numbers aren't exchanged. Null while the
+       * pharmacy is delivering it itself.
+       */
+      rider: o.delivery?.riderSnapshot?.name
+        ? {
+            name: o.delivery.riderSnapshot.name,
+            vehicle: o.delivery.riderSnapshot.vehicle,
+            plate: o.delivery.riderSnapshot.plate,
+          }
+        : null,
+      /** The delivery to follow on the map (socket room `delivery:<id>`). */
+      deliveryId: o.delivery?._id ? String(o.delivery._id) : null,
+      deliveryOtp: ['packing', 'ready', 'picked_up'].includes(o.status)
+        ? o.deliveryOtp
+        : undefined,
     }
   }
   if (viewer === 'vendor') {

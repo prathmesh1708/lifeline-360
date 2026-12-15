@@ -7,13 +7,31 @@ const { Schema } = mongoose
  * new         – offered to a pharmacy; it must accept before `offer.expiresAt`
  * quote_sent  – the pharmacy changed items/prices (prescription or stock); waiting for the customer
  * packing     – accepted (and quote approved, if any); being packed
- * ready       – packed, waiting to go out
+ * ready       – packed, waiting to go out (a rider may be being looked for)
+ * picked_up   – a Lifeline rider has the medicines and is on the way
  * delivered   – handed to the customer (completes the order)
  * cancelled   – by the customer (before packing) or an admin
  * no_vendor   – no pharmacy could take it
  */
-export const MEDICINE_STATUSES = ['searching', 'new', 'quote_sent', 'packing', 'ready', 'delivered', 'cancelled', 'no_vendor']
-export const MEDICINE_ACTIVE = ['searching', 'new', 'quote_sent', 'packing', 'ready']
+export const MEDICINE_STATUSES = [
+  'searching',
+  'new',
+  'quote_sent',
+  'packing',
+  'ready',
+  'picked_up',
+  'delivered',
+  'cancelled',
+  'no_vendor',
+]
+export const MEDICINE_ACTIVE = [
+  'searching',
+  'new',
+  'quote_sent',
+  'packing',
+  'ready',
+  'picked_up',
+]
 
 const itemSchema = new Schema(
   {
@@ -93,15 +111,27 @@ const medicineOrderSchema = new Schema(
       vendorShare: Number,
     },
     vendor: { type: Schema.Types.ObjectId, ref: 'VendorAccount' },
+    /**
+     * The Lifeline rider's delivery (models/bookings/MedicineDelivery.js).
+     * Unset means the pharmacy delivered it with its own rider, as it did
+     * before delivery riders existed.
+     */
+    delivery: { type: Schema.Types.ObjectId, ref: 'MedicineDelivery', default: null },
     vendorSnapshot: { name: String, area: String, phone: String },
-    offer: { vendor: { type: Schema.Types.ObjectId, ref: 'VendorAccount' }, expiresAt: Date },
+    offer: {
+      vendor: { type: Schema.Types.ObjectId, ref: 'VendorAccount' },
+      expiresAt: Date,
+    },
     offers: [
       {
         vendor: { type: Schema.Types.ObjectId, ref: 'VendorAccount' },
         distanceKm: Number,
         itemsInStock: Number,
         offeredAt: Date,
-        response: { type: String, enum: ['accepted', 'rejected', 'timeout', 'withdrawn'] },
+        response: {
+          type: String,
+          enum: ['accepted', 'rejected', 'timeout', 'withdrawn'],
+        },
         reason: String,
         at: Date,
       },
@@ -117,7 +147,9 @@ const medicineOrderSchema = new Schema(
       amount: Number,
       discount: Number,
     },
-    timeline: [{ status: String, at: { type: Date, default: Date.now }, by: String, note: String }],
+    timeline: [
+      { status: String, at: { type: Date, default: Date.now }, by: String, note: String },
+    ],
     cancelReason: { type: String, default: '' },
     cancelledBy: { type: String, default: '' },
   },
