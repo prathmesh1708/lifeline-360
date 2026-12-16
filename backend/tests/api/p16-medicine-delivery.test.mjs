@@ -84,6 +84,19 @@ r = await j('GET', '/partner/me', null, T(rider))
 const codes = (r.b.data?.documents || []).map((d) => d.type)
 ok('a rider is asked for Aadhaar, not a PUC', codes.includes('aadhaar') && !codes.includes('puc'), codes)
 
+/**
+ * An earlier suite can leave an order sitting on a pharmacy's screen — most
+ * often because that suite itself failed. Vendor routing skips a pharmacy that
+ * already holds a live offer (medicine.service candidates() → `pending`) for
+ * the whole accept window, so this suite would find nobody to pack its orders
+ * and every delivery test below would fail for an unrelated reason. Clear
+ * anything still waiting first.
+ */
+await adminLogin()
+const waiting = ((await A('GET', '/bookings/medicine?status=new&limit=100')).b.data || []).filter((o) => o.status === 'new')
+for (const w of waiting) await A('POST', `/bookings/medicine/${w.id}/cancel`, { reason: 'Freeing the pharmacy for the delivery-rider suite' })
+ok(`pharmacies are free to take this suite's orders (cleared ${waiting.length} left over)`, true)
+
 /* ------------------------------------------------- a rider carries a COD order */
 
 await j('POST', '/delivery/status', { online: true }, T(rider))
