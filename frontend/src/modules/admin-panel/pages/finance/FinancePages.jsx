@@ -10,14 +10,15 @@ import { Alert, Badge, Btn, Card, CheckboxGroup, Field, Modal, PageHeader, Spinn
 const rupees = (n) => (n == null ? '—' : `${n < 0 ? '−' : ''}₹${Math.abs(n).toLocaleString('en-IN')}`)
 const SERVICES = [
   { value: 'ambulance', label: 'Ambulance' },
-  { value: 'medicine', label: 'Medicine' },
+  { value: 'medicine', label: 'Medicine (pharmacy’s cut)' },
+  { value: 'medicine_delivery', label: 'Medicine delivery (rider’s cut)' },
   { value: 'nursing', label: 'Nursing' },
   { value: 'lab', label: 'Lab tests' },
   { value: 'doctor', label: 'Doctor' },
   { value: 'membership', label: 'Membership' },
 ]
 const serviceLabel = (v) => SERVICES.find((s) => s.value === v)?.label ?? v
-const ROLE = { driver: 'Driver', vendor: 'Vendor', caretaker: 'Caretaker', lab: 'Lab', blood_bank: 'Blood bank' }
+const ROLE = { driver: 'Driver', medicine_delivery: 'Delivery rider', vendor: 'Vendor', caretaker: 'Caretaker', lab: 'Lab', blood_bank: 'Blood bank' }
 
 /* ================================================================ Pricing & commission */
 

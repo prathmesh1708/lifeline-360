@@ -50,7 +50,7 @@ export default function ActiveDeliveryScreen() {
     }
     try {
       await deliver(otp, job.collectAmount > 0 ? cash : false);
-      Alert.alert('Delivered', `Order ${job.orderCode || job.code} is complete. You earned ${rupees(job.deliveryFee)}.`);
+      Alert.alert('Delivered', `Order ${job.orderCode || job.code} is complete. You earned ${rupees(job.earning ?? job.deliveryFee)}.`);
     } catch (e) {
       const err = e as ApiError;
       setOtpError(err.fieldErrors?.otp || err.message);

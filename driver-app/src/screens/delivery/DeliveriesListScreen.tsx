@@ -52,7 +52,7 @@ export default function DeliveriesListScreen() {
                 {item.orderCode || item.code}
               </T>
               <T w="bold" size={15} color={colors.greenText}>
-                {rupees(item.deliveryFee)}
+                {rupees(item.earning ?? item.deliveryFee)}
               </T>
             </View>
             <T size={13} color={colors.ink2}>

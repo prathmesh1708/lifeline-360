@@ -352,8 +352,11 @@ cw.on('rider:location', (x) => { if (!early) early = x })
 await j('POST', '/delivery/location', { lat: 28.6301, lng: 77.2101 }, T(rider))
 await sleep(600)
 ok('a rider who has only been offered the job is not tracked', early === null, early)
-await j('POST', `/delivery/offers/${offP?.id}/accept`, {}, T(rider))
-const later = new Promise((res) => { cw.once('rider:location', res); setTimeout(() => res(null), 3000) })
+r = await j('POST', `/delivery/offers/${offP?.id}/accept`, {}, T(rider))
+ok('the rider takes the job', r.s === 200 && r.b.data?.status === 'assigned', r.b)
+// A generous window: a busy server can take a moment, and this asserts the
+// position arrives at all, not how fast.
+const later = new Promise((res) => { cw.once('rider:location', res); setTimeout(() => res(null), 10000) })
 await j('POST', '/delivery/location', { lat: 28.6302, lng: 77.2102 }, T(rider))
 ok('once they take it, the customer sees them', (await later)?.lat === 28.6302, 'no location after accept')
 cw.close()
@@ -375,6 +378,54 @@ const dT = (await adminDelivery(oT.id))?.delivery
 ok('the ignored offer still times out on schedule', dT?.status === 'no_rider' && dT.offers?.[0]?.response === 'timeout', { status: dT?.status, response: dT?.offers?.[0]?.response })
 await adminLogin(); await A('PATCH', '/settings', { values: { 'ops.deliveryOfferSeconds': 45 } })
 await offline(rider)
+
+/* ------------------------------------------------- admin controls the radius and the commission */
+
+const setOps = async (values) => { await adminLogin(); return A('PATCH', '/settings', { values }) }
+const ledgerFor = async (tok, code) => ((await j('GET', '/partner/earnings', null, T(tok))).b.data?.entries || []).filter((e) => e.bookingCode === code)
+
+// A rider far from the pharmacy: in range only when the admin widens the radius.
+await offline(rider2); await offline(rider3)
+await online(rider)
+await j('POST', '/delivery/location', { lat: 29.03, lng: 77.2167 }, T(rider)) // ~44 km north of the CP pharmacy
+await drain([rider])
+r = await setOps({ 'ops.deliveryRadiusKm': 20 }); ok('admin sets the rider radius to 20 km', r.s === 200, r.b)
+const oFar = await packedOrder()
+await j('POST', `/partner/vendor/orders/${oFar.id}/ready`, null, T(v1))
+await sleep(1500)
+let adFar = await adminDelivery(oFar.id)
+ok('at 20 km a rider 44 km away is not offered the job', adFar?.delivery?.status === 'no_rider', adFar?.delivery?.status)
+
+r = await setOps({ 'ops.deliveryRadiusKm': 60 }); ok('admin widens the rider radius to 60 km', r.s === 200, r.b)
+await j('POST', '/delivery/status', { online: false }, T(rider))
+await online(rider)
+await j('POST', '/delivery/location', { lat: 29.03, lng: 77.2167 }, T(rider))
+const offFar = await waitRiderOffer(rider, oFar.code)
+ok('the new radius takes effect at once — the same rider is now offered it', Boolean(offFar), 'still not offered')
+await setOps({ 'ops.deliveryRadiusKm': 20 })
+
+// The rider's commission is an admin commission rule, like every other service's.
+r = await adminLogin()
+let rules = (await A('GET', '/commission-rules?limit=100')).b.data || []
+const riderRule = rules.find((x) => x.service === 'medicine_delivery' && !x.partner)
+ok('there is a default commission rule for medicine delivery riders', Boolean(riderRule), rules.map((x) => x.service))
+ok('riders start at 0% so they keep the whole delivery fee', riderRule?.percent === 0, riderRule?.percent)
+
+r = await A('PUT', `/commission-rules/${riderRule?.id}`, { service: 'medicine_delivery', partner: null, percent: 10, note: '', active: true })
+ok('admin sets the rider commission to 10%', r.s === 200 && r.b.data?.percent === 10, r.b)
+
+// Deliver one order at the new rate.
+await j('POST', `/delivery/offers/${offFar?.id}/accept`, {}, T(rider))
+await j('POST', `/delivery/jobs/${offFar?.id}/pickup`, null, T(rider))
+const otpFar = (await j('GET', `/app/medicine/orders/${oFar.id}`, null, T(cust))).b.data?.deliveryOtp
+r = await j('POST', `/delivery/jobs/${offFar?.id}/delivered`, { otp: otpFar, cashCollected: true }, T(rider))
+ok('delivered at the new commission rate', r.b.data?.status === 'delivered', r.b)
+const farEntries = await ledgerFor(rider, oFar.code)
+const earned = farEntries.find((e) => e.kind === 'earning')
+ok('the rider keeps ₹27 of the ₹30 fee at 10%', earned?.amount === 27, farEntries)
+ok('the ledger records the 10% cut against the rider', earned?.commission === 3 && earned?.commissionPercent === 10, earned)
+r = await A('PUT', `/commission-rules/${riderRule?.id}`, { service: 'medicine_delivery', partner: null, percent: 0, note: '', active: true })
+ok('admin can put it back to 0%', r.b.data?.percent === 0, r.b)
 
 console.log(`\n${fails ? '❌' : '✅'} p16: ${fails} failure(s)`)
 process.exit(fails ? 1 : 0)

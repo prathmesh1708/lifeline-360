@@ -19,11 +19,17 @@
  *   screens/home/HomeScreen.tsx    (driver) enhanced web dashboard (+ DashboardParts.tsx)
  *   user-app: theme/index.ts, components/ui.tsx and screens/{home,doctor,medicine,
  *     membership,ambulance,profile}.tsx   web UI redesign (same logic, new presentation)
+ *   partner-app: screens/vendor/{OrderScreens,CatalogueScreens,FulfilScreens}.tsx
+ *     pharmacy web UI redesign (same logic, new presentation)
  *   index.tsx                web entry (does not exist in the mobile app)
  *
  * Web-only files (not in the mobile app, never overwritten) that mirror a mobile
  * screen and need changes ported by hand:
  *   partner-app screens/caretaker/DashboardScreens.tsx   CaretakerTodayScreen + EarningsScreen (caretaker)
+ *   partner-app screens/vendor/AnalyticsScreen.tsx          vendor Earnings tab (pharmacy analytics)
+ *   partner-app screens/vendor/PharmacyAccountScreens.tsx   vendor Profile tab + PharmacyProfileScreen
+ *   partner-app components/pharmacy-ui.tsx, components/PharmacyBottomNav.tsx,
+ *     theme/pharmacyTheme.ts                               pharmacy design system (web only)
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -61,6 +67,10 @@ const WEB_EDITED = new Set([
   'user-app:screens/blood.tsx',
   // Laboratory panel era: tests carry their lab (labId/labName), one lab per booking, per-lab slots
   'user-app:screens/lab.tsx',
+  // partner-app pharmacy web redesign (same logic and API calls, new presentation)
+  'partner-app:screens/vendor/OrderScreens.tsx',
+  'partner-app:screens/vendor/CatalogueScreens.tsx',
+  'partner-app:screens/vendor/FulfilScreens.tsx',
   'user-app:api/catalog.ts',
   'user-app:api/phase9.ts',
   'user-app:data/catalog.ts',

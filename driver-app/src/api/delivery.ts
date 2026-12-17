@@ -22,8 +22,10 @@ export type DeliveryJob = {
   drop: { line?: string; area?: string; city?: string; pincode?: string; location?: Point };
   /** Cash to take at the door; 0 when the customer pays in the app. */
   collectAmount: number;
-  /** What the rider earns for this delivery. */
+  /** The order's delivery fee. */
   deliveryFee: number;
+  /** What the rider actually keeps: the fee less Lifeline's cut (set in Admin → Pricing & commission). */
+  earning: number;
   acceptBy: string | null;
   distanceKm: number | null;
   etaMinutes: number | null;

@@ -21,7 +21,7 @@ export default function DeliveryHomeScreen() {
   const { profile } = useDriverStore();
   const { online, toggleOnline, job, history, busy } = useDeliveryStore();
   const today = history.filter((d) => isToday(d.pickedUpAt));
-  const earned = today.reduce((s, d) => s + (d.deliveryFee || 0), 0);
+  const earned = today.reduce((s, d) => s + (d.earning ?? d.deliveryFee ?? 0), 0);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

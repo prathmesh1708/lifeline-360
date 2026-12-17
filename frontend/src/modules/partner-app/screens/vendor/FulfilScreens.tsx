@@ -1,8 +1,19 @@
+/**
+ * Pharmacy fulfilment: the prescription quote builder, the packing checklist and
+ * the hand-over screen.
+ *
+ * Web presentation of the mobile FulfilScreens. Every piece of logic — the
+ * prescription reading and matching, the quote, the packing state, the
+ * substitution sheet and the delivery-code check — is unchanged; only the
+ * chrome and the tokens are the pharmacy design system's.
+ */
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from '@/modules/app-kit/rn';
 import { useNavigation, useRoute } from '@/modules/app-kit/navigation';
-import { Bike, CheckCircle2, Minus, Phone, Plus, Search, Sparkles, X } from 'lucide-react';
-import { AppBar, BottomBar, Button, CheckBox, ProductThumb, T, colors, radius, rupees, service } from '../../ui';
+import { Bike, CheckCircle2, Minus, Phone, Pill, Plus, Search, Sparkles, X } from 'lucide-react';
+import { CheckBox, T, rupees } from '../../ui';
+import { P } from '../../theme/pharmacyTheme';
+import { PharmacyAppBar, PharmacyBottomBar, PharmacyButton } from '../../components/pharmacy-ui';
 import { orderTotal, usePartnerStore } from '../../store/PartnerStore';
 import { Medicine, OrderItem, RxReadLine } from '../../store/types';
 import { errorText } from '../../api/partner';
@@ -88,15 +99,15 @@ export function RxQuoteScreen() {
   const total = orderTotal({ items, deliveryFee: 0 });
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title="Build quote" subtitle={`${order.code} · ${order.customerName}`} />
+    <View style={{ flex: 1, backgroundColor: P.bg }}>
+      <PharmacyAppBar title="Build quote" subtitle={`${order.code} · ${order.customerName}`} onBack={() => nav.goBack()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}>
         <View>
           <Pressable onPress={() => setRxOpen((v) => !v)} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
             <T w="bold" size={14}>
               Prescription
             </T>
-            <T w="bold" size={13} color={colors.teal}>
+            <T w="bold" size={13} color={P.teal}>
               {rxOpen ? 'Hide' : 'Show'}
             </T>
           </Pressable>
@@ -104,16 +115,16 @@ export function RxQuoteScreen() {
         </View>
 
         {order.prescription.readStatus === 'pending' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: service.medicine.bg, borderRadius: radius.md, padding: 12 }}>
-            <Sparkles size={15} color={service.medicine.text} />
-            <T size={13} color={service.medicine.text}>Reading the prescription… medicines will be added here.</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: P.mint, borderRadius: P.radiusInner, padding: 12 }}>
+            <Sparkles size={15} color={P.teal} />
+            <T size={13} color={P.teal}>Reading the prescription… medicines will be added here.</T>
           </View>
         ) : null}
 
         {read.length ? (
-          <View style={{ backgroundColor: colors.white, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 12, gap: 8 }}>
+          <View style={{ backgroundColor: P.card, borderRadius: P.radiusInner, borderWidth: 1, borderColor: P.borderSoft, padding: 12, gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={15} color={service.medicine.text} />
+              <Sparkles size={15} color={P.teal} />
               <T w="bold" size={13} style={{ flex: 1 }}>Read from the prescription · check each one</T>
             </View>
             {read.map((l, idx) => {
@@ -121,14 +132,14 @@ export function RxQuoteScreen() {
               const added = items.find((i) => i.medId === l.medicine || l.alternatives.includes(i.medId) || opts.some((m) => m.id === i.medId));
               const state = added ? `Added: ${added.name}` : opts.length ? 'Pick the right one' : l.status === 'unmatched' ? 'Not in catalogue: search below' : 'Out of stock';
               return (
-                <View key={idx} style={{ borderTopWidth: idx ? 1 : 0, borderTopColor: colors.line, paddingTop: idx ? 8 : 0, gap: 4 }}>
+                <View key={idx} style={{ borderTopWidth: idx ? 1 : 0, borderTopColor: P.borderSoft, paddingTop: idx ? 8 : 0, gap: 4 }}>
                   <T w="semibold" size={13.5}>{l.text}{l.dosage ? ` · ${l.dosage}` : ''}{l.days ? ` · ${l.days} days` : ''}</T>
-                  <T size={11.5} color={added ? colors.teal : !opts.length ? '#B42318' : colors.muted}>{state}</T>
+                  <T size={11.5} color={added ? P.teal : !opts.length ? '#B42318' : P.textSecondary}>{state}</T>
                   {!added && opts.length ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                       {opts.map((m) => (
-                        <Pressable key={m.id} onPress={() => setItems((cur) => [...cur, toItem(m, Math.min(l.qty || 1, m.stock))])} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 }}>
-                          <Plus size={13} color={colors.teal} />
+                        <Pressable key={m.id} onPress={() => setItems((cur) => [...cur, toItem(m, Math.min(l.qty || 1, m.stock))])} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: P.border, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 }}>
+                          <Plus size={13} color={P.teal} />
                           <T size={12} w="semibold">{m.name}</T>
                         </Pressable>
                       ))}
@@ -141,89 +152,89 @@ export function RxQuoteScreen() {
         ) : null}
 
         {!read.length && pending.length ? (
-          <View style={{ backgroundColor: service.medicine.bg, borderRadius: radius.md, padding: 12, gap: 8 }}>
+          <View style={{ backgroundColor: P.mint, borderRadius: P.radiusInner, padding: 12, gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={15} color={service.medicine.text} />
-              <T w="bold" size={13} color={service.medicine.text} style={{ flex: 1 }}>
+              <Sparkles size={15} color={P.teal} />
+              <T w="bold" size={13} color={P.teal} style={{ flex: 1 }}>
                 {pending.length} matching medicines in your stock
               </T>
               <T
                 w="bold"
                 size={13}
-                color={colors.teal}
+                color={P.teal}
                 onPress={() => setItems((cur) => [...cur, ...pending.map((m) => toItem(m, m.category === 'heart' || m.category === 'diabetes' ? 2 : 1))])}>
                 Add all
               </T>
             </View>
-            <T size={12} color={service.medicine.text}>
+            <T size={12} color={P.teal}>
               {pending.map((m) => m.name).join(' · ')}
             </T>
           </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, borderRadius: radius.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.lineStrong, paddingHorizontal: 12 }}>
-          <Search size={18} color={colors.muted} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search your catalogue" placeholderTextColor={colors.faint} style={{ flex: 1, fontFamily: 'PlusJakartaSans-Medium', fontSize: 14, color: colors.ink }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, borderRadius: P.radiusInner, backgroundColor: P.card, borderWidth: 1, borderColor: P.border, paddingHorizontal: 12 }}>
+          <Search size={18} color={P.textSecondary} />
+          <TextInput value={q} onChangeText={setQ} placeholder="Search your catalogue" placeholderTextColor={P.textFaint} style={{ flex: 1, fontFamily: 'PlusJakartaSans-Medium', fontSize: 14, color: P.text }} />
           {q ? (
             <Pressable onPress={() => setQ('')} accessibilityLabel="Clear search">
-              <X size={18} color={colors.muted} />
+              <X size={18} color={P.textSecondary} />
             </Pressable>
           ) : null}
         </View>
         {results.length ? (
-          <View style={{ backgroundColor: colors.white, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line }}>
+          <View style={{ backgroundColor: P.card, borderRadius: P.radiusInner, borderWidth: 1, borderColor: P.borderSoft }}>
             {results.map((m, i) => {
               const out = !m.inStock || m.stock === 0;
               return (
-                <Pressable key={m.id} disabled={out} onPress={() => { add(m); setQ(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line, opacity: out ? 0.5 : 1 }}>
+                <Pressable key={m.id} disabled={out} onPress={() => { add(m); setQ(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: P.borderSoft, opacity: out ? 0.5 : 1 }}>
                   <View style={{ flex: 1 }}>
                     <T w="semibold" size={13.5}>{m.name}</T>
-                    <T size={11.5} color={colors.muted}>{m.pack} · {out ? 'Out of stock' : `${m.stock} in stock`}</T>
+                    <T size={11.5} color={P.textSecondary}>{m.pack} · {out ? 'Out of stock' : `${m.stock} in stock`}</T>
                   </View>
                   <T w="bold" size={13.5}>{rupees(m.price)}</T>
-                  {!out ? <Plus size={18} color={colors.teal} /> : null}
+                  {!out ? <Plus size={18} color={P.teal} /> : null}
                 </Pressable>
               );
             })}
           </View>
         ) : null}
 
-        <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14 }}>
+        <View style={{ backgroundColor: P.card, borderRadius: P.radiusCard, borderWidth: 1, borderColor: P.borderSoft, padding: 14 }}>
           <T w="bold" size={14} style={{ marginBottom: 4 }}>
             Quote ({items.length})
           </T>
           {items.length ? (
             items.map((i) => (
-              <View key={i.medId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+              <View key={i.medId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: P.borderSoft }}>
                 <View style={{ flex: 1 }}>
                   <T w="semibold" size={13.5}>{i.name}</T>
-                  <T size={11.5} color={colors.muted}>{rupees(i.price)} · {i.pack}</T>
+                  <T size={11.5} color={P.textSecondary}>{rupees(i.price)} · {i.pack}</T>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: P.border, borderRadius: 8 }}>
                   <Pressable accessibilityLabel="Decrease" onPress={() => setQty(i.medId, -1)} style={{ padding: 8 }}>
-                    <Minus size={14} color={colors.ink} />
+                    <Minus size={14} color={P.text} />
                   </Pressable>
                   <T w="bold" size={13.5} style={{ minWidth: 20, textAlign: 'center' }}>{i.qty}</T>
                   <Pressable accessibilityLabel="Increase" onPress={() => setQty(i.medId, 1)} style={{ padding: 8 }}>
-                    <Plus size={14} color={colors.ink} />
+                    <Plus size={14} color={P.text} />
                   </Pressable>
                 </View>
                 <T w="bold" size={13.5} style={{ width: 62, textAlign: 'right' }}>{rupees(i.qty * i.price)}</T>
               </View>
             ))
           ) : (
-            <T size={13} color={colors.muted} style={{ paddingVertical: 10 }}>
+            <T size={13} color={P.textSecondary} style={{ paddingVertical: 10 }}>
               Add the medicines written on the prescription.
             </T>
           )}
         </View>
       </ScrollView>
-      <BottomBar>
+      <PharmacyBottomBar>
         <View style={{ flex: 1 }}>
-          <T size={12} color={colors.muted}>Quote total</T>
+          <T size={12} color={P.textSecondary}>Quote total</T>
           <T w="extrabold" size={18}>{rupees(total)}</T>
         </View>
-        <Button
+        <PharmacyButton
           title="Send quote"
           disabled={!items.length}
           onPress={() => {
@@ -232,7 +243,7 @@ export function RxQuoteScreen() {
           }}
           style={{ flex: 1.4 }}
         />
-      </BottomBar>
+      </PharmacyBottomBar>
     </View>
   );
 }
@@ -255,26 +266,38 @@ export function PackingScreen() {
   const substitutes = swapMed ? catalogue.filter((m) => m.category === swapMed.category && m.id !== swapMed.id && m.inStock && m.stock > 0) : [];
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title="Packing" subtitle={`${order.code} · ${packed} of ${live.length} packed`} />
-      <View style={{ height: 4, backgroundColor: colors.line }}>
-        <View style={{ height: 4, width: `${live.length ? (packed / live.length) * 100 : 0}%`, backgroundColor: colors.green }} />
+    <View style={{ flex: 1, backgroundColor: P.bg }}>
+      <PharmacyAppBar title="Packing" subtitle={`${order.code} · ${packed} of ${live.length} packed`} onBack={() => nav.goBack()} />
+      <View style={{ height: 4, backgroundColor: P.borderSoft }}>
+        <View style={{ height: 4, width: `${live.length ? (packed / live.length) * 100 : 0}%`, backgroundColor: P.success }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-        <T size={12.5} color={colors.muted} lh={18}>
+        <T size={12.5} color={P.textSecondary} lh={18}>
           Tick each item as it goes into the bag. Check the batch and expiry on every strip.
         </T>
         {order.items.map((i) => {
           const m = catalogue.find((x) => x.id === i.medId);
           return (
-            <View key={i.medId} style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: i.packed ? colors.green : colors.line, padding: 12, opacity: i.unavailable ? 0.6 : 1 }}>
+            <View key={i.medId} style={{ backgroundColor: P.card, borderRadius: P.radiusCard, borderWidth: 1, borderColor: i.packed ? P.success : P.borderSoft, padding: 12, opacity: i.unavailable ? 0.6 : 1 }}>
               <Pressable disabled={i.unavailable} onPress={() => dispatch({ type: 'TOGGLE_PACKED', id: order.id, medId: i.medId })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <ProductThumb tint={tintFor(m?.category ?? '')} size={48} />
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 15,
+                    backgroundColor: tintFor(m?.category ?? '').bg,
+                    borderWidth: 1,
+                    borderColor: P.borderSoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Pill size={21} color={tintFor(m?.category ?? '').fg} strokeWidth={1.9} />
+                </View>
                 <View style={{ flex: 1 }}>
                   <T w="bold" size={14} style={i.unavailable ? { textDecorationLine: 'line-through' } : undefined}>
                     {i.qty} × {i.name}
                   </T>
-                  <T size={12} color={colors.muted}>
+                  <T size={12} color={P.textSecondary}>
                     {i.pack}
                     {i.rx ? ' · Rx' : ''}
                   </T>
@@ -284,15 +307,15 @@ export function PackingScreen() {
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
                 {i.unavailable ? (
                   <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                    <T size={12} color={colors.amberText} style={{ flex: 1 }}>
+                    <T size={12} color={P.warningText} style={{ flex: 1 }}>
                       {i.substitute ? `Suggested ${i.substitute} to the customer` : 'Removed from the order'}
                     </T>
-                    <T w="bold" size={12.5} color={colors.teal} onPress={() => dispatch({ type: 'SET_UNAVAILABLE', id: order.id, medId: i.medId, unavailable: false })}>
+                    <T w="bold" size={12.5} color={P.teal} onPress={() => dispatch({ type: 'SET_UNAVAILABLE', id: order.id, medId: i.medId, unavailable: false })}>
                       Undo
                     </T>
                   </View>
                 ) : (
-                  <T w="bold" size={12.5} color={colors.redText} onPress={() => setSwapFor(i)}>
+                  <T w="bold" size={12.5} color={P.errorText} onPress={() => setSwapFor(i)}>
                     Not available?
                   </T>
                 )}
@@ -301,8 +324,8 @@ export function PackingScreen() {
           );
         })}
       </ScrollView>
-      <BottomBar>
-        <Button
+      <PharmacyBottomBar>
+        <PharmacyButton
           title={busy ? 'Updating…' : ready ? 'Packed · ready for pickup' : `Pack ${live.length - packed} more`}
           disabled={!ready || busy}
           onPress={async () => {
@@ -318,10 +341,10 @@ export function PackingScreen() {
           }}
           style={{ flex: 1 }}
         />
-      </BottomBar>
+      </PharmacyBottomBar>
 
       <Sheet visible={!!swapFor} onClose={() => setSwapFor(null)} title={swapFor ? `${swapFor.name} not available` : ''}>
-        <T size={13} color={colors.muted} lh={19} style={{ marginBottom: 8 }}>
+        <T size={13} color={P.textSecondary} lh={19} style={{ marginBottom: 8 }}>
           Suggest a substitute from the same category, or remove the item. The customer is refunded for removed items.
         </T>
         {substitutes.map((m) => (
@@ -332,15 +355,15 @@ export function PackingScreen() {
               dispatch({ type: 'SET_UNAVAILABLE', id: order.id, medId: swapFor.medId, unavailable: true, substitute: m.name });
               setSwapFor(null);
             }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: P.borderSoft }}>
             <View style={{ flex: 1 }}>
               <T w="semibold" size={14}>{m.name}</T>
-              <T size={12} color={colors.muted}>{m.pack} · {m.stock} in stock</T>
+              <T size={12} color={P.textSecondary}>{m.pack} · {m.stock} in stock</T>
             </View>
             <T w="bold" size={13.5}>{rupees(m.price)}</T>
           </Pressable>
         ))}
-        <Button
+        <PharmacyButton
           title="Remove item from order"
           variant="ghost"
           onPress={() => {
@@ -369,17 +392,17 @@ export function HandoverScreen() {
 
   if (order.status === 'completed') {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.white, padding: 24, justifyContent: 'center' }}>
-        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
-          <CheckCircle2 size={40} color={colors.green} />
+      <View style={{ flex: 1, backgroundColor: P.card, padding: 24, justifyContent: 'center' }}>
+        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: P.successSoft, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
+          <CheckCircle2 size={40} color={P.success} />
         </View>
         <T w="extrabold" size={22} center style={{ marginTop: 18 }}>
           Delivered
         </T>
-        <T size={14} color={colors.muted} center lh={21} style={{ marginTop: 8 }}>
+        <T size={14} color={P.textSecondary} center lh={21} style={{ marginTop: 8 }}>
           {order.code} was delivered to {order.customerName}.{order.payment === 'Cash on delivery' ? ` Collect ${rupees(orderTotal(order))} in cash.` : ''} Your earnings are updated.
         </T>
-        <Button title="Back to orders" onPress={() => nav.navigate('VendorTabs', { screen: 'VendorOrders' })} style={{ marginTop: 28 }} />
+        <PharmacyButton title="Back to orders" onPress={() => nav.navigate('VendorTabs', { screen: 'VendorOrders' })} style={{ marginTop: 28 }} />
       </View>
     );
   }
@@ -397,28 +420,28 @@ export function HandoverScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title="Hand over" subtitle={order.code} />
+    <View style={{ flex: 1, backgroundColor: P.bg }}>
+      <PharmacyAppBar title="Hand over" subtitle={order.code} onBack={() => nav.goBack()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16 }}>
-        <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.skySoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Bike size={22} color={colors.sky} />
+        <View style={{ backgroundColor: P.card, borderRadius: P.radiusCard, borderWidth: 1, borderColor: P.borderSoft, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: P.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Bike size={22} color={P.blue} />
           </View>
           <View style={{ flex: 1 }}>
             <T w="bold" size={15}>{order.customerName}</T>
-            <T size={12.5} color={colors.muted}>{order.address}</T>
+            <T size={12.5} color={P.textSecondary}>{order.address}</T>
           </View>
-          <Pressable accessibilityLabel="Call customer" onPress={() => nav.navigate('MaskedCall', { name: order.customerName, label: 'Customer' })} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>
-            <Phone size={18} color={colors.teal} />
+          <Pressable accessibilityLabel="Call customer" onPress={() => nav.navigate('MaskedCall', { name: order.customerName, label: 'Customer' })} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: P.mint, alignItems: 'center', justifyContent: 'center' }}>
+            <Phone size={18} color={P.teal} />
           </Pressable>
         </View>
 
-        <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 18, gap: 16 }}>
+        <View style={{ backgroundColor: P.card, borderRadius: P.radiusCard, borderWidth: 1, borderColor: P.borderSoft, padding: 18, gap: 16 }}>
           <View>
             <T w="bold" size={16} center>
               Enter the customer’s delivery code
             </T>
-            <T size={13} color={colors.muted} center style={{ marginTop: 4 }} lh={19}>
+            <T size={13} color={P.textSecondary} center style={{ marginTop: 4 }} lh={19}>
               Ask the customer for the 4-digit code shown in their Lifeline 360 app, then hand over the bag.
             </T>
           </View>
@@ -432,14 +455,14 @@ export function HandoverScreen() {
             }}
           />
           {error ? (
-            <T size={12.5} color={colors.redText} center>
+            <T size={12.5} color={P.errorText} center>
               {error}
             </T>
           ) : null}
         </View>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
-          <T size={13} color={colors.ink2}>{order.items.filter((i) => !i.unavailable).length} items · {order.payment}</T>
+          <T size={13} color={P.textBody}>{order.items.filter((i) => !i.unavailable).length} items · {order.payment}</T>
           <T w="bold" size={13}>{rupees(orderTotal(order))}</T>
         </View>
       </ScrollView>

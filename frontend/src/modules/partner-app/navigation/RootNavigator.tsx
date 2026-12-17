@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
 import { StatusBar } from '@/modules/app-kit/rn';
 import LumaBar from '@/components/ui/futuristic-nav';
+import PharmacyBottomNav, { PharmacyTabItem } from '../components/PharmacyBottomNav';
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@/modules/app-kit/navigation';
 import { createNativeStackNavigator } from '@/modules/app-kit/navigation';
 import { BottomTabBarProps, createBottomTabNavigator } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
-import { CalendarDays, ChartColumn, House, Package, ShoppingBag, TrendingUp, User } from 'lucide-react';
+import { BarChart3, CalendarDays, ChartColumn, House, Package, ShoppingBag, User } from 'lucide-react';
 import { colors } from '../ui';
 import { usePartnerStore } from '../store/PartnerStore';
 
@@ -13,14 +14,12 @@ import { LoginScreen, OtpScreen, RoleSelectionScreen, SplashScreen } from '../sc
 import { BasicDetailsScreen, DocumentUploadScreen, KycDocumentsScreen, KycPendingScreen, WelcomeScreen } from '../screens/shared/OnboardingScreens';
 import {
   DocumentsStatusScreen,
-  EarningsScreen,
   EditCaretakerProfileScreen,
   HelpScreen,
   LegalScreen,
   MaskedCallScreen,
   NotificationsScreen,
   PayoutAccountScreen,
-  PharmacyProfileScreen,
   ProfileScreen,
   SettingsScreen,
   TransactionsScreen,
@@ -28,6 +27,8 @@ import {
 import { OrderAlertScreen, OrderDetailScreen, OrderHistoryScreen, VendorOrdersScreen } from '../screens/vendor/OrderScreens';
 import { HandoverScreen, PackingScreen, RxQuoteScreen } from '../screens/vendor/FulfilScreens';
 import { CategoriesScreen, MedicineFormScreen, VendorCatalogueScreen } from '../screens/vendor/CatalogueScreens';
+import { VendorAnalyticsScreen } from '../screens/vendor/AnalyticsScreen';
+import { PharmacyProfileScreen, PharmacyProfileTabScreen } from '../screens/vendor/PharmacyAccountScreens';
 import { BookingDetailScreen, CaretakerRequestsScreen, RequestAlertScreen } from '../screens/caretaker/BookingScreens';
 import { ActiveServiceScreen, AvailabilityScreen, CheckInScreen, CompleteServiceScreen, RatingsScreen, ServicesRatesScreen } from '../screens/caretaker/ShiftScreens';
 import { CaretakerEarningsScreen, CaretakerHomeScreen } from '../screens/caretaker/DashboardScreens';
@@ -45,11 +46,16 @@ function syncStatusBar() {
 
 type TabDef = { name: string; label: string; Icon: typeof ShoppingBag; component: React.ComponentType<any> };
 
+/**
+ * Web: the pharmacy tabs use the redesigned pharmacy screens (same store data,
+ * same API calls, new presentation). Orders keeps the dashboard, Catalogue is
+ * presented as Inventory, Earnings as Analytics.
+ */
 const VENDOR_TABS: TabDef[] = [
   { name: 'VendorOrders', label: 'Orders', Icon: ShoppingBag, component: VendorOrdersScreen },
-  { name: 'VendorCatalogue', label: 'Catalogue', Icon: Package, component: VendorCatalogueScreen },
-  { name: 'VendorEarnings', label: 'Earnings', Icon: TrendingUp, component: EarningsScreen },
-  { name: 'VendorProfile', label: 'Profile', Icon: User, component: ProfileScreen },
+  { name: 'VendorCatalogue', label: 'Inventory', Icon: Package, component: VendorCatalogueScreen },
+  { name: 'VendorEarnings', label: 'Analytics', Icon: BarChart3, component: VendorAnalyticsScreen },
+  { name: 'VendorProfile', label: 'Profile', Icon: User, component: PharmacyProfileTabScreen },
 ];
 
 /**
@@ -104,7 +110,34 @@ function PartnerTabBar({ state, navigation, tabs, activeColor, glowFrom, inactiv
   );
 }
 
-const renderVendorTabBar = (p: BottomTabBarProps) => <PartnerTabBar {...p} tabs={VENDOR_TABS} activeColor={colors.green} glowFrom="#34E38E" />;
+/** Pharmacies get the mint pill bar with labels; caretakers keep the LumaBar. */
+function VendorTabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const { orders } = usePartnerStore();
+  const newOrders = orders.filter((o) => o.status === 'new').length;
+  return (
+    <PharmacyBottomNav
+      activeIndex={state.index}
+      bottomInset={insets.bottom}
+      items={state.routes.map((route) => {
+        const tab = VENDOR_TABS.find((t) => t.name === route.name) ?? VENDOR_TABS[0];
+        return {
+          key: route.key,
+          name: route.name as PharmacyTabItem['name'],
+          label: tab.label,
+          badge: route.name === 'VendorOrders' ? newOrders : undefined,
+        };
+      })}
+      onSelect={(index) => {
+        const route = state.routes[index];
+        const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (state.index !== index && !event.defaultPrevented) navigation.navigate(route.name);
+      }}
+    />
+  );
+}
+
+const renderVendorTabBar = (p: BottomTabBarProps) => <VendorTabBar {...p} />;
 const renderCaretakerTabBar = (p: BottomTabBarProps) => (
   <PartnerTabBar {...p} tabs={CARETAKER_TABS} activeColor={P.purple} glowFrom={P.purple} inactiveColor={P.muted} indicator="soft" indicatorColor={P.purpleSoft} className="bg-[#F5F7FA]" />
 );

@@ -111,6 +111,9 @@ export async function startDelivery(order) {
   if (existing) return existing
   const pickup = await pharmacyPickup(order)
   const prepaid = order.payment?.status === 'paid' || order.paymentMethod === 'online'
+  // The rate riders are shown while the job is on offer; re-read when one accepts.
+  const { commissionPercent } = await import('./ledger.service.js')
+  const basePercent = await commissionPercent('medicine_delivery', null)
   const delivery = await MedicineDelivery.create({
     code: await newDeliveryCode(),
     order: order._id,
@@ -128,6 +131,7 @@ export async function startDelivery(order) {
     paymentMethod: order.paymentMethod,
     collectAmount: prepaid ? 0 : (order.totals?.total ?? 0),
     deliveryFee: order.totals?.deliveryFee ?? 0,
+    commissionPercent: basePercent,
     timeline: [{ status: 'searching', by: 'system' }],
   })
   await MedicineOrder.updateOne({ _id: order._id }, { delivery: delivery._id })
@@ -339,6 +343,10 @@ export async function acceptDelivery(riderId, deliveryId) {
       { code: 'NOT_APPROVED' }
     )
 
+  // This rider's own rate, in case an admin gave them one.
+  const { commissionPercent } = await import('./ledger.service.js')
+  const riderPercent = await commissionPercent('medicine_delivery', riderId)
+
   const d = await MedicineDelivery.findOneAndUpdate(
     {
       _id: deliveryId,
@@ -348,6 +356,7 @@ export async function acceptDelivery(riderId, deliveryId) {
     },
     {
       status: 'assigned',
+      commissionPercent: riderPercent,
       rider: riderId,
       riderSnapshot: {
         name: partner.displayName || rider?.name || 'Your rider',
@@ -423,7 +432,7 @@ export async function riderDelivered(riderId, deliveryId, { otp, cashCollected }
     })
   }
 
-  const { recordJobEarning } = await import('./ledger.service.js')
+  const { recordJobEarning, split } = await import('./ledger.service.js')
   const { settleOrder } = await import('./medicine.service.js')
   const settled = await settleOrder(order, {
     cashCollected,
@@ -442,18 +451,25 @@ export async function riderDelivered(riderId, deliveryId, { otp, cashCollected }
     },
     { returnDocument: 'after' }
   )
-  // The rider's earning is the delivery fee; the platform takes no cut of it.
-  // It is booked against the DELIVERY, not the order: the ledger allows one
-  // earning per booking id, and the pharmacy's earning already used the order's.
+  // The rider earns the delivery fee, less whatever cut Admin → Pricing &
+  // commission sets for `medicine_delivery` (0% by default, so the rider keeps
+  // it all until an admin says otherwise). Booked against the DELIVERY, not the
+  // order: the ledger allows one earning per booking id, and the pharmacy's
+  // earning already used the order's.
+  const fee = done.deliveryFee ?? 0
+  // The rate stored when this rider took the job, so an admin changing it
+  // mid-delivery never changes what the rider was promised.
+  const percent = done.commissionPercent ?? 0
+  const { commission } = split(fee, percent)
   await recordJobEarning({
     user: riderId,
     role: 'medicine_delivery',
     service: 'medicine',
     bookingId: done._id,
     bookingCode: settled.code,
-    gross: done.deliveryFee ?? 0,
-    percent: 0,
-    commission: 0,
+    gross: fee,
+    percent,
+    commission,
     // The rider holds the whole order total in cash, not just their fee.
     cashCollected: Boolean(settled.cashCollected),
     cashAmount: settled.totals?.total ?? 0,

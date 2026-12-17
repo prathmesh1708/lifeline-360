@@ -18,6 +18,15 @@ export const SERVICES = [
   'membership',
 ]
 
+/**
+ * What a commission rule can be set on. A medicine delivery rider earns the
+ * delivery fee, which the platform may take a cut of — a separate rate from
+ * the pharmacy's cut on the medicines, so Admin → Pricing & commission can set
+ * the two independently. Payments and ledger entries still file a rider's
+ * delivery under `medicine`; only the rule is its own key.
+ */
+export const COMMISSION_SERVICES = [...SERVICES, 'medicine_delivery']
+
 /** One customer payment for one booking/order — online (gateway) or cash collected by the partner. */
 const paymentSchema = new Schema(
   {
@@ -124,6 +133,7 @@ export const LedgerEntry = mongoose.model('LedgerEntry', ledgerEntrySchema)
 const SERVICE_PARTNER_ROLE = {
   ambulance: 'driver',
   medicine: 'vendor',
+  medicine_delivery: 'medicine_delivery',
   nursing: 'caretaker',
   lab: 'lab',
 }
@@ -137,7 +147,7 @@ function commissionPartnerRef(doc) {
 /** Platform commission per service, optionally overridden for one partner. */
 const commissionRuleSchema = new Schema(
   {
-    service: { type: String, enum: SERVICES, required: true },
+    service: { type: String, enum: COMMISSION_SERVICES, required: true },
     partner: { type: Schema.Types.ObjectId, ref: commissionPartnerRef, default: null }, // null = default for the service
     percent: { type: Number, required: true, min: 0, max: 100 },
     note: { type: String, default: '' },

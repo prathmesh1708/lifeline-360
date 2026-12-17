@@ -3,6 +3,12 @@ import { CommissionRule, LedgerEntry } from '../models/finance/index.js'
 
 /** Used only if a service has no commission rule at all. */
 const FALLBACK_PERCENT = 20
+/**
+ * Services whose fallback isn't the usual 20%. A medicine delivery rider keeps
+ * the whole delivery fee until an admin sets a rate, so a database seeded
+ * before rider commissions existed never quietly starts taking a cut.
+ */
+const FALLBACK_BY_SERVICE = { medicine_delivery: 0 }
 
 /** Platform commission % for a service, using the partner's own rule if they have one. */
 export async function commissionPercent(service, partnerUserId) {
@@ -13,7 +19,7 @@ export async function commissionPercent(service, partnerUserId) {
   }).lean()
   const own = rules.find((r) => r.partner && String(r.partner) === String(partnerUserId))
   const base = rules.find((r) => !r.partner)
-  return (own ?? base)?.percent ?? FALLBACK_PERCENT
+  return (own ?? base)?.percent ?? FALLBACK_BY_SERVICE[service] ?? FALLBACK_PERCENT
 }
 
 /** Splits a job's value into commission and the partner's share (whole rupees; rounding favours the partner). */

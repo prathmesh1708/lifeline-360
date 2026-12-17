@@ -26,6 +26,10 @@ export function deliveryOut(d, viewer = 'customer') {
       /** What to collect at the door: 0 when the order is already paid. */
       collectAmount: obj.collectAmount ?? 0,
       deliveryFee: obj.deliveryFee ?? 0,
+      /** What the rider keeps: the fee less Lifeline's cut (rounded as ledger split() does). */
+      earning:
+        (obj.deliveryFee ?? 0) -
+        Math.floor(((obj.deliveryFee ?? 0) * (obj.commissionPercent ?? 0)) / 100),
       acceptBy: obj.offer?.expiresAt ?? null,
       distanceKm: obj.offers?.at?.(-1)?.distanceKm ?? null,
       etaMinutes: obj.offers?.at?.(-1)?.etaMinutes ?? null,

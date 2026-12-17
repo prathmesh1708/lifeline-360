@@ -118,7 +118,7 @@ export default function IncomingDeliveryModal() {
                 {offer.collectAmount > 0 ? `Collect ${rupees(offer.collectAmount)} in cash` : 'Paid in the app — collect nothing'}
               </T>
               <T size={12} color={colors.navyMuted}>
-                You earn {rupees(offer.deliveryFee)} for this delivery
+                You earn {rupees(offer.earning ?? offer.deliveryFee)} for this delivery
               </T>
             </View>
           </View>

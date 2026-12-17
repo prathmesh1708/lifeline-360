@@ -67,8 +67,15 @@ const medicineDeliverySchema = new Schema(
     paymentMethod: { type: String, enum: ['cod', 'online'], default: 'cod' },
     /** What the rider collects at the door: 0 when the order is already paid. */
     collectAmount: { type: Number, default: 0 },
-    /** The rider's earning for this delivery. */
+    /** The order's delivery fee — what the rider's earning is worked out from. */
     deliveryFee: { type: Number, default: 0 },
+    /**
+     * Lifeline's cut of the delivery fee, from Admin → Pricing & commission
+     * (`medicine_delivery`). Taken when the job is created and again when a
+     * rider accepts, so the figure the rider agreed to is the one they are
+     * paid, even if an admin changes the rate mid-job.
+     */
+    commissionPercent: { type: Number, default: 0 },
     cashCollected: { type: Boolean, default: false },
     /** The offer currently on a rider's screen. */
     offer: {

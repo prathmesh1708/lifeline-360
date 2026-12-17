@@ -62,3 +62,12 @@ test('the admin sees the offer history and the times', () => {
   assert.equal(out.offers.length, 1)
   assert.ok(out.times.assignedAt)
 })
+test('the rider is shown what they keep, not the gross fee', () => {
+  const out = deliveryOut({ ...base(), deliveryFee: 30, commissionPercent: 10 }, 'rider')
+  assert.equal(out.deliveryFee, 30)
+  assert.equal(out.earning, 27)
+})
+
+test('with no commission set the rider keeps the whole fee', () => {
+  assert.equal(deliveryOut({ ...base(), deliveryFee: 30 }, 'rider').earning, 30)
+})

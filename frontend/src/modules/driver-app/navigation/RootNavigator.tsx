@@ -1,6 +1,7 @@
 import React from 'react';
 import { StatusBar } from '@/modules/app-kit/rn';
 import LumaBar from '@/components/ui/futuristic-nav';
+import DeliveryBottomNav from '../components/DeliveryBottomNav';
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@/modules/app-kit/navigation';
 import { useDriverStore } from '../store/DriverStore';
 import { useDeliveryStore } from '../store/DeliveryStore';
@@ -86,16 +87,45 @@ const TABS = [
   { name: 'Profile', label: 'Profile', Icon: User, component: ProfileScreen },
 ];
 
-/** Riders see their deliveries where ambulance drivers see trips. */
+/** Riders see their Orders & Earnings tabs where ambulance drivers see Trips & Wallet. */
 const tabFor = (name: string, isRider: boolean) => {
   const t = TABS.find((x) => x.name === name)!;
-  return isRider && t.name === 'Trips' ? { ...t, label: 'Deliveries', Icon: Package } : t;
+  if (!isRider) return t;
+  if (t.name === 'Trips') return { ...t, label: 'Orders', Icon: Package };
+  if (t.name === 'Earnings') return { ...t, label: 'Earnings', Icon: Wallet };
+  return t;
 };
 
-/** Web: glassy floating pill (LumaBar) with a glow behind the active tab. Same tabs and behaviour as the app. */
+/** Web: medical riders get the new mint pill bar with labels; ambulance drivers keep LumaBar. */
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { isRider } = useDriverStore();
+  const { offer, job } = useDeliveryStore();
+
+  if (isRider) {
+    const activeOrdersCount = (offer ? 1 : 0) + (job ? 1 : 0);
+    return (
+      <DeliveryBottomNav
+        activeIndex={state.index}
+        bottomInset={insets.bottom}
+        items={state.routes.map((r) => {
+          const tab = tabFor(r.name, true);
+          return {
+            key: r.key,
+            name: r.name as 'Home' | 'Trips' | 'Earnings' | 'Profile',
+            label: tab.label,
+            badge: r.name === 'Trips' ? activeOrdersCount : undefined,
+          };
+        })}
+        onSelect={(i) => {
+          const r = state.routes[i];
+          const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
+          if (state.index !== i && !e.defaultPrevented) navigation.navigate(r.name);
+        }}
+      />
+    );
+  }
+
   return (
     <LumaBar
       placement="inline"
@@ -108,7 +138,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
       inactiveColor="#64748B"
       hoverColor="#0F8B83"
       items={state.routes.map((r, i) => {
-        const tab = tabFor(r.name, isRider);
+        const tab = tabFor(r.name, false);
         const focused = state.index === i;
         return { key: r.key, label: tab.label, icon: <tab.Icon size={22} strokeWidth={focused ? 2.2 : 1.8} /> };
       })}

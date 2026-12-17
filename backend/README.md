@@ -164,7 +164,8 @@ insurance, police clearance — role `medicine_delivery` in Admin → Document t
 
 When a pharmacy marks an order `ready`, a delivery (`medicine_deliveries`, `MedicineDelivery`: rider, pickup, drop,
 offers and `times`) is created and offered to one rider at a time — the nearest approved, online, free rider within
-`ops.deliveryRadiusKm` (20) of the pharmacy, for `ops.deliveryOfferSeconds` (45). A rider is held to one offer or job
+`ops.deliveryRadiusKm` (20) of the pharmacy, for `ops.deliveryOfferSeconds` (45). Both are Admin → Settings →
+Operations and take effect on the next offer. A rider is held to one offer or job
 at a time. If nobody takes it the delivery is `no_rider` and the **pharmacy still delivers it itself**; a rider coming
 online later is offered anything still waiting. Delivery statuses: `searching → offered → assigned → picked_up →
 delivered`, plus `no_rider`, `cancelled` (the pharmacy delivered it itself, or the order was cancelled — the rider is
@@ -175,8 +176,11 @@ Rider (`/api/v1/delivery`, role `medicine_delivery` only): `GET /state` (`{ pres
 `/offers/:id/decline { reason }`, `POST /jobs/:id/pickup`, `POST /jobs/:id/delivered { otp, cashCollected? }` (the
 customer's existing 4-digit code), `GET /jobs`. Earnings at `/partner/earnings`.
 
-Money: the delivery fee is the rider's earning (ledger role `medicine_delivery`, booked against the delivery's id); the
-pharmacy's share on a rider-delivered order is items − commission. COD cash is recorded against the rider. An `online`
+Money: the rider earns the delivery fee less Lifeline's cut — a commission rule of its own, `medicine_delivery`, set in
+Admin → Pricing & commission (0% by default, so riders keep the whole fee until an admin changes it; a per-rider
+override works like any other partner's). The rate is stored on the delivery when the rider accepts, so changing it
+mid-job never changes what that rider was promised. The earning is booked against the delivery's id (ledger role
+`medicine_delivery`); the pharmacy's share on a rider-delivered order is items − commission. COD cash is recorded against the rider. An `online`
 order is paid in the app after delivery, so the rider collects nothing.
 
 Live tracking: customers (and the rider, and ops admins) join `delivery:watch <deliveryId>` and receive

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { SERVICES } from '../models/finance/index.js'
+import { COMMISSION_SERVICES, SERVICES } from '../models/finance/index.js'
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i)
 const rupees = z.coerce.number({ error: 'Enter an amount' }).int('Whole rupees only').min(0).max(10_000_000)
@@ -13,7 +13,7 @@ export const paymentConfirmSchema = z.object({
 })
 
 export const commissionRuleSchema = z.object({
-  service: z.enum(SERVICES),
+  service: z.enum(COMMISSION_SERVICES),
   partner: z.union([objectId, z.literal(''), z.null()]).transform((v) => v || null).default(null),
   percent: z.coerce.number({ error: 'Enter a percentage' }).min(0, '0 to 100').max(100, '0 to 100'),
   note: z.string().trim().max(200).default(''),

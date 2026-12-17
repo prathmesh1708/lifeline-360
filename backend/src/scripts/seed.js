@@ -287,6 +287,8 @@ export async function seedDatabase() {
     nursing: 15,
     lab: 20,
     doctor: 20,
+    // Riders keep the whole delivery fee until an admin changes this.
+    medicine_delivery: 0,
   })) {
     const r = await CommissionRule.updateOne(
       { service, partner: null },
