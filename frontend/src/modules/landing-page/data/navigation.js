@@ -43,7 +43,7 @@ export const footerColumns = [
     links: [
       { label: 'Patients', to: '/app' },
       { label: 'Pharmacies & caretakers', to: '/partner' },
-      { label: 'Ambulance drivers', to: '/driver' },
+      { label: 'Ambulance drivers', to: '/driver/ambulance' },
       { label: 'Laboratories', to: '/lab/login' },
       { label: 'Blood banks', to: '/blood-bank/login' },
     ],

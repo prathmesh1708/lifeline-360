@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StatusBar } from '@/modules/app-kit/rn';
 import LumaBar from '@/components/ui/futuristic-nav';
 import PharmacyBottomNav, { PharmacyTabItem } from '../components/PharmacyBottomNav';
@@ -182,11 +182,12 @@ function AlertWatcher() {
   return null;
 }
 
-/** Web: the app lives at /partner; every screen gets a URL (sign-in, onboarding and live alerts are never reopened from a link). */
-const LINKING = {
-  basePath: '/partner',
-  skip: ['Splash', 'Login', 'Otp', 'RoleSelection', 'BasicDetails', 'KycDocuments', 'DocumentUpload', 'KycPending', 'Welcome', 'OrderAlert', 'RequestAlert', 'MaskedCall', 'CheckIn', 'ActiveService', 'CompleteService', 'Handover', 'Packing', 'RxQuote'],
-};
+/**
+ * Web: the app lives under /partner, with the login's own segment — /partner/pharmacy or
+ * /partner/nursing — supplied by index.tsx, so a link opens the login it names. Every screen
+ * gets a URL (sign-in, onboarding and live alerts are never reopened from a link).
+ */
+const SKIP = ['Splash', 'Login', 'Otp', 'RoleSelection', 'BasicDetails', 'KycDocuments', 'DocumentUpload', 'KycPending', 'Welcome', 'OrderAlert', 'RequestAlert', 'MaskedCall', 'CheckIn', 'ActiveService', 'CompleteService', 'Handover', 'Packing', 'RxQuote'];
 const TAB_GROUPS = { VendorTabs: VENDOR_TABS.map((t) => t.name), CaretakerTabs: CARETAKER_TABS.map((t) => t.name) };
 
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bg, primary: colors.teal } };
@@ -204,9 +205,10 @@ function PartnerAuthWatcher() {
   return null;
 }
 
-export default function RootNavigator() {
+export default function RootNavigator({ basePath = '/partner' }: { basePath?: string }) {
+  const linking = useMemo(() => ({ basePath, skip: SKIP }), [basePath]);
   return (
-    <NavigationContainer ref={navigationRef} theme={theme} onReady={syncStatusBar} onStateChange={syncStatusBar} linking={LINKING}>
+    <NavigationContainer ref={navigationRef} theme={theme} onReady={syncStatusBar} onStateChange={syncStatusBar} linking={linking}>
       <PartnerAuthWatcher />
       <AlertWatcher />
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }} initialRouteName="Splash" tabGroups={TAB_GROUPS}>

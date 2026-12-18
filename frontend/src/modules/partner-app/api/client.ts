@@ -10,7 +10,9 @@ import { API_URL } from './config';
  * Same file in the User, Driver and Partner apps; only config.ts and SESSION_KEY differ.
  */
 
-// Each web app keeps its own session: one browser can be signed in to /app, /driver and /partner at once.
+// Each web app keeps its own session: one browser can be signed in to /app, /driver and /partner at
+// once. In the two-login apps the storage shim files this under the login's own scope as well
+// (app-kit/login-scope.ts), so both logins can be signed in side by side.
 const SESSION_KEY = 'll.partner.session.v1';
 
 export type Session = { accessToken: string; refreshToken: string };
@@ -57,17 +59,35 @@ export async function saveSession(next: Session | null) {
   else await AsyncStorage.removeItem(SESSION_KEY);
 }
 
+/**
+ * Which of this app's two logins the browser is on, set from the URL by
+ * index.tsx. Sign-in sends it, so a phone number that already has one of the
+ * two logins can still reach the other: without a role the server falls back
+ * to the number's existing login, which is what made every sign-in land in the
+ * same panel. Web only — the mobile app has one login per install.
+ */
+let loginRole: string | null = null;
+
+export function setLoginRole(role: string | null) {
+  loginRole = role;
+}
+
 async function send(method: string, path: string, body?: unknown, token?: string) {
+  // The sign-in call carries the login the URL named, unless the caller chose one itself.
+  const payload =
+    path === '/auth/otp/verify' && loginRole && body && typeof body === 'object' && (body as any).role === undefined
+      ? { ...(body as Record<string, unknown>), role: loginRole }
+      : body;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(payload !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
     });
   } catch {
     throw new ApiError('Cannot reach Lifeline 360. Check your internet connection and try again.', 0, 'NETWORK');

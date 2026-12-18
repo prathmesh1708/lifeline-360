@@ -4,10 +4,14 @@
  */
 import AppFrame from '@/modules/app-kit/AppFrame';
 import { SafeAreaProvider } from '@/modules/app-kit/safe-area';
+import { setStorageScope } from '@/modules/app-kit/native/async-storage';
 import { AppStoreProvider } from './store/AppStore';
 import RootNavigator from './navigation/RootNavigator';
 
 export default function UserApp() {
+  // One login, so no scope: clears any left by the Driver or Partner app in this tab.
+  setStorageScope('');
+
   return (
     <AppFrame title="Lifeline 360 — Healthcare at home" themeColor="#128078">
       <SafeAreaProvider>

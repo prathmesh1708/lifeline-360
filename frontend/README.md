@@ -34,17 +34,31 @@ The three mobile apps also run in the browser, with the same screens, flows and
 look. On phones they fill the screen; on tablets and desktops they show the same
 phone layout in a centred column. Each loads only when its URL is opened.
 
-| Path         | App                                      | Signs in as           |
-| ------------ | ---------------------------------------- | --------------------- |
-| `/app/*`     | User app (customers); `/user` also works | `customer`            |
-| `/driver/*`  | Driver / ambulance app                   | `driver`              |
-| `/partner/*` | Partner app (pharmacies + caretakers)    | `vendor`, `caretaker` |
+The Driver and Partner apps each serve **two separate logins**, so each login has
+its own path. The URL alone decides which panel opens and which stored session it
+uses; bare `/driver` and `/partner` ask which login it is (and go straight through
+when only one of the two is signed in on that browser).
+
+| Path                  | App                                        | Signs in as          |
+| --------------------- | ------------------------------------------ | -------------------- |
+| `/app/*`              | User app (customers); `/user` also works    | `customer`           |
+| `/driver`             | Asks which Driver login                     | —                    |
+| `/driver/ambulance/*` | Driver app — ambulance drivers              | `driver`             |
+| `/driver/rider/*`     | Driver app — medicine delivery riders       | `medicine_delivery`  |
+| `/partner`            | Asks which Partner login                    | —                    |
+| `/partner/pharmacy/*` | Partner app — medicine vendors              | `vendor`             |
+| `/partner/nursing/*`  | Partner app — nurses / caretakers           | `caretaker`          |
 
 Every screen has its own URL (e.g. `/app/medicine-store`,
 `/app/doctor-profile?id=d13`). The browser back button moves back one screen.
 Opening a link runs the app's splash (session check) first, then opens the
 screen. Each app keeps its own session (`ll.user|driver|partner.session.v1` in
-localStorage), so one browser can be signed in to all three. In development the
+localStorage), so one browser can be signed in to all three. In the two-login
+apps each login's own data is filed under its own prefix
+(`driver/medicine_delivery/…`, `partner/caretaker/…`, see
+`src/modules/app-kit/login-scope.ts`), so both logins can be signed in side by
+side and a pasted link opens the login it names rather than whichever one signed
+in last. In development the
 seeded demo numbers `90000 00001`–`00004` sign in with the dev OTP from
 `backend/.env`.
 
@@ -72,11 +86,11 @@ the active tab. Each app's `navigation/RootNavigator.tsx` passes it the tabs,
 badges and brand colours. The web version uses it in place of the mobile
 apps' flat tab bar.
 
-The Driver dashboard (`/driver`) has an enhanced web-only layout:
+The Driver dashboard (`/driver/ambulance`) has an enhanced web-only layout:
 `driver-app/screens/home/HomeScreen.tsx` and `DashboardParts.tsx`. It uses the same
 store data and actions as the mobile Home screen, and the sync script skips it.
 
-The Caretaker Home (Today) and Earnings tabs (`/partner`) also have an enhanced
+The Caretaker Home (Today) and Earnings tabs (`/partner/nursing`) also have an enhanced
 web-only layout: `partner-app/screens/caretaker/DashboardScreens.tsx`, with
 `DashboardParts.tsx` and `dashboardTokens.ts`, wired in `navigation/RootNavigator.tsx`.
 They use the same store data and actions as the mobile `CaretakerTodayScreen` and

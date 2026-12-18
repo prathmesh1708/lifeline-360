@@ -163,11 +163,12 @@ function MainTabs() {
   );
 }
 
-/** Web: the app lives at /driver; every screen gets a URL (sign-in, KYC steps and live alerts are never reopened from a link). */
-const LINKING = {
-  basePath: '/driver',
-  skip: ['Splash', 'PhoneLogin', 'OtpVerification', 'DriverKind', 'DriverDetails', 'VehicleDetails', 'RiderVehicle', 'DocumentList', 'DocumentUpload', 'KycPending', 'WelcomeApproved', 'IncomingRequest', 'IncomingDelivery', 'DeclineSheet', 'TripComplete', 'MaskedCall', 'ActiveTrip', 'ActiveDelivery'],
-};
+/**
+ * Web: the app lives under /driver, with the login's own segment — /driver/ambulance or
+ * /driver/rider — supplied by index.tsx, so a link opens the login it names. Every screen
+ * gets a URL (sign-in, KYC steps and live alerts are never reopened from a link).
+ */
+const SKIP = ['Splash', 'PhoneLogin', 'OtpVerification', 'DriverKind', 'DriverDetails', 'VehicleDetails', 'RiderVehicle', 'DocumentList', 'DocumentUpload', 'KycPending', 'WelcomeApproved', 'IncomingRequest', 'IncomingDelivery', 'DeclineSheet', 'TripComplete', 'MaskedCall', 'ActiveTrip', 'ActiveDelivery'];
 const TAB_GROUPS = { MainTabs: TABS.map((t) => t.name) };
 
 const theme = {
@@ -192,9 +193,10 @@ function DriverAuthWatcher() {
   return null;
 }
 
-export default function RootNavigator() {
+export default function RootNavigator({ basePath = '/driver' }: { basePath?: string }) {
+  const linking = React.useMemo(() => ({ basePath, skip: SKIP }), [basePath]);
   return (
-    <NavigationContainer ref={navigationRef} theme={theme} onReady={syncStatusBar} onStateChange={syncStatusBar} linking={LINKING}>
+    <NavigationContainer ref={navigationRef} theme={theme} onReady={syncStatusBar} onStateChange={syncStatusBar} linking={linking}>
       <DriverAuthWatcher />
       <RequestWatcher />
       <DeliveryWatcher />

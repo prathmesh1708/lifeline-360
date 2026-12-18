@@ -52,6 +52,20 @@ r = await j('POST', '/auth/otp/verify', { phone: '9811100003', app: 'driver', co
 const drvTok = r.b.data.accessToken
 r = await j('GET', '/app/membership', null, T(drvTok)); ok('driver token can’t use customer endpoints', r.s === 403, r.s)
 
+/* One number, both Driver-app logins: the role on the call decides which, so a number
+   already registered as an ambulance driver can still open (and create) its rider login.
+   Without this the web app always landed back in the ambulance panel. */
+await j('POST', '/auth/otp/send', { phone: '9811100006', app: 'driver' })
+r = await j('POST', '/auth/otp/verify', { phone: '9811100006', app: 'driver', code: '123456', role: 'driver' }); ok('ambulance login for a fresh number', r.s === 200 && r.b.data.user.role === 'driver', r.b)
+await j('POST', '/auth/otp/send', { phone: '9811100006', app: 'driver' })
+r = await j('POST', '/auth/otp/verify', { phone: '9811100006', app: 'driver', code: '123456', role: 'medicine_delivery' }); ok('…the same number can still open its rider login', r.s === 200 && r.b.data.user.role === 'medicine_delivery', r.b)
+await j('POST', '/auth/otp/send', { phone: '9811100006', app: 'driver' })
+r = await j('POST', '/auth/otp/verify', { phone: '9811100006', app: 'driver', code: '123456', role: 'driver' }); ok('…and its ambulance login is still its own', r.s === 200 && r.b.data.user.role === 'driver', r.b)
+await j('POST', '/auth/otp/send', { phone: '9811100007', app: 'partner' })
+r = await j('POST', '/auth/otp/verify', { phone: '9811100007', app: 'partner', code: '123456', role: 'vendor' }); ok('pharmacy login for a fresh number', r.s === 200 && r.b.data.user.role === 'vendor', r.b)
+await j('POST', '/auth/otp/send', { phone: '9811100007', app: 'partner' })
+r = await j('POST', '/auth/otp/verify', { phone: '9811100007', app: 'partner', code: '123456', role: 'caretaker' }); ok('…the same number can still open its nursing login', r.s === 200 && r.b.data.user.role === 'caretaker', r.b)
+
 /* ---------------------------------------------------------------- admin sign-in & roles */
 const A = adminSession()
 r = await A.login('admin@lifeline360.in', 'wrong-password'); ok('admin wrong password', r.s === 401, r.b)

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import LandingRoutes from '@/modules/landing-page'
 import PageLoader from '@/components/ui/PageLoader'
+import LoginChooser from '@/modules/app-kit/LoginChooser'
 import ScrollToTop from './ScrollToTop'
 
 // Lazy so website visitors never download the admin panel or the web apps.
@@ -21,12 +22,21 @@ function UserAlias() {
   )
 }
 
+/** Mounts one of a two-login app's logins; `key` so switching login remounts its store. */
+function Login({ Component, role }) {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <Component key={role} role={role} />
+    </Suspense>
+  )
+}
+
 /**
  * Top-level routing. Each product area is a module under src/modules that owns
  * its own routes; the public website (landing-page) is mounted at the root.
  * The Master Admin panel (admin-panel) is mounted at /admin, and the web
  * versions of the three mobile apps at /app (User, also reachable as /user),
- * /driver and /partner.
+ * /driver/{ambulance,rider} and /partner/{pharmacy,nursing}.
  */
 export default function AppRoutes() {
   return (
@@ -50,22 +60,38 @@ export default function AppRoutes() {
           }
         />
         <Route path="/user/*" element={<UserAlias />} />
+        {/*
+          The Driver and Partner apps each serve two separate logins, so each has
+          its own path: the URL alone decides which panel opens and which login's
+          stored session it uses. Bare /driver and /partner ask (or go straight
+          through when only one of the two is signed in here).
+        */}
         <Route
-          path="/driver/*"
+          path="/driver"
           element={
-            <Suspense fallback={<PageLoader />}>
-              <DriverApp />
-            </Suspense>
+            <LoginChooser
+              app="driver"
+              title="Lifeline 360 Driver"
+              subtitle="Which login are you signing in with?"
+            />
           }
         />
+        <Route path="/driver/ambulance/*" element={<Login Component={DriverApp} role="driver" />} />
+        <Route path="/driver/rider/*" element={<Login Component={DriverApp} role="medicine_delivery" />} />
+        <Route path="/driver/*" element={<Navigate to="/driver" replace />} />
         <Route
-          path="/partner/*"
+          path="/partner"
           element={
-            <Suspense fallback={<PageLoader />}>
-              <PartnerApp />
-            </Suspense>
+            <LoginChooser
+              app="partner"
+              title="Lifeline 360 Partner"
+              subtitle="Which login are you signing in with?"
+            />
           }
         />
+        <Route path="/partner/pharmacy/*" element={<Login Component={PartnerApp} role="vendor" />} />
+        <Route path="/partner/nursing/*" element={<Login Component={PartnerApp} role="caretaker" />} />
+        <Route path="/partner/*" element={<Navigate to="/partner" replace />} />
         <Route
           path="/blood-bank/*"
           element={
