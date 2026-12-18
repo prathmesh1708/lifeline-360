@@ -43,7 +43,7 @@ are still development values (console SMS, mock payments, default secrets,
 
 ## 5. Phone apps
 
-- In each app's `src/api/config.ts`, set `PRODUCTION_API_URL` to `https://<api-domain>/api/v1`.
+- In each app, copy `.env.example` to `.env.production` and set `API_URL` to `https://<api-domain>/api/v1`. A release bundle layers that file over `.env` on its own; nothing in `src/` needs editing. Leave `API_URL` empty in `.env` so day-to-day builds keep reaching the local backend.
 - Add the Razorpay live key in the User app checkout settings. Push is wired on Android (`google-services.json` + `@react-native-firebase/messaging` in all three apps); iOS still needs `GoogleService-Info.plist`, an APNs key and `pod install` — see [docs/FIREBASE.md](FIREBASE.md).
 - Build signed release bundles (`./gradlew bundleRelease`) with the release keystores, test on real phones, then upload to Play Console.
 
