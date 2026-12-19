@@ -3,7 +3,7 @@ import { Alert, Image, Pressable, ScrollView, StatusBar, View } from '@/modules/
 import { useFocusEffect } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import Svg, { Circle, Rect } from '@/modules/app-kit/svg';
-import { Check, Clock, FlaskConical, Plus, Sparkles, Stethoscope } from 'lucide-react';
+import { Check, FlaskConical, Plus, Sparkles, Stethoscope } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, ListRow, RadioDot, Section, Toggle } from '../components/ui';
 import { DuoIcon, Fade, LifelineMark } from '../components/brand';
@@ -36,8 +36,9 @@ function useMembershipSync() {
 const BENEFIT_ICON: Record<string, { icon: React.ReactNode; bg: string }> = {
   consult: { icon: <Stethoscope size={18} color={colors.teal} />, bg: colors.tealTint },
   lab: { icon: <FlaskConical size={18} color={colors.sky} />, bg: colors.skySoft },
-  priority: { icon: <Clock size={18} color={colors.red} />, bg: colors.redSoft },
 };
+/** Benefits come from Admin → Membership, so one may have no icon of its own here. */
+const benefitIcon = (id: string) => BENEFIT_ICON[id] ?? { icon: <Check size={18} color={colors.green} />, bg: colors.greenSoft };
 
 function CheckDot() {
   return (
@@ -105,14 +106,14 @@ export function MembershipScreen({ navigation }: any) {
             </View>
             <View style={{ position: 'absolute', left: 18, right: 18, bottom: 18, gap: 6 }}>
               <T w="extrabold" size={24} color={colors.tealDeep} lh={29}>One membership for the <T w="extrabold" size={24} color={colors.teal}>whole family</T></T>
-              <T size={13} color={colors.ink2} lh={19}>Consultation benefits, lab discounts and priority care across Lifeline 360.</T>
+              <T size={13} color={colors.ink2} lh={19}>Consultation benefits and lab discounts across Lifeline 360.</T>
             </View>
           </View>
           <Section card title="What you get">
             {membershipBenefits.map((b) => (
-              <ListRow key={b.id} icon={BENEFIT_ICON[b.id].icon} iconBg={BENEFIT_ICON[b.id].bg} title={b.title} subtitle={b.text} right={<CheckDot />} />
+              <ListRow key={b.id} icon={benefitIcon(b.id).icon} iconBg={benefitIcon(b.id).bg} title={b.title} subtitle={b.text} right={<CheckDot />} />
             ))}
-            <ListRow icon={<Plus size={18} color={colors.amberText} />} iconBg={colors.amberSoft} title="Add up to 4 family members" subtitle="Everyone shares the same benefits" last right={<CheckDot />} />
+            <ListRow icon={<Plus size={18} color={colors.amberText} />} iconBg={colors.amberSoft} title="Add your family members" subtitle="Everyone shares the same benefits" last right={<CheckDot />} />
           </Section>
           <View style={{ paddingHorizontal: 16 }}>
             <Button title="See plans" icon={<Sparkles size={17} color={colors.white} />} onPress={() => navigation.navigate('MembershipPlans')} />
@@ -187,7 +188,7 @@ export function MembershipScreen({ navigation }: any) {
 
         <Section card title="Your benefits">
           {membershipBenefits.map((b) => (
-            <ListRow key={b.id} icon={BENEFIT_ICON[b.id].icon} iconBg={BENEFIT_ICON[b.id].bg} title={b.title} subtitle={b.text} />
+            <ListRow key={b.id} icon={benefitIcon(b.id).icon} iconBg={benefitIcon(b.id).bg} title={b.title} subtitle={b.text} />
           ))}
           <ListRow title="Auto-renew" subtitle={membership.autoRenew ? `Renews on ${membership.validTill}` : `Expires on ${membership.validTill}. We’ll remind you first.`} last right={<Toggle label="Auto-renew" value={membership.autoRenew} onChange={setAutoRenew} />} />
         </Section>
@@ -247,7 +248,7 @@ export function MembershipPlansScreen({ navigation }: any) {
         })}
         <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 10, ...shadow.card }}>
           <T w="bold" size={15}>Every plan includes</T>
-          {['Digital membership card', ...membershipBenefits.map((b) => b.title), 'Up to 4 family members', 'Renewal reminders before expiry'].map((t) => (
+          {['Digital membership card', ...membershipBenefits.map((b) => b.title), ...(p.familyMembers > 1 ? [`You and up to ${p.familyMembers - 1} family member${p.familyMembers > 2 ? 's' : ''}`] : []), 'Renewal reminders before expiry'].map((t) => (
             <View key={t} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <Check size={16} color={colors.green} strokeWidth={3} />
               <T size={14}>{t}</T>

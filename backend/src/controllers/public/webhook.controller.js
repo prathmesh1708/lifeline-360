@@ -1,3 +1,5 @@
+import { recordTwilioStatus } from '../../services/call.service.js'
+import { verifyTwilioSignature } from '../../services/twilioVoice.service.js'
 import { Payment } from '../../models/finance/index.js'
 import { verifyWebhook } from '../../services/paymentProvider.js'
 import { settlePayment } from '../../services/payments.service.js'
@@ -24,4 +26,19 @@ export async function razorpay(req, res) {
     console.error('[webhook] razorpay', event, err.message)
   }
   res.json({ success: true })
+}
+
+/**
+ * POST /api/v1/public/webhooks/twilio-voice?session=&leg= — progress of one leg
+ * of an in-app call. The session id is inside the signed URL.
+ */
+export async function twilioVoice(req, res) {
+  if (!verifyTwilioSignature(req.originalUrl, req.body, req.get('x-twilio-signature'))) {
+    return res.status(403).json({ success: false, message: 'Invalid signature' })
+  }
+  const { session, leg } = req.query
+  if (/^[a-f\d]{24}$/i.test(session || '')) {
+    await recordTwilioStatus({ sessionId: session, leg, status: req.body.CallStatus, durationSec: req.body.CallDuration })
+  }
+  res.status(204).end()
 }

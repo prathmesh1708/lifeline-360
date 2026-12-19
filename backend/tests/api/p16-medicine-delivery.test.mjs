@@ -97,6 +97,28 @@ const waiting = ((await A('GET', '/bookings/medicine?status=new&limit=100')).b.d
 for (const w of waiting) await A('POST', `/bookings/medicine/${w.id}/cancel`, { reason: 'Freeing the pharmacy for the delivery-rider suite' })
 ok(`pharmacies are free to take this suite's orders (cleared ${waiting.length} left over)`, true)
 
+/* ------------------------------------------------- the rider's photo */
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+const sendDoc = async (t, type, bytes, mime = 'image/png') => {
+  const fd = new FormData(); fd.append('file', new Blob([bytes], { type: mime }), 'me')
+  const r = await fetch(`${B}/partner/documents/${type}`, { method: 'POST', headers: T(t), body: fd }); return { s: r.status, b: await r.json() }
+}
+ok('a rider is asked for their photo', codes.includes('photo'), codes)
+const newRider = await signInDriver('9805000055', 'medicine_delivery')
+r = await j('GET', '/partner/me', null, T(newRider)); ok('a new rider cannot submit without a photo', r.b.data?.blockers.includes('Upload: Your photo'), r.b.data?.blockers)
+r = await sendDoc(newRider, 'photo', Buffer.from('%PDF-1.4 not a face'), 'application/pdf'); ok('a PDF is not a photo', r.s === 422 && /photo/i.test(r.b.fieldErrors?.file || ''), r.b)
+r = await sendDoc(newRider, 'photo', PNG); ok('photo uploaded at sign-up', r.s === 201 && !r.b.data.blockers.includes('Upload: Your photo'), r.b)
+const riderRow = ((await A('GET', '/partners?role=medicine_delivery')).b.data || []).find((p) => p.displayName === 'Ravi Near')
+await sendDoc(rider, 'photo', PNG)
+r = await A('GET', `/partners/${riderRow.id}`); ok('a new photo waits for an admin', r.b.data?.status === 'pending' && r.b.data.documents.find((d) => d.type === 'photo')?.state === 'pending', r.b.data?.status)
+r = await A('POST', `/partners/${riderRow.id}/documents/photo/review`, { decision: 'approve' }); ok('admin approves the photo', r.s === 200, r.b)
+// This sample rider has no other papers on file, so the account is put back directly rather than through full KYC.
+const mongoose = (await import('mongoose')).default
+await mongoose.connect(process.env.MONGODB_URI)
+await mongoose.connection.db.collection('partners').updateOne({ _id: new mongoose.Types.ObjectId(riderRow.id) }, { $set: { status: 'approved' } })
+await mongoose.disconnect()
+
 /* ------------------------------------------------- a rider carries a COD order */
 
 await j('POST', '/delivery/status', { online: true }, T(rider))
@@ -126,12 +148,17 @@ vo = await vendorSees()
 ok('the pharmacy sees the rider has the medicines', vo?.status === 'picked_up' && vo.riderHasIt === true, vo && { status: vo.status, riderHasIt: vo.riderHasIt })
 r = await j('GET', `/app/medicine/orders/${o2.id}`, null, T(cust))
 ok('the order follows the rider into picked_up', r.b.data?.status === 'picked_up', r.b.data?.status)
+const photoUrl = r.b.data?.rider?.photoUrl
+const img = photoUrl ? await fetch(ORIGIN + photoUrl) : null
+ok('the customer can open the rider’s photo', img?.status === 200 && img.headers.get('content-type') === 'image/png', photoUrl)
+ok('the photo link stays the same between polls', (await j('GET', `/app/medicine/orders/${o2.id}`, null, T(cust))).b.data?.rider?.photoUrl === photoUrl)
 ok('the customer sees the rider, without a phone number', r.b.data?.rider?.name && !JSON.stringify(r.b.data.rider).includes('98050'), r.b.data?.rider)
 r = await j('POST', `/delivery/jobs/${d2}/delivered`, { otp: otp2 === '1111' ? '2222' : '1111', cashCollected: true }, T(rider))
 ok('a wrong code is refused', r.s === 422 && r.b.fieldErrors?.otp, r.b)
 r = await j('POST', `/delivery/jobs/${d2}/delivered`, { otp: otp2, cashCollected: true }, T(rider))
 ok('delivered by the rider', r.b.data?.status === 'delivered', r.b)
 r = await j('GET', `/app/medicine/orders/${o2.id}`, null, T(cust))
+ok('the photo is no longer shared once delivered', r.b.data?.rider?.name && !r.b.data.rider.photoUrl, r.b.data?.rider)
 ok('the order is delivered and paid by cash', r.b.data?.status === 'delivered' && r.b.data.payment?.method === 'cash', r.b.data?.payment)
 r = await j('GET', '/partner/earnings', null, T(rider))
 ok('the rider earned the delivery fee', (r.b.data?.entries || []).some((e) => e.bookingCode === o2.code && e.amount === 30), r.b.data)

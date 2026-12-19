@@ -2,6 +2,7 @@ import NursingBooking from '../../models/bookings/NursingBooking.js'
 import { Partner } from '../../models/partners/index.js'
 import { NursingService } from '../../models/catalog/index.js'
 import { acceptBooking, bookingOut, checkIn, completeBooking, declineBooking, ratingsFor, setAvailable, startTravel, updateShift } from '../../services/nursing.service.js'
+import { commissionPercent, split } from '../../services/ledger.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 
 async function caretaker(req, { approved = true } = {}) {
@@ -17,16 +18,19 @@ const view = async (b) => bookingOut(await b.populate('customer', 'name'), 'care
 export async function state(req, res) {
   const p = await caretaker(req, { approved: false })
   const r = (await ratingsFor([req.user._id])).get(String(req.user._id))
+  const percent = await commissionPercent('nursing', req.user._id)
   // Every active nursing service, so services the admin adds later can be switched on in the app.
   const catalog = (await NursingService.find({ active: true }).sort({ sortOrder: 1, createdAt: 1 }).lean()).map((s) => ({
     id: s.code,
     name: s.name,
     unit: s.packages?.[0]?.label || '',
+    /** What the family pays (Admin → Catalogue → Nursing) and what reaches the caretaker after commission. */
     rate: s.packages?.[0]?.price ?? 0,
+    share: split(s.packages?.[0]?.price ?? 0, percent).share,
   }))
   res.json({
     success: true,
-    data: { available: p.available, schedule: p.availability?.schedule || {}, leaveDates: p.availability?.leaveDates || [], services: p.details?.services || [], catalog, rating: r?.rating ?? null, reviews: r?.reviews ?? 0 },
+    data: { available: p.available, schedule: p.availability?.schedule || {}, leaveDates: p.availability?.leaveDates || [], services: p.details?.services || [], catalog, commissionPercent: percent, rating: r?.rating ?? null, reviews: r?.reviews ?? 0 },
   })
 }
 

@@ -25,6 +25,7 @@ import { bannerSchema, enquiryUpdateSchema, faqSchema, legalPageSchema, zoneSche
 import { uploadImage } from '../../../middleware/upload.js'
 import * as catalog from '../../../controllers/admin/catalog.controller.js'
 import * as partners from '../../../controllers/admin/partners.controller.js'
+import * as calls from '../../../controllers/calls.controller.js'
 import * as operations from '../../../controllers/admin/operations.controller.js'
 import * as finance from '../../../controllers/admin/finance.controller.js'
 import { adjustmentSchema, commissionRuleSchema, couponSchema, payoutCreateSchema, payoutPaidSchema, refundSchema } from '../../../validation/financeSchemas.js'
@@ -119,6 +120,7 @@ router.get('/bookings/ambulance', can('bookings.view'), operations.list)
 router.get('/bookings/ambulance/:id', can('bookings.view'), operations.getOne)
 router.post('/bookings/ambulance/:id/assign', can('operations.dispatch'), validate(adminAssignSchema), operations.assign)
 router.post('/bookings/ambulance/:id/cancel', can('operations.dispatch'), validate(requiredReasonSchema), operations.cancel)
+router.get('/calls', can('bookings.view'), calls.listForBooking)
 router.get('/bookings/lab', can('bookings.view'), operations.listLab)
 router.get('/bookings/lab/:id', can('bookings.view'), operations.getLab)
 router.post('/bookings/lab/:id/assign', can('bookings.write'), validate(assignAgentSchema), operations.assignLabAgent)

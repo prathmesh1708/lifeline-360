@@ -77,29 +77,6 @@ function dropSampleAddresses(s: State): State {
 }
 
 /** Seed history so a fresh demo account does not look empty. */
-function seedBookings(): Booking[] {
-  const now = Date.now();
-  const day = 86400000;
-  return [
-    {
-      id: 'LL-D-40912', service: 'doctor', title: 'Dr. Arjun Mehta', subtitle: 'Cardiologist · Video consultation', when: 'Tomorrow, 10:30 AM',
-      status: 'Confirmed', amount: 800, createdAt: now - day, meta: { doctorId: 'd1', mode: 'video', slot: '10:30 AM', patient: 'Self' },
-    },
-    {
-      id: 'LL-M-20417', service: 'medicine', title: 'Medicine order · 3 items', subtitle: 'Sri Sai Medicals', when: 'Arriving by 6:00 PM',
-      status: 'Out for delivery', amount: 642, createdAt: now - 3600000, meta: { items: [['m6', 2], ['m7', 1], ['m1', 1]], step: 3 },
-    },
-    {
-      id: 'LL-L-11872', service: 'lab', title: 'Full body checkup', subtitle: 'Home sample collection', when: '6 Nov, 7:00 – 8:00 AM',
-      status: 'Report ready', amount: 1499, createdAt: now - 3 * day, meta: { items: ['l1'], step: 4, patient: 'Self' },
-    },
-    {
-      id: 'LL-N-07731', service: 'nursing', title: 'Elderly care · 12-hour day shift', subtitle: 'Sunita Rao · for K. Raghavan', when: '2 Nov, 8:00 AM',
-      status: 'Completed', amount: 1200, createdAt: now - 6 * day, meta: { serviceId: 'n1', caretakerId: 'c1', step: 3 },
-    },
-  ];
-}
-
 /* ------------------------------------------------------------- API mapping */
 
 /** Server keeps dates as YYYY-MM-DD; the app shows DD/MM/YYYY. */
@@ -211,13 +188,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       login: (u: ApiUser) =>
         set((s) => ({
           user: fromApiUser(u),
-          bookings: s.bookings.length ? s.bookings : seedBookings(),
-          notices: s.notices.length
-            ? s.notices
-            : [
-                { id: 'n1', title: 'Report ready', text: 'Your Full body checkup report is ready to view.', at: Date.now() - 7200000, read: false, service: 'lab' as ServiceKey },
-                { id: 'n2', title: 'Order out for delivery', text: 'Order LL-M-20417 will arrive by 6:00 PM.', at: Date.now() - 3600000, read: false, service: 'medicine' as ServiceKey },
-              ],
         })),
       saveProfile: (u: Partial<User>) => set((s) => ({ user: { ...(s.user as User), ...u } })),
       logout: () => {

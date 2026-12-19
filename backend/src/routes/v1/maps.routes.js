@@ -7,6 +7,7 @@ import { validate } from '../../middleware/validate.js'
 import {
   autocompleteSchema,
   geocodeSchema,
+  nearbyHospitalsSchema,
   placeSchema,
   reverseGeocodeSchema,
   routeSchema,
@@ -36,6 +37,7 @@ router.post('/autocomplete', validate(autocompleteSchema), maps.autocomplete)
 router.post('/place', validate(placeSchema), maps.place)
 router.post('/geocode', validate(geocodeSchema), maps.geocode)
 router.post('/reverse-geocode', validate(reverseGeocodeSchema), maps.reverseGeocode)
+router.post('/hospitals', validate(nearbyHospitalsSchema), maps.nearbyHospitals)
 router.post('/route', validate(routeSchema), maps.route)
 
 export default router

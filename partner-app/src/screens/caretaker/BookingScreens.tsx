@@ -6,7 +6,7 @@ import { useKeepAwake } from '@sayem314/react-native-keep-awake';
 import { CalendarDays, ChevronRight, Clock3, HeartPulse, Inbox, MapPin, Navigation, Phone, Star, Tags, UserRound } from 'lucide-react-native';
 import { AppBar, Avatar, Badge, BottomBar, Button, CountdownRing, EmptyState, InfoRow, Segmented, T, colors, greeting, radius, rupees, service } from '../../ui';
 import { formatDay, formatDayTime, formatTime, isoDate } from '../../ui/utils/format';
-import { bookingGross, earningsSummary, useNow, usePartnerStore } from '../../store/PartnerStore';
+import { earningsSummary, useNow, usePartnerStore } from '../../store/PartnerStore';
 import { Booking } from '../../store/types';
 import { BookingStatusPill, ReasonSheet, TabHeader } from '../../components/partner';
 import { REJECT_REASONS } from '../../data/seed';
@@ -214,7 +214,7 @@ export function CaretakerTodayScreen() {
         <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 }}>
           {[
             { label: 'Availability', sub: 'Weekly slots and leave days', Icon: CalendarDays, to: 'Availability' },
-            { label: 'Services & rates', sub: 'What you offer and what you charge', Icon: Tags, to: 'ServicesRates' },
+            { label: 'Services & rates', sub: 'What you offer and what it pays', Icon: Tags, to: 'ServicesRates' },
             { label: 'Ratings & reviews', sub: `${reviews.length} reviews from families`, Icon: Star, to: 'Ratings' },
           ].map((r, i) => (
             <Pressable key={r.to} onPress={() => nav.navigate(r.to)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
@@ -377,7 +377,7 @@ export function BookingDetailScreen() {
   if (!b) return null;
 
   const accepted = !['requested', 'declined'].includes(b.status);
-  const gross = bookingGross(b.payout);
+  const gross = b.amount;
   // Exact map point when the booking has one; otherwise the address text.
   const directions = () =>
     Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(b.location ? `${b.location.lat},${b.location.lng}` : b.address)}&travelmode=driving`);
@@ -455,7 +455,7 @@ export function BookingDetailScreen() {
                 </T>
               </View>
               {b.status !== 'completed' ? (
-                <Pressable accessibilityLabel="Call family" onPress={() => nav.navigate('MaskedCall', { name: b.familyName, label: `${b.familyRelation} of ${b.patientName}` })} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable accessibilityLabel="Call family" onPress={() => nav.navigate('MaskedCall', { name: b.familyName, label: `${b.familyRelation} of ${b.patientName}`, call: { service: 'nursing', bookingId: b.id } })} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>
                   <Phone size={18} color={colors.teal} />
                 </Pressable>
               ) : null}

@@ -23,6 +23,7 @@ router.get('/catalog/:resource', catalog.list)
 router.get('/hospital-cities', catalog.hospitalCities)
 
 router.post('/webhooks/razorpay', webhooks.razorpay)
+router.post('/webhooks/twilio-voice', webhooks.twilioVoice)
 router.post('/enquiries/:kind', formLimiter, honeypot, verifyCaptcha, submitEnquiry)
 
 

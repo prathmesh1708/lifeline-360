@@ -1,19 +1,63 @@
+/**
+ * Pharmacy dashboard, orders, the new-order alert, order detail and order history.
+ *
+ * Web presentation of the mobile VendorOrdersScreen family: the same store data,
+ * the same API calls, the same order state transitions, accept timer and alert
+ * behaviour — rebuilt on the pharmacy design system (../../theme/pharmacyTheme
+ * and ../../components/pharmacy-ui).
+ */
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StatusBar, Switch, TextInput, Vibration, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StatusBar, Vibration, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwake } from '@sayem314/react-native-keep-awake';
-import { AlertTriangle, Bike, ChevronRight, ClipboardList, FileText, History, MapPin, Phone, Search, ShoppingBag } from 'lucide-react-native';
-import { AppBar, Badge, BottomBar, Button, Chip, CountdownRing, EmptyState, InfoRow, T, colors, radius, rupees, service, timeAgo } from '../../ui';
+import {
+  AlertTriangle,
+  Banknote,
+  Bike,
+  ClipboardList,
+  Clock,
+  FileText,
+  History,
+  IndianRupee,
+  MapPin,
+  Package,
+  Phone,
+  ShoppingBag,
+  Timer,
+  User,
+} from 'lucide-react-native';
+import { CountdownRing, T, rupees, timeAgo } from '../../ui';
 import { formatDayTime, formatTime } from '../../ui/utils/format';
 import { earningsSummary, isLowStock, orderTotal, useNow, usePartnerStore } from '../../store/PartnerStore';
 import { OrderStatus, VendorOrder } from '../../store/types';
 import { errorText, partnerApi } from '../../api/partner';
 import { currentLocation } from '../../api/caretaker';
 import { useKyc } from '../../store/useKyc';
-import { OrderStatusPill, ReasonSheet, RxPaper, TabHeader } from '../../components/partner';
-import { COMMISSION, REJECT_REASONS } from '../../data/seed';
+import { ReasonSheet, RxPaper } from '../../components/partner';
+import { REJECT_REASONS } from '../../data/seed';
 import { vendorEarning } from '../../api/vendor';
+import { P } from '../../theme/pharmacyTheme';
+import {
+  InventoryAlertCard,
+  LoadingSkeleton,
+  MedicalBagIllustration,
+  MoneyRow,
+  OrderStatusBadge,
+  OrderStatusTabs,
+  OrderTimeline,
+  PharmFadeIn,
+  PharmacyAppBar,
+  PharmacyBottomBar,
+  PharmacyButton,
+  PharmacyCard,
+  PharmacyEmptyState,
+  PharmacyHeader,
+  PharmacySearch,
+  SalesStatCard,
+  SectionHeading,
+  SoftBadge,
+} from '../../components/pharmacy-ui';
 
 export const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -26,54 +70,102 @@ const itemSummary = (o: VendorOrder) => {
   return `${first.name} ×${first.qty}${rest.length ? `, +${rest.length} more` : ''}`;
 };
 
+/** Unread notifications for this partner, for the header bell. */
+function useUnreadCount() {
+  const { notifications, session } = usePartnerStore();
+  return notifications.filter((n) => !n.read && (n.role === 'all' || n.role === session.role)).length;
+}
+
 /* ---------------------------------------------------------------- Order card */
 
 export function OrderCard({ order, now, onPress }: { order: VendorOrder; now: number; onPress: () => void }) {
   const urgent = order.status === 'new';
+  const paidOnline = order.payment === 'Paid online';
   return (
-    <Pressable
+    <PharmacyCard
       onPress={onPress}
-      style={({ pressed }) => ({
-        backgroundColor: colors.white,
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        borderColor: urgent ? '#F4B9BC' : colors.line,
+      accessibilityLabel={`Order ${order.code}, ${order.customerName}`}
+      style={{
         padding: 14,
-        opacity: pressed ? 0.85 : 1,
-      })}>
+        borderColor: urgent ? '#C7D7FE' : P.border,
+        boxShadow: urgent ? '0px 10px 26px -10px rgba(36, 85, 214, 0.28)' : P.shadowCard,
+      }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <T w="extrabold" size={14}>
+        <T w="extrabold" size={14.5} color={P.text}>
           {order.code}
         </T>
-        {order.prescription ? <Badge label="Rx" bg={service.medicine.bg} fg={service.medicine.text} /> : null}
+        {order.prescription ? <SoftBadge label="Rx" bg={P.mint} fg={P.teal} border={P.mintBorder} /> : null}
         <View style={{ flex: 1 }} />
-        <OrderStatusPill status={order.status} reason={order.rejectReason} />
+        <OrderStatusBadge status={order.status} label={order.status === 'rejected' && order.rejectReason === 'Not accepted in time' ? 'Missed' : undefined} />
       </View>
-      <T size={12.5} color={colors.muted} style={{ marginTop: 4 }}>
-        {order.customerName} · {order.customerArea} · {order.distanceKm} km
-      </T>
-      <T size={13.5} w="semibold" style={{ marginTop: 8 }} numberOfLines={1}>
-        {itemSummary(order)}
-      </T>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line }}>
-        <T w="extrabold" size={15} style={{ flex: 1 }}>
-          {order.items.length ? rupees(orderTotal(order)) : '—'}
-          <T size={12} color={colors.muted}>
-            {'  '}
-            {order.payment}
-          </T>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7 }}>
+        <User size={13} color={P.textFaint} strokeWidth={2} />
+        <T size={12} color={P.textSecondary} numberOfLines={1} style={{ flex: 1 }}>
+          {order.customerName} · {order.customerArea}
+          {order.distanceKm ? ` · ${order.distanceKm} km` : ''}
         </T>
-        {urgent ? (
-          <T w="bold" size={12.5} color={colors.redText}>
-            Accept in {mmss(order.acceptBy - now)}
+      </View>
+
+      <View
+        style={{
+          marginTop: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          backgroundColor: P.surfaceSoft,
+          borderRadius: 12,
+          paddingVertical: 9,
+          paddingHorizontal: 11,
+        }}>
+        <Package size={15} color={P.teal} strokeWidth={2} />
+        <T w="semibold" size={12.5} color={P.textBody} numberOfLines={1} style={{ flex: 1 }}>
+          {itemSummary(order)}
+        </T>
+        {order.items.length ? (
+          <T w="semibold" size={11.5} color={P.textSecondary}>
+            {order.items.length} item{order.items.length > 1 ? 's' : ''}
           </T>
+        ) : null}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11, paddingTop: 11, borderTopWidth: 1, borderTopColor: P.borderSoft }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T w="extrabold" size={16} color={P.text}>
+            {order.items.length ? rupees(orderTotal(order)) : '—'}
+          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+            <Banknote size={11} color={paidOnline ? P.success : P.warning} strokeWidth={2.2} />
+            <T w="semibold" size={10.5} color={paidOnline ? P.successText : P.warningText}>
+              {order.payment}
+            </T>
+          </View>
+        </View>
+        {urgent ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              backgroundColor: P.errorSoft,
+              borderRadius: P.radiusPill,
+              paddingVertical: 5,
+              paddingHorizontal: 10,
+            }}>
+            <Timer size={13} color={P.errorText} strokeWidth={2.2} />
+            <T w="bold" size={12} color={P.errorText}>
+              {mmss(order.acceptBy - now)}
+            </T>
+          </View>
         ) : (
-          <T size={12} color={colors.muted}>
-            {order.status === 'completed' || order.status === 'rejected' ? formatDayTime(order.completedAt ?? order.placedAt, now) : timeAgo(order.placedAt)}
+          <T size={11.5} color={P.textFaint}>
+            {order.status === 'completed' || order.status === 'rejected'
+              ? formatDayTime(order.completedAt ?? order.placedAt, now)
+              : timeAgo(order.placedAt)}
           </T>
         )}
       </View>
-    </Pressable>
+    </PharmacyCard>
   );
 }
 
@@ -100,10 +192,7 @@ function StoreLocationBanner() {
     setBusy(true);
     try {
       const here = await currentLocation();
-      if (!here) {
-        Alert.alert('Location needed', 'Allow location access, then try again from inside your shop.');
-        return;
-      }
+      if (!here) return; // currentLocation has already offered to turn it on
       apply(await partnerApi.setLocation(here));
       Alert.alert('Location saved', 'Nearby customers’ orders will now reach your store.');
     } catch (e) {
@@ -113,17 +202,28 @@ function StoreLocationBanner() {
     }
   };
   return (
-    <View style={{ backgroundColor: colors.amberSoft, borderRadius: radius.md, padding: 12, gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-        <MapPin size={18} color={colors.amberText} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <T w="bold" size={13} color={colors.amberText}>Set your store’s location</T>
-          <T size={12} color={colors.amberText} lh={17}>
-            Orders go to the nearest pharmacy that has the medicines. Without your location on the map, nearby customers may not reach you. Do this from inside your shop.
+    <View style={{ backgroundColor: P.warningSoft, borderWidth: 1, borderColor: '#FDE4B4', borderRadius: P.radiusInner, padding: 13, gap: 11 }}>
+      <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
+        <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+          <MapPin size={17} color={P.warningText} strokeWidth={2.2} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <T w="bold" size={13.5} color="#9A3412">
+            Set your store’s location
+          </T>
+          <T size={12} color={P.warningText} lh={17.5}>
+            Orders go to the nearest pharmacy that has the medicines. Without your location on the map, nearby customers
+            may not reach you. Do this from inside your shop.
           </T>
         </View>
       </View>
-      <Button title={busy ? 'Getting your location…' : 'Use my current location'} size="sm" disabled={busy} onPress={save} />
+      <PharmacyButton
+        title={busy ? 'Getting your location…' : 'Use my current location'}
+        variant="secondary"
+        disabled={busy}
+        onPress={save}
+        style={{ minHeight: 42 }}
+      />
     </View>
   );
 }
@@ -131,7 +231,8 @@ function StoreLocationBanner() {
 export function VendorOrdersScreen() {
   const nav = useNavigation<any>();
   const now = useNow();
-  const { vendorProfile, isStoreOpen, orders, catalogue, ledger, dispatch } = usePartnerStore();
+  const { vendorProfile, isStoreOpen, orders, catalogue, ledger, hydrated, dispatch } = usePartnerStore();
+  const unread = useUnreadCount();
   const summary = earningsSummary(ledger.vendor, now);
   const lowStock = catalogue.filter(isLowStock);
   const outOfStock = catalogue.filter((m) => !m.inStock || m.stock === 0);
@@ -147,92 +248,96 @@ export function VendorOrdersScreen() {
     .sort((a, b) => (tab === 'done' ? (b.completedAt ?? 0) - (a.completedAt ?? 0) : a.placedAt - b.placedAt));
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TabHeader
-        title={vendorProfile.storeName}
-        subtitle={isStoreOpen ? `Open · ${vendorProfile.area} · till ${vendorProfile.closesAt}` : 'Closed · not receiving orders'}
-        right={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <T w="bold" size={12} color={isStoreOpen ? colors.greenText : colors.muted}>
-              {isStoreOpen ? 'Open' : 'Closed'}
-            </T>
-            <Switch
-              accessibilityLabel="Store open"
-              value={isStoreOpen}
-              onValueChange={(open) => dispatch({ type: 'SET_OPEN', open, now: Date.now() })}
-              trackColor={{ true: colors.green, false: '#C9CECC' }}
-              thumbColor={colors.white}
-            />
-          </View>
-        }
+    <View style={{ flex: 1, backgroundColor: P.bg }}>
+      <PharmacyHeader
+        storeName={vendorProfile.storeName}
+        statusLine={isStoreOpen ? `Open · ${vendorProfile.area} · till ${vendorProfile.closesAt}` : 'Closed · not receiving orders'}
+        isOpen={isStoreOpen}
+        onToggleOpen={(open) => dispatch({ type: 'SET_OPEN', open, now: Date.now() })}
+        unread={unread}
+        onOpenNotifications={() => nav.navigate('Notifications')}
       />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28, gap: 14 }}>
         <StoreLocationBanner />
+
         {!isStoreOpen ? (
-          <View style={{ backgroundColor: colors.surface2, borderRadius: radius.md, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <AlertTriangle size={18} color={colors.ink2} />
-            <T size={13} color={colors.ink2} style={{ flex: 1 }} lh={18}>
+          <View
+            style={{
+              backgroundColor: P.card,
+              borderWidth: 1,
+              borderColor: P.border,
+              borderRadius: P.radiusInner,
+              padding: 13,
+              flexDirection: 'row',
+              gap: 11,
+              alignItems: 'center',
+            }}>
+            <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: P.surfaceSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <AlertTriangle size={17} color={P.textSecondary} strokeWidth={2.2} />
+            </View>
+            <T size={12.5} color={P.textBody} style={{ flex: 1 }} lh={18}>
               Your store is closed. Customers can’t order from you until you switch it on.
             </T>
           </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line }}>
-          {[
-            { label: 'Sales today', value: rupees(summary.todayGross) },
-            { label: 'Orders today', value: String(summary.todayJobs) },
-            { label: 'In progress', value: String(counts[0] + counts[1] + counts[2]) },
-          ].map((s, i) => (
-            <View key={s.label} style={{ flex: 1, padding: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: colors.line }}>
-              <T size={11.5} color={colors.muted} w="semibold">
-                {s.label}
-              </T>
-              <T w="extrabold" size={18} style={{ marginTop: 4 }}>
-                {s.value}
-              </T>
-            </View>
-          ))}
-        </View>
+        {/* Business statistics */}
+        <PharmFadeIn>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <SalesStatCard label="Sales today" value={rupees(summary.todayGross)} tone="mint" icon={<IndianRupee size={17} color={P.teal} strokeWidth={2.2} />} />
+            <SalesStatCard label="Orders today" value={String(summary.todayJobs)} tone="blue" icon={<ShoppingBag size={17} color={P.blue} strokeWidth={2.2} />} />
+            <SalesStatCard label="In progress" value={String(counts[0] + counts[1] + counts[2])} tone="warning" icon={<Clock size={17} color={P.warning} strokeWidth={2.2} />} />
+          </View>
+        </PharmFadeIn>
 
         {lowStock.length || outOfStock.length ? (
-          <Pressable
-            onPress={() => nav.navigate('VendorCatalogue', { filter: 'low' })}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFE8DA', borderRadius: radius.md, padding: 12, opacity: pressed ? 0.8 : 1 })}>
-            <AlertTriangle size={18} color="#8A3F12" />
-            <View style={{ flex: 1 }}>
-              <T w="bold" size={13} color="#8A3F12">
-                {lowStock.length} running low · {outOfStock.length} out of stock
-              </T>
-              <T size={12} color="#8A3F12" numberOfLines={1}>
-                {[...lowStock, ...outOfStock].slice(0, 3).map((m) => m.name).join(', ')}
-              </T>
-            </View>
-            <ChevronRight size={18} color="#8A3F12" />
-          </Pressable>
+          <PharmFadeIn delay={0.05}>
+            <InventoryAlertCard
+              lowCount={lowStock.length}
+              outCount={outOfStock.length}
+              names={[...lowStock, ...outOfStock].slice(0, 3).map((m) => m.name)}
+              onPress={() => nav.navigate('VendorCatalogue', { filter: 'low' })}
+            />
+          </PharmFadeIn>
         ) : null}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {TABS.map((t, i) => (
-            <Chip key={t.key} label={`${t.label}${counts[i] ? ` · ${counts[i]}` : ''}`} active={tab === t.key} onPress={() => setTab(t.key)} />
-          ))}
-        </ScrollView>
-
-        {list.length ? (
-          list.map((o) => <OrderCard key={o.id} order={o} now={now} onPress={() => nav.navigate('OrderDetail', { id: o.id })} />)
-        ) : (
-          <EmptyState
-            icon={<ShoppingBag size={28} color={colors.teal} />}
-            title={tab === 'new' ? (isStoreOpen ? 'Waiting for orders' : 'Store is closed') : 'Nothing here'}
-            text={tab === 'new' ? (isStoreOpen ? 'New orders appear here with a sound and an accept timer.' : 'Switch the store on to start receiving orders.') : 'Orders move here as you work on them.'}
+        <View style={{ gap: 12 }}>
+          <SectionHeading title="Orders" action="History" onAction={() => nav.navigate('OrderHistory')} />
+          <OrderStatusTabs
+            tabs={TABS.map((t, i) => ({ key: t.key, label: t.label, count: counts[i] }))}
+            active={tab}
+            onChange={(k) => setTab(k as Tab)}
           />
-        )}
 
-        <Pressable onPress={() => nav.navigate('OrderHistory')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 }}>
-          <History size={15} color={colors.teal} />
-          <T w="bold" size={13} color={colors.teal}>
-            Order history
-          </T>
-        </Pressable>
+          {!hydrated ? (
+            <View style={{ gap: 10 }}>
+              <LoadingSkeleton height={88} radius={P.radiusCard} />
+              <LoadingSkeleton height={88} radius={P.radiusCard} />
+            </View>
+          ) : list.length ? (
+            <View style={{ gap: 12 }}>
+              {list.map((o, i) => (
+                <PharmFadeIn key={o.id} delay={Math.min(i, 6) * 0.04}>
+                  <OrderCard order={o} now={now} onPress={() => nav.navigate('OrderDetail', { id: o.id })} />
+                </PharmFadeIn>
+              ))}
+            </View>
+          ) : (
+            <PharmacyEmptyState
+              illustration={<MedicalBagIllustration size={96} />}
+              title={tab === 'new' ? (isStoreOpen ? 'Waiting for orders' : 'Store is closed') : 'Nothing here'}
+              text={
+                tab === 'new'
+                  ? isStoreOpen
+                    ? 'New orders appear here with a sound and an accept timer.'
+                    : 'Switch the store on to start receiving orders.'
+                  : 'Orders move here as you work on them.'
+              }
+              secondaryAction="Order history"
+              onSecondaryAction={() => nav.navigate('OrderHistory')}
+            />
+          )}
+        </View>
       </ScrollView>
     </View>
   );
@@ -263,56 +368,96 @@ export function OrderAlertScreen() {
 
   if (!order || !live) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <T w="extrabold" size={20} color={colors.white} center>
+      <View style={{ flex: 1, backgroundColor: P.navy, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <T w="extrabold" size={20} color="#FFFFFF" center>
           This order is no longer available
         </T>
-        <Button title="Back to orders" onPress={() => nav.goBack()} style={{ marginTop: 20, alignSelf: 'stretch' }} />
+        <PharmacyButton title="Back to orders" onPress={() => nav.goBack()} style={{ marginTop: 20, alignSelf: 'stretch' }} />
       </View>
     );
   }
 
   const total = Math.round((order.acceptBy - order.placedAt) / 1000);
   const left = Math.max(0, Math.ceil((order.acceptBy - now) / 1000));
+  // Under ten seconds the ring and the timer turn red: the order is about to pass on.
+  const expiring = left <= 10;
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.navy, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>
+    <View style={{ flex: 1, backgroundColor: P.navy, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>
       <StatusBar barStyle="light-content" />
       <View style={{ alignItems: 'center', paddingHorizontal: 20 }}>
-        <Badge label={order.prescription ? 'NEW PRESCRIPTION ORDER' : 'NEW ORDER'} bg="#1F3A2F" fg="#7EE0B0" />
-        <T w="extrabold" size={28} color={colors.white} style={{ marginTop: 12 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            backgroundColor: expiring ? 'rgba(239,68,68,0.18)' : 'rgba(0,159,135,0.18)',
+            borderWidth: 1,
+            borderColor: expiring ? 'rgba(239,68,68,0.45)' : 'rgba(0,159,135,0.5)',
+            borderRadius: P.radiusPill,
+            paddingVertical: 6,
+            paddingHorizontal: 12,
+          }}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: expiring ? '#FCA5A5' : '#5EEAD4' }} />
+          <T w="bold" size={11} color={expiring ? '#FECACA' : '#99F6E4'}>
+            {order.prescription ? 'NEW PRESCRIPTION ORDER' : 'NEW ORDER'}
+          </T>
+        </View>
+
+        <T w="extrabold" size={30} color="#FFFFFF" style={{ marginTop: 14 }}>
           {order.items.length ? rupees(orderTotal(order)) : 'Quote needed'}
         </T>
-        <T size={13} color={colors.navyMuted} style={{ marginTop: 4 }}>
+        <T size={13} color="#94A3B8" style={{ marginTop: 4 }}>
           {order.code} · {order.payment}
         </T>
         <View style={{ marginTop: 20 }}>
-          <CountdownRing seconds={left} maxSeconds={total} size={116} />
+          <CountdownRing seconds={left} maxSeconds={total} size={120} />
         </View>
+        {expiring ? (
+          <T w="bold" size={12.5} color="#FCA5A5" style={{ marginTop: 10 }}>
+            About to pass to another pharmacy
+          </T>
+        ) : null}
       </View>
 
-      <View style={{ margin: 20, backgroundColor: colors.navyCard, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.navyLine, padding: 16, gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <MapPin size={16} color={colors.navyMuted} />
-          <T size={13.5} color={colors.navyText} w="semibold" style={{ flex: 1 }}>
+      <View
+        style={{
+          margin: 20,
+          backgroundColor: '#1E293B',
+          borderRadius: P.radiusCard,
+          borderWidth: 1,
+          borderColor: '#334155',
+          padding: 16,
+          gap: 11,
+        }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <MapPin size={16} color="#94A3B8" />
+          <T size={13.5} color="#E2E8F0" w="semibold" style={{ flex: 1 }}>
             {order.customerArea} · {order.distanceKm} km away
           </T>
         </View>
         {order.items.length ? (
           order.items.map((i) => (
-            <View key={i.medId} style={{ flexDirection: 'row', gap: 8 }}>
-              <T w="bold" size={13.5} color={colors.white}>
-                {i.qty}×
-              </T>
-              <T size={13.5} color={colors.navyText} style={{ flex: 1 }} numberOfLines={1}>
+            <View key={i.medId} style={{ flexDirection: 'row', gap: 9, alignItems: 'center' }}>
+              <View style={{ minWidth: 28, height: 22, borderRadius: 7, backgroundColor: '#334155', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+                <T w="bold" size={11.5} color="#99F6E4">
+                  {i.qty}×
+                </T>
+              </View>
+              <T size={13.5} color="#E2E8F0" style={{ flex: 1 }} numberOfLines={1}>
                 {i.name}
               </T>
-              {i.rx ? <T size={11} w="bold" color="#7EE0B0">Rx</T> : null}
+              {i.rx ? (
+                <T size={11} w="bold" color="#5EEAD4">
+                  Rx
+                </T>
+              ) : null}
             </View>
           ))
         ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <FileText size={16} color="#7EE0B0" />
-            <T size={13.5} color={colors.navyText} style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+            <FileText size={16} color="#5EEAD4" />
+            <T size={13.5} color="#E2E8F0" style={{ flex: 1 }}>
               Customer uploaded a prescription. Build a quote from it.
             </T>
           </View>
@@ -321,14 +466,19 @@ export function OrderAlertScreen() {
 
       <View style={{ flex: 1 }} />
       <View style={{ paddingHorizontal: 20, gap: 10 }}>
-        <Button
+        <PharmacyButton
           title={order.prescription ? 'Review prescription' : 'View & accept'}
           onPress={() => {
             dispatch({ type: 'MARK_SEEN', id: order.id });
             nav.replace(order.prescription ? 'RxQuote' : 'OrderDetail', { id: order.id });
           }}
         />
-        <Button title="Later" variant="ghost" onPress={close} style={{ backgroundColor: 'transparent', borderColor: colors.navyLine }} />
+        <PharmacyButton
+          title="Later"
+          onPress={close}
+          style={{ backgroundColor: 'transparent', borderColor: '#334155' }}
+          variant="ghost"
+        />
       </View>
     </View>
   );
@@ -336,11 +486,38 @@ export function OrderAlertScreen() {
 
 /* -------------------------------------------------------------- Order detail */
 
+/** Where this order stands on the pharmacy's own pipeline. */
+function timelineFor(order: VendorOrder, now: number) {
+  const steps = [
+    { title: 'Order placed', note: formatDayTime(order.placedAt, now) },
+    {
+      title: order.prescription && order.status === 'quote_sent' ? 'Quote sent' : 'Accepted by you',
+      note: order.quoteSentAt ? `Quote sent ${formatTime(order.quoteSentAt)}` : undefined,
+    },
+    { title: 'Packing', note: order.status === 'packing' ? 'In progress at your counter' : undefined },
+    { title: 'Ready for pickup', note: order.readyAt ? formatTime(order.readyAt) : undefined },
+    { title: 'Delivered', note: order.completedAt ? formatTime(order.completedAt) : undefined },
+  ];
+  const current =
+    order.status === 'new'
+      ? 1
+      : order.status === 'quote_sent'
+        ? 1
+        : order.status === 'packing'
+          ? 2
+          : order.status === 'ready'
+            ? 3
+            : order.status === 'completed'
+              ? 5
+              : 1;
+  return { steps, current };
+}
+
 export function OrderDetailScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const now = useNow();
-  const { orders, dispatch, run } = usePartnerStore();
+  const { orders, commissionPercent, dispatch, run } = usePartnerStore();
   const order = orders.find((o) => o.id === route.params?.id);
   const [rejecting, setRejecting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -348,111 +525,179 @@ export function OrderDetailScreen() {
 
   const accepted = !['new', 'rejected'].includes(order.status);
   const total = orderTotal(order);
-  const commission = order.serverCommission ?? Math.round(total * COMMISSION.vendor);
-  const commissionPct = order.serverCommissionPercent ?? COMMISSION.vendor * 100;
-  const call = (name: string, label: string) => nav.navigate('MaskedCall', { name, label });
+  const commission = order.serverCommission ?? 0;
+  const commissionPct = order.serverCommissionPercent ?? commissionPercent ?? 0;
+  const call = (name: string, label: string, service: 'medicine_order' | 'medicine_pickup') =>
+    nav.navigate('MaskedCall', { name, label, call: { service, bookingId: order.id } });
+  const { steps, current } = timelineFor(order, now);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title={order.code} subtitle={`Placed ${formatDayTime(order.placedAt, now)}`} right={<View style={{ paddingRight: 12 }}><OrderStatusPill status={order.status} reason={order.rejectReason} /></View>} />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}>
+    <View style={{ flex: 1, backgroundColor: P.bg }}>
+      <PharmacyAppBar
+        title={order.code}
+        subtitle={`Placed ${formatDayTime(order.placedAt, now)}`}
+        onBack={() => nav.goBack()}
+        right={
+          <View style={{ paddingRight: 6 }}>
+            <OrderStatusBadge
+              status={order.status}
+              label={order.status === 'rejected' && order.rejectReason === 'Not accepted in time' ? 'Missed' : undefined}
+            />
+          </View>
+        }
+      />
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}>
         {order.status === 'new' ? (
-          <View style={{ backgroundColor: colors.redSoft, borderRadius: radius.md, padding: 12 }}>
-            <T w="bold" size={13} color={colors.redText}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 11,
+              backgroundColor: P.errorSoft,
+              borderWidth: 1,
+              borderColor: '#FECACA',
+              borderRadius: P.radiusInner,
+              padding: 13,
+            }}>
+            <Timer size={18} color={P.errorText} strokeWidth={2.2} />
+            <T w="bold" size={13} color={P.errorText} style={{ flex: 1 }} lh={18}>
               Accept within {mmss(order.acceptBy - now)} or the order goes to another pharmacy.
             </T>
           </View>
         ) : null}
+
         {order.status === 'rejected' ? (
-          <View style={{ backgroundColor: colors.surface2, borderRadius: radius.md, padding: 12 }}>
-            <T w="bold" size={13} color={colors.ink2}>
+          <View style={{ backgroundColor: P.surfaceSoft, borderRadius: P.radiusInner, padding: 13 }}>
+            <T w="bold" size={13} color={P.textBody}>
               {order.rejectReason === 'Not accepted in time' ? 'Missed: not accepted in time' : `Rejected: ${order.rejectReason}`}
             </T>
           </View>
         ) : null}
 
-        <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <T w="bold" size={15}>
+        {/* Customer */}
+        <PharmacyCard style={{ padding: 15 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: P.mint, alignItems: 'center', justifyContent: 'center' }}>
+              <User size={19} color={P.teal} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T w="bold" size={15} color={P.text}>
                 {order.customerName}
               </T>
-              <T size={12.5} color={colors.muted} style={{ marginTop: 2 }} lh={18}>
+              <T size={12.5} color={P.textSecondary} style={{ marginTop: 2 }} lh={18}>
                 {accepted ? order.address : `${order.customerArea} · full address after you accept`}
               </T>
             </View>
             {accepted && order.status !== 'completed' ? (
-              <Pressable accessibilityLabel="Call customer" onPress={() => call(order.customerName, 'Customer')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>
-                <Phone size={18} color={colors.teal} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Call customer"
+                onPress={() => call(order.customerName, 'Customer', 'medicine_order')}
+                style={({ pressed }: { pressed: boolean }) => ({
+                  width: 42,
+                  height: 42,
+                  borderRadius: 14,
+                  backgroundColor: P.mint,
+                  borderWidth: 1,
+                  borderColor: P.mintBorder,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.8 : 1,
+                })}>
+                <Phone size={18} color={P.teal} strokeWidth={2.2} />
               </Pressable>
             ) : null}
           </View>
-          <View style={{ flexDirection: 'row', gap: 16, marginTop: 10 }}>
-            <T size={12} color={colors.ink2}>
-              {order.distanceKm} km away
-            </T>
-            <T size={12} color={colors.ink2}>
-              {order.payment}
-            </T>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <SoftBadge label={`${order.distanceKm} km away`} />
+            <SoftBadge
+              label={order.payment}
+              bg={order.payment === 'Paid online' ? P.successSoft : P.warningSoft}
+              fg={order.payment === 'Paid online' ? P.successText : P.warningText}
+            />
           </View>
-        </View>
+        </PharmacyCard>
 
         {order.prescription ? (
-          <View style={{ gap: 8 }}>
-            <T w="bold" size={14}>
-              Prescription
-            </T>
+          <View style={{ gap: 9 }}>
+            <SectionHeading title="Prescription" />
             <RxPaper rx={order.prescription} patient={order.customerName} compact />
           </View>
         ) : null}
 
         {order.items.length ? (
-          <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14 }}>
-            <T w="bold" size={14} style={{ marginBottom: 6 }}>
-              Items ({order.items.length})
-            </T>
-            {order.items.map((i) => (
-              <View key={i.medId} style={{ flexDirection: 'row', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 10 }}>
-                <T w="extrabold" size={13.5} style={{ width: 28 }}>
-                  {i.qty}×
-                </T>
-                <View style={{ flex: 1 }}>
-                  <T w="semibold" size={13.5} color={i.unavailable ? colors.faint : colors.ink} style={i.unavailable ? { textDecorationLine: 'line-through' } : undefined}>
-                    {i.name}
-                    {i.rx ? <T size={11} w="bold" color={service.medicine.fg}>{'  '}Rx</T> : null}
-                  </T>
-                  <T size={11.5} color={colors.muted}>
-                    {i.unavailable ? (i.substitute ? `Substitute suggested: ${i.substitute}` : 'Not available, removed') : i.pack}
+          <PharmacyCard style={{ padding: 15 }}>
+            <SectionHeading title={`Items (${order.items.length})`} />
+            <View style={{ marginTop: 6 }}>
+              {order.items.map((i) => (
+                <View
+                  key={i.medId}
+                  style={{ flexDirection: 'row', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: P.borderSoft, gap: 11, alignItems: 'center' }}>
+                  <View style={{ minWidth: 30, height: 26, borderRadius: 9, backgroundColor: P.mint, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+                    <T w="extrabold" size={12} color={P.teal}>
+                      {i.qty}×
+                    </T>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T
+                      w="semibold"
+                      size={13.5}
+                      color={i.unavailable ? P.textFaint : P.text}
+                      style={i.unavailable ? { textDecorationLine: 'line-through' } : undefined}>
+                      {i.name}
+                      {i.rx ? (
+                        <T size={11} w="bold" color={P.teal}>
+                          {'  '}Rx
+                        </T>
+                      ) : null}
+                    </T>
+                    <T size={11.5} color={P.textSecondary}>
+                      {i.unavailable ? (i.substitute ? `Substitute suggested: ${i.substitute}` : 'Not available, removed') : i.pack}
+                    </T>
+                  </View>
+                  <T w="bold" size={13.5} color={i.unavailable ? P.textFaint : P.text}>
+                    {rupees(i.qty * i.price)}
                   </T>
                 </View>
-                <T w="semibold" size={13.5} color={i.unavailable ? colors.faint : colors.ink}>
-                  {rupees(i.qty * i.price)}
-                </T>
-              </View>
-            ))}
-            <InfoRow label="Delivery" value={order.deliveryFee ? rupees(order.deliveryFee) : 'Free'} />
-            <InfoRow label="Order total" value={rupees(total)} bold />
-            {order.status === 'completed' ? (
-              <>
-                <InfoRow label={`Lifeline commission (${commissionPct}% of medicines)`} value={`− ${rupees(commission)}`} />
-                {order.rider ? <InfoRow label="Delivery fee (to the Lifeline rider)" value={`− ${rupees(order.deliveryFee)}`} /> : null}
-                <InfoRow label="You earn" value={rupees(vendorEarning(order))} bold />
-              </>
-            ) : null}
-          </View>
+              ))}
+            </View>
+            <View style={{ marginTop: 6 }}>
+              <MoneyRow label="Delivery" value={order.deliveryFee ? rupees(order.deliveryFee) : 'Free'} />
+              <MoneyRow label="Order total" value={rupees(total)} bold />
+              {order.status === 'completed' ? (
+                <>
+                  <MoneyRow label={`Lifeline commission (${commissionPct}% of medicines)`} value={`− ${rupees(commission)}`} />
+                  {order.rider ? <MoneyRow label="Delivery fee (to the Lifeline rider)" value={`− ${rupees(order.deliveryFee)}`} /> : null}
+                  <View style={{ marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: P.borderSoft }}>
+                    <MoneyRow label="You earn" value={rupees(vendorEarning(order))} bold tone={P.teal} />
+                  </View>
+                </>
+              ) : null}
+            </View>
+          </PharmacyCard>
+        ) : null}
+
+        {/* Status timeline */}
+        {order.status !== 'rejected' ? (
+          <PharmacyCard style={{ padding: 15 }}>
+            <SectionHeading title="Order status" />
+            <View style={{ marginTop: 12 }}>
+              <OrderTimeline steps={steps} current={current} />
+            </View>
+          </PharmacyCard>
         ) : null}
 
         {order.status === 'ready' || order.status === 'completed' ? (
-          <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.skySoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Bike size={20} color={colors.sky} />
+          <PharmacyCard style={{ padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: P.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Bike size={20} color={P.blue} strokeWidth={2} />
             </View>
             {order.rider ? (
-              <View style={{ flex: 1 }}>
-                <T w="bold" size={14}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T w="bold" size={14} color={P.text}>
                   {order.rider.name}
                 </T>
-                <T size={12} color={colors.muted}>
+                <T size={12} color={P.textSecondary} lh={17}>
                   {order.status === 'completed'
                     ? `Delivered at ${formatTime(order.completedAt ?? now)}`
                     : order.riderHasIt
@@ -461,28 +706,42 @@ export function OrderDetailScreen() {
                 </T>
               </View>
             ) : (
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <T size={13} color={colors.ink2} style={{ flex: 1 }} lh={18}>
-                  {order.status === 'completed' ? `Delivered at ${formatTime(order.completedAt ?? now)}` : 'Deliver with your own staff. Ask the customer for their delivery code.'}
-                </T>
-              </View>
+              <T size={13} color={P.textBody} style={{ flex: 1 }} lh={18}>
+                {order.status === 'completed'
+                  ? `Delivered at ${formatTime(order.completedAt ?? now)}`
+                  : 'Deliver with your own staff. Ask the customer for their delivery code.'}
+              </T>
             )}
             {order.rider && order.status === 'ready' ? (
-              <Pressable accessibilityLabel="Call rider" onPress={() => call(order.rider!.name, 'Lifeline rider')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>
-                <Phone size={18} color={colors.teal} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Call rider"
+                onPress={() => call(order.rider!.name, 'Lifeline rider', 'medicine_pickup')}
+                style={({ pressed }: { pressed: boolean }) => ({
+                  width: 42,
+                  height: 42,
+                  borderRadius: 14,
+                  backgroundColor: P.mint,
+                  borderWidth: 1,
+                  borderColor: P.mintBorder,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.8 : 1,
+                })}>
+                <Phone size={18} color={P.teal} strokeWidth={2.2} />
               </Pressable>
             ) : null}
-          </View>
+          </PharmacyCard>
         ) : null}
       </ScrollView>
 
       {order.status === 'new' ? (
-        <BottomBar>
-          <Button title="Reject" variant="ghost" onPress={() => setRejecting(true)} style={{ flex: 1 }} />
+        <PharmacyBottomBar>
+          <PharmacyButton title="Reject" variant="danger" onPress={() => setRejecting(true)} style={{ flex: 1 }} />
           {order.prescription ? (
-            <Button title="Build quote" onPress={() => nav.navigate('RxQuote', { id: order.id })} style={{ flex: 2 }} />
+            <PharmacyButton title="Build quote" onPress={() => nav.navigate('RxQuote', { id: order.id })} style={{ flex: 2 }} />
           ) : (
-            <Button
+            <PharmacyButton
               title={busy ? 'Accepting…' : 'Accept order'}
               disabled={busy}
               onPress={async () => {
@@ -499,31 +758,41 @@ export function OrderDetailScreen() {
               style={{ flex: 2 }}
             />
           )}
-        </BottomBar>
+        </PharmacyBottomBar>
       ) : null}
+
       {order.status === 'quote_sent' ? (
-        <BottomBar>
-          <ActivityIndicator color={colors.teal} />
-          <T size={13} color={colors.ink2} style={{ flex: 1 }} lh={18}>
+        <PharmacyBottomBar>
+          <ActivityIndicator color={P.teal} />
+          <T size={13} color={P.textBody} style={{ flex: 1 }} lh={18}>
             Quote of {rupees(total)} sent. Waiting for {order.customerName.split(' ')[0]} to approve it.
           </T>
-        </BottomBar>
+        </PharmacyBottomBar>
       ) : null}
+
       {order.status === 'packing' ? (
-        <BottomBar>
-          <Button title="Open packing checklist" icon={<ClipboardList size={18} color={colors.white} />} onPress={() => nav.navigate('Packing', { id: order.id })} style={{ flex: 1 }} />
-        </BottomBar>
+        <PharmacyBottomBar>
+          <PharmacyButton
+            title="Open packing checklist"
+            icon={<ClipboardList size={18} color="#FFFFFF" strokeWidth={2.2} />}
+            onPress={() => nav.navigate('Packing', { id: order.id })}
+            style={{ flex: 1 }}
+          />
+        </PharmacyBottomBar>
       ) : null}
+
       {order.status === 'ready' && order.rider ? (
-        <BottomBar>
-          <T size={13} color={colors.ink2} style={{ flex: 1 }} lh={18}>
-            {order.riderHasIt ? `${order.rider.name} has the order and is delivering it.` : `Hand order ${order.code} to ${order.rider.name}. The customer gives them the delivery code.`}
+        <PharmacyBottomBar>
+          <T size={13} color={P.textBody} style={{ flex: 1 }} lh={18}>
+            {order.riderHasIt
+              ? `${order.rider.name} has the order and is delivering it.`
+              : `Hand order ${order.code} to ${order.rider.name}. The customer gives them the delivery code.`}
           </T>
-        </BottomBar>
+        </PharmacyBottomBar>
       ) : order.status === 'ready' ? (
-        <BottomBar>
-          <Button title="Mark delivered" onPress={() => nav.navigate('Handover', { id: order.id })} style={{ flex: 1 }} />
-        </BottomBar>
+        <PharmacyBottomBar>
+          <PharmacyButton title="Mark delivered" onPress={() => nav.navigate('Handover', { id: order.id })} style={{ flex: 1 }} />
+        </PharmacyBottomBar>
       ) : null}
 
       <ReasonSheet
@@ -557,25 +826,38 @@ export function OrderHistoryScreen() {
         .sort((a, b) => (b.completedAt ?? b.placedAt) - (a.completedAt ?? a.placedAt)),
     [orders, filter, q],
   );
+  const delivered = orders.filter((o) => o.status === 'completed');
+  const earned = delivered.reduce((s, o) => s + vendorEarning(o), 0);
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title="Order history" />
-      <View style={{ padding: 16, gap: 10, backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: radius.md, backgroundColor: colors.surface2, paddingHorizontal: 12 }}>
-          <Search size={18} color={colors.muted} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search order ID or customer" placeholderTextColor={colors.faint} style={{ flex: 1, fontFamily: 'PlusJakartaSans-Medium', fontSize: 14, color: colors.ink }} />
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
-          <Chip label="Delivered" active={filter === 'completed'} onPress={() => setFilter('completed')} />
-          <Chip label="Rejected" active={filter === 'rejected'} onPress={() => setFilter('rejected')} />
-        </View>
+    <View style={{ flex: 1, backgroundColor: P.bg }}>
+      <PharmacyAppBar title="Order history" subtitle={`${delivered.length} delivered · ${rupees(earned)} earned`} onBack={() => nav.goBack()} />
+      <View style={{ paddingHorizontal: 16, paddingTop: 14, gap: 12 }}>
+        <PharmacySearch value={q} onChangeText={setQ} placeholder="Search order ID or customer" />
+        <OrderStatusTabs
+          layoutId="pharmacy-history-tab"
+          tabs={[
+            { key: 'all', label: 'All' },
+            { key: 'completed', label: 'Delivered' },
+            { key: 'rejected', label: 'Rejected' },
+          ]}
+          active={filter}
+          onChange={(k) => setFilter(k as 'all' | 'completed' | 'rejected')}
+        />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         {list.length ? (
-          list.map((o) => <OrderCard key={o.id} order={o} now={now} onPress={() => nav.navigate('OrderDetail', { id: o.id })} />)
+          list.map((o, i) => (
+            <PharmFadeIn key={o.id} delay={Math.min(i, 6) * 0.04}>
+              <OrderCard order={o} now={now} onPress={() => nav.navigate('OrderDetail', { id: o.id })} />
+            </PharmFadeIn>
+          ))
         ) : (
-          <EmptyState icon={<History size={28} color={colors.teal} />} title="No orders found" text="Try another search or filter." />
+          <PharmacyEmptyState
+            illustration={<History size={40} color={P.teal} strokeWidth={1.6} />}
+            title="No orders found"
+            text="Try another search or filter."
+          />
         )}
       </ScrollView>
     </View>

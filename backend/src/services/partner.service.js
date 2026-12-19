@@ -6,6 +6,20 @@ import {
 } from '../models/partners/index.js'
 import { ApiError } from '../utils/ApiError.js'
 
+/**
+ * A delivery rider's photo: reviewed like any other document, then shown to the
+ * customer whose order they carry. Its own file purpose, so the public link
+ * that serves it can never open an Aadhaar or a licence.
+ */
+export const RIDER_PHOTO = { role: 'medicine_delivery', type: 'photo', purpose: 'rider_photo' }
+export const isRiderPhoto = (role, type) => role === RIDER_PHOTO.role && type === RIDER_PHOTO.type
+
+/** File id of the rider's approved photo, or null. */
+export async function approvedRiderPhoto(partnerId) {
+  const doc = await KycDocument.findOne({ partner: partnerId, type: RIDER_PHOTO.type, status: 'approved' }).select('file').lean()
+  return doc?.file ?? null
+}
+
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
 /** Which partner role this request acts as: the Driver app → driver; the Partner app → the person's vendor/caretaker role. */
@@ -230,7 +244,7 @@ function sniff(buf) {
   return null
 }
 
-export async function storePrivateFile(file, ownerId, purpose = 'kyc') {
+export async function storePrivateFile(file, ownerId, purpose = 'kyc', { imageOnly = false } = {}) {
   if (!file)
     throw ApiError.validation('Please correct the highlighted fields.', {
       file: 'Attach a photo or PDF of the document',
@@ -243,6 +257,10 @@ export async function storePrivateFile(file, ownerId, purpose = 'kyc') {
   if (!contentType)
     throw ApiError.validation('Please correct the highlighted fields.', {
       file: 'Upload a JPG, PNG, WebP or PDF',
+    })
+  if (imageOnly && contentType === 'application/pdf')
+    throw ApiError.validation('Please correct the highlighted fields.', {
+      file: 'Upload a photo (JPG, PNG or WebP), not a PDF',
     })
   return PrivateFile.create({
     owner: ownerId,

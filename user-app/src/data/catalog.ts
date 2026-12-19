@@ -255,12 +255,11 @@ export const bloodBanks = [
 
 /** Prices are not decided yet, so the app says so rather than inventing figures. */
 export const membershipPlans = [
-  { id: 'monthly', name: 'Monthly', note: 'Flexible, renews every month', price: null as number | null },
-  { id: 'annual', name: 'Annual', note: 'One payment, twelve months of benefits', price: null as number | null, featured: true },
+  { id: 'monthly', name: 'Monthly', note: 'Flexible, renews every month', price: null as number | null, familyMembers: 1 },
+  { id: 'annual', name: 'Annual', note: 'One payment, twelve months of benefits', price: null as number | null, familyMembers: 1, featured: true },
 ];
 
 export const membershipBenefits = [
   { id: 'consult', title: 'Consultation benefits', text: 'Applied automatically at doctor checkout' },
   { id: 'lab', title: 'Laboratory discounts', text: 'On tests and health packages' },
-  { id: 'priority', title: 'Priority healthcare', text: 'Faster handling across services' },
 ];

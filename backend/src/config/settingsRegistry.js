@@ -5,7 +5,7 @@
  * and GET /public/bootstrap returns the `public` ones to the website and apps.
  * To add a setting, add one field here — no other code needs to change.
  *
- * Field: { key, label, type, default, help?, options?, public?, min?, max? }
+ * Field: { key, label, type, default, help?, options?, public?, min?, max?, integer? }
  * Types: text | textarea | email | phone | url | number | boolean | select | multiselect
  * `public: true` → included in bootstrap. `apps` limits which clients receive it
  * (web, user, driver, partner); omitted = all.
@@ -213,6 +213,18 @@ export const SETTINGS_GROUPS = [
         apps: ['user'],
         help: 'On: the customer’s card must be approved in the KYC queue first. Off: anyone can send a hospital an admission request.',
       },
+      {
+        key: 'ayushman.verificationFee',
+        label: 'Ayushman card verification charge (₹)',
+        type: 'number',
+        integer: true,
+        default: 299,
+        min: 0,
+        max: 5000,
+        public: true,
+        apps: ['web', 'user'],
+        help: 'Charged once, after an admin approves the card — never for a card that is rejected. The customer pays it before they can send admission requests. Set to 0 to verify cards free of charge. Changing it does not alter a charge already raised.',
+      },
     ],
   },
   {
@@ -256,6 +268,37 @@ export const SETTINGS_GROUPS = [
         type: 'number',
         default: 15,
         min: 1,
+        max: 100,
+      },
+      {
+        key: 'ops.hospitalRadiusKm',
+        label: 'Hospitals shown as nearby (km)',
+        help: 'The hospital list shows hospitals within this distance of the customer. Searching by name finds any hospital.',
+        type: 'number',
+        default: 30,
+        min: 1,
+        max: 300,
+      },
+      {
+        key: 'ops.ambulanceTypeFallback',
+        label: 'Send a better ambulance when the booked type is busy',
+        type: 'boolean',
+        default: true,
+        help: 'If no BLS is online, offer the job to an ALS or ICU crew instead, at the fare the customer was quoted. A lesser ambulance is never sent to a higher booking, and a mortuary van is never substituted.',
+      },
+      {
+        key: 'calls.enabled',
+        label: 'In-app calling',
+        type: 'boolean',
+        default: true,
+        help: 'Lets a customer and their driver, delivery rider, caretaker or pharmacy call each other during a booking. Both see the Lifeline number, never each other’s.',
+      },
+      {
+        key: 'calls.perJobLimit',
+        label: 'Calls each person can place per booking (0 = no limit)',
+        type: 'number',
+        default: 10,
+        min: 0,
         max: 100,
       },
       {
@@ -324,6 +367,7 @@ export const SETTINGS_GROUPS = [
         key: 'medicine.deliveryFee',
         label: 'Delivery fee (₹)',
         type: 'number',
+        integer: true,
         default: 30,
         min: 0,
         max: 500,
@@ -334,6 +378,7 @@ export const SETTINGS_GROUPS = [
         key: 'medicine.freeDeliveryAbove',
         label: 'Free delivery above (₹, 0 = never)',
         type: 'number',
+        integer: true,
         default: 499,
         min: 0,
         max: 100000,
@@ -344,6 +389,7 @@ export const SETTINGS_GROUPS = [
         key: 'medicine.minOrder',
         label: 'Minimum order (₹)',
         type: 'number',
+        integer: true,
         default: 0,
         min: 0,
         max: 100000,
@@ -384,6 +430,7 @@ export const SETTINGS_GROUPS = [
         key: 'lab.collectionFee',
         label: 'Home collection fee (₹)',
         type: 'number',
+        integer: true,
         default: 0,
         min: 0,
         max: 2000,

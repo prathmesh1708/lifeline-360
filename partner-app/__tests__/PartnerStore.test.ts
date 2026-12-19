@@ -85,7 +85,7 @@ test('store status and catalogue follow the server', () => {
 const serverBooking = (id: string, status: Booking['status'], extra: Partial<Booking> = {}): Booking => ({
   id, code: 'LL-N-10001', patientName: 'Kamla Devi', patientAge: 78, patientGender: 'Female', condition: 'Hip fracture', serviceId: 'n1',
   serviceName: 'Elderly care', packageLabel: '12-hour day shift', startAt: NOW + 86400000, hours: 12, address: '12 Barakhamba Rd, CP', area: 'CP',
-  distanceKm: 1.1, familyName: 'Ravi', familyRelation: 'Mother', careNotes: ['Diabetic diet'], payout: 1020, status, requestedAt: NOW,
+  distanceKm: 1.1, familyName: 'Ravi', familyRelation: 'Mother', careNotes: ['Diabetic diet'], amount: 1200, payout: 1020, status, requestedAt: NOW,
   respondBy: NOW + 900000, seen: false, notes: '', completionOtp: '',
   tasks: [{ id: 't1', label: 'Vitals', time: 'On arrival', done: false }],
   ...extra,
@@ -134,12 +134,40 @@ test('requests only use open slots and skip leave days', () => {
   expect(s.bookings.some((b) => b.status === 'requested')).toBe(false);
 });
 
-test('payout empties the balance and logout resets the session', () => {
+test('a new partner starts with no earnings — money only ever comes from the server', () => {
+  const s = approved('vendor');
+  expect(s.ledger).toEqual({ vendor: [], caretaker: [] });
+  expect(s.balance).toBe(0);
+  expect(s.commissionPercent).toBeNull();
+});
+
+test('earnings, fee and balance are the server’s; cash and payouts are not counted as sales', () => {
+  const at = new Date(NOW).toISOString();
+  const s = reducer(approved('vendor'), {
+    type: 'EARNINGS_SYNC',
+    earnings: {
+      balance: -65, commissionPercent: 15, pendingPayouts: 0,
+      entries: [
+        { id: 'a', kind: 'earning', amount: 385, bookingCode: 'LL-M-1', gross: 450, commission: 65, at },
+        { id: 'b', kind: 'cash_collected', amount: -450, bookingCode: 'LL-M-1', gross: 450, at },
+      ],
+    },
+  });
+  expect(s.balance).toBe(-65);
+  expect(s.commissionPercent).toBe(15);
+  expect(earningsSummary(s.ledger.vendor, NOW)).toMatchObject({ todayGross: 450, todayNet: 385, weekCommission: 65, todayJobs: 1 });
+  expect(s.ledger.vendor[1]).toMatchObject({ kind: 'cash', net: -450, gross: 0, commission: 0 });
+});
+
+test('a price the admin changes replaces the one on the phone; the switch stays', () => {
+  const svc = { id: 'n1', name: 'Elderly care', unit: '12-hour day shift' };
+  let s = reducer(approved('caretaker'), { type: 'CARETAKER_SYNC', services: ['n1'], catalog: [{ ...svc, rate: 1200, share: 1020 }] });
+  s = reducer(s, { type: 'CARETAKER_SYNC', catalog: [{ ...svc, rate: 1500, share: 1275 }] });
+  expect(s.services[0]).toMatchObject({ rate: 1500, share: 1275, enabled: true });
+});
+
+test('logout resets the session', () => {
   let s = approved('vendor');
-  expect(earningsSummary(s.ledger.vendor, NOW).balance).toBeGreaterThan(0);
-  s = reducer(s, { type: 'REQUEST_PAYOUT', now: NOW });
-  expect(earningsSummary(s.ledger.vendor, NOW).balance).toBe(0);
-  expect(reducer(s, { type: 'REQUEST_PAYOUT', now: NOW })).toBe(s);
   s = reducer(s, { type: 'LOGOUT', now: NOW });
   expect(s.session.isLoggedIn).toBe(false);
   expect(s.session.role).toBeNull();

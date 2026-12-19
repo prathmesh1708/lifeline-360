@@ -73,7 +73,7 @@ const ambulanceBookingSchema = new Schema(
       commission: Number,
       commissionPercent: Number,
       driverShare: Number,
-      /** Split of the final fare, set when the trip completes (shown on both apps). */
+      /** Split of the fare at the prices it was booked at (shown on both apps). */
       breakdown: { base: Number, distance: Number },
     },
     /** How the customer chose to pay when booking; they can switch until it's paid. */

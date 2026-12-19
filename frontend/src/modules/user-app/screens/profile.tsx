@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from '@/modules/app-kit/rn';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from '@/modules/app-kit/rn';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import {
   BadgeCheck, Bell, ChevronDown, ChevronRight, ChevronUp, CircleHelp, FileText, Globe, Info, Lock, LogOut, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, ShieldCheck, Trash2, UserPlus, Users,
@@ -7,7 +7,7 @@ import {
 import T from '../components/T';
 import { meApi, TICKET_STATUS, type Ticket } from '../api/me';
 import { ayushmanApi, CARD_LABEL, type CardStatus } from '../api/hospital';
-import { serviceOn } from '../api/catalog';
+import { appConfig, serviceOn } from '../api/catalog';
 import { AppBar, Avatar, BottomBar, Button, Chip, Field, IconButton, ListRow, RadioDot, Section, Toggle } from '../components/ui';
 import { DuoIcon, Fade } from '../components/brand';
 import { colors, radius, service, shadow } from '../theme';
@@ -399,7 +399,7 @@ const FAQS = [
   { q: 'Are calls with drivers and partners private?', a: 'Yes. Calls go through a masked number, so neither side sees the other’s personal number.' },
   { q: 'When will I get my lab report?', a: 'Most reports are ready within 24 hours of sample collection. You’ll get a notification and can view it in the Health tab.' },
   { q: 'Can I book for my family?', a: 'Yes. Add family members under Profile → Family members and choose them while booking.' },
-  { q: 'How does the membership work?', a: 'A membership adds consultation benefits, lab discounts and priority handling for you and up to 4 family members.' },
+  { q: 'How does the membership work?', a: 'A membership adds consultation benefits and lab discounts for you and the family members your plan covers.' },
 ];
 
 export function HelpScreen({ navigation }: any) {
@@ -409,7 +409,7 @@ export function HelpScreen({ navigation }: any) {
       <AppBar title="Help & support" />
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 24 }}>
         <View style={{ flexDirection: 'row', gap: 10, padding: 16, backgroundColor: colors.white }}>
-          <ContactTile icon={<Phone size={20} color={colors.teal} />} label="Call us" onPress={() => navigation.navigate('Call', { name: 'Lifeline Support', role: 'Customer care · 24/7' })} />
+          <ContactTile icon={<Phone size={20} color={colors.teal} />} label="Call us" onPress={() => Linking.openURL(`tel:${String(appConfig.settings['contact.phone'] || '').replace(/[^+\d]/g, '')}`).catch(() => {})} />
           <ContactTile icon={<MessageSquare size={20} color={colors.teal} />} label="Chat" onPress={() => Alert.alert('Chat', 'Live chat connects with the support desk after launch.')} />
           <ContactTile icon={<Mail size={20} color={colors.teal} />} label="Email" onPress={() => Alert.alert('Email', 'support@lifeline360.in (placeholder)')} />
         </View>

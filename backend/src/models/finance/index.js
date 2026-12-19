@@ -19,6 +19,14 @@ export const SERVICES = [
 ]
 
 /**
+ * What a customer payment can be for. The Ayushman card verification charge is
+ * a platform fee with no partner behind it, so it is payable but deliberately
+ * not in SERVICES: no commission rule, no coupon and no home-screen banner can
+ * point at it.
+ */
+export const PAYMENT_SERVICES = [...SERVICES, 'ayushman']
+
+/**
  * What a commission rule can be set on. A medicine delivery rider earns the
  * delivery fee, which the platform may take a cut of — a separate rate from
  * the pharmacy's cut on the medicines, so Admin → Pricing & commission can set
@@ -31,7 +39,7 @@ export const COMMISSION_SERVICES = [...SERVICES, 'medicine_delivery']
 const paymentSchema = new Schema(
   {
     customer: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', required: true },
-    service: { type: String, enum: SERVICES, required: true },
+    service: { type: String, enum: PAYMENT_SERVICES, required: true },
     bookingId: { type: Schema.Types.ObjectId, required: true },
     bookingCode: String,
     method: { type: String, enum: ['online', 'cash'], required: true },

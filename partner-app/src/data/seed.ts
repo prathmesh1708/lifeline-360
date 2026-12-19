@@ -9,7 +9,6 @@ import {
   CareTask,
   Category,
   KycDocumentItem,
-  LedgerEntry,
   Medicine,
   OrderItem,
   PartnerRole,
@@ -24,9 +23,6 @@ import {
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
-
-/** Share of each sale or shift kept by Lifeline (placeholder until the client confirms). */
-export const COMMISSION: Record<PartnerRole, number> = { vendor: 0.1, caretaker: 0.15 };
 
 export const VENDOR_PROFILE: VendorProfile = {
   storeName: 'Sri Sai Medicals',
@@ -266,7 +262,7 @@ export function makeRequest(n: number, now: number, startAt: number, services: C
     familyRelation: p.relation,
     careNotes: p.notes,
     tasks: isVisit ? VISIT_TASKS : SHIFT_TASKS,
-    payout: svc.rate,
+    amount: svc.rate, payout: svc.rate,
     status: 'requested',
     requestedAt: now,
     respondBy: now + 5 * 60000,
@@ -318,7 +314,7 @@ export function seedBookings(now: number): Booking[] {
       serviceId: s.id, serviceName: s.name, packageLabel: isVisit ? 'Single visit' : '12-hour shift',
       startAt, hours: isVisit ? 1 : 12, address: p.address, area: p.area, distanceKm: p.km,
       familyName: p.family, familyRelation: p.relation, careNotes: p.notes,
-      tasks: isVisit ? VISIT_TASKS : SHIFT_TASKS, payout: s.rate, status,
+      tasks: isVisit ? VISIT_TASKS : SHIFT_TASKS, amount: s.rate, payout: s.rate, status,
       requestedAt: startAt - 2 * DAY, respondBy: startAt - 2 * DAY, seen: true, notes: '', completionOtp: '2468',
     };
   };
@@ -352,35 +348,4 @@ export function seedReviews(now: number): Review[] {
     { id: 'r4', name: 'Priya Natarajan', stars: 5, text: 'Excellent care for my newborn and me. Would book again.', at: now - 9 * DAY, service: 'Mother & baby care' },
     { id: 'r5', name: 'Harish Gowda', stars: 5, text: 'Very knowledgeable about diabetic care.', at: now - 13 * DAY, service: 'Nurse visit' },
   ];
-}
-
-const entry = (role: PartnerRole, id: string, ref: string, title: string, at: number, gross: number, kind: LedgerEntry['kind'] = role === 'vendor' ? 'order' : 'booking'): LedgerEntry => {
-  const commission = kind === 'incentive' ? 0 : Math.round(gross * COMMISSION[role]);
-  return { id, ref, title, at, gross, commission, net: gross - commission, kind };
-};
-
-export function seedLedger(now: number): Record<PartnerRole, LedgerEntry[]> {
-  const today = startOfDay(now);
-  const vendorDaily = [2840, 3420, 4100, 3260, 4580, 5120];
-  const vendor: LedgerEntry[] = [];
-  vendorDaily.forEach((gross, i) => {
-    const d = 6 - i;
-    vendor.push(entry('vendor', `vl-${d}`, `${Math.round(gross / 450)} orders`, 'Order sales', today - d * DAY + 21 * HOUR, gross));
-  });
-  vendor.push(entry('vendor', 'vl-p', 'UTR 6120 4471', 'Weekly settlement to HDFC ••4012', today - 3 * DAY + 10 * HOUR, 0, 'payout'));
-  vendor[vendor.length - 1].net = -11800;
-  for (const o of seedOrders(now).filter((x) => x.status === 'completed' && x.completedAt! >= today)) {
-    const gross = o.items.reduce((s, it) => s + it.qty * it.price, 0);
-    vendor.push(entry('vendor', `vl-${o.id}`, o.code, `Order · ${o.items.length} items`, o.completedAt!, gross));
-  }
-
-  const caretaker: LedgerEntry[] = [];
-  for (const b of seedBookings(now).filter((x) => x.status === 'completed')) {
-    caretaker.push(entry('caretaker', `cl-${b.id}`, b.code, `${b.serviceName} · ${b.packageLabel}`, b.completedAt!, Math.round(b.payout / (1 - COMMISSION.caretaker))));
-  }
-  caretaker.push(entry('caretaker', 'cl-5', 'LL-N-07455', 'Elderly care · 12-hour shift', today - 5 * DAY + 20 * HOUR, 1200));
-  caretaker.push(entry('caretaker', 'cl-6', 'LL-N-07410', 'Nurse visit · Single visit', today - 6 * DAY + 11 * HOUR, 500));
-  caretaker.push(entry('caretaker', 'cl-i', 'Weekly bonus', '5-star week incentive', today - 3 * DAY + 9 * HOUR, 300, 'incentive'));
-  caretaker.push({ ...entry('caretaker', 'cl-p', 'UTR 6120 3398', 'Weekly settlement to SBI ••7731', today - 3 * DAY + 10 * HOUR, 0, 'payout'), net: -2400 });
-  return { vendor, caretaker };
 }

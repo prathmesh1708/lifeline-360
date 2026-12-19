@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, RefreshControl } from 'react-native';
+import { Linking, View, ScrollView, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Clock, ShieldCheck, PhoneCall, AlertTriangle, Ban } from 'lucide-react-native';
@@ -88,7 +88,7 @@ export default function KycPendingScreen() {
           title="Call Dispatch Support"
           variant="outline"
           icon={<PhoneCall size={18} color={colors.teal} />}
-          onPress={() => nav.navigate('MaskedCall', { name: 'Lifeline Dispatch', role: 'Driver support · 24/7' })}
+          onPress={() => Linking.openURL('tel:1800360911').catch(() => {})}
           style={{ width: '100%' }}
         />
       </ScrollView>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, TextInput, View } from '@/modules/app-kit/rn';
-import { BadgeCheck, CheckCircle2, ChevronRight, Circle, ShieldCheck, Star } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, ChevronRight, Circle, Phone, ShieldCheck, Star } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, InfoRow, RadioDot, Rating, Section, StatusBadge, Timeline } from '../components/ui';
 import { AddressSummary, PatientPicker } from '../components/pickers';
@@ -403,6 +403,9 @@ export function NursingTrackingScreen({ navigation, route }: any) {
                 <T w="bold" size={15}>{b.caretaker.name}</T>
                 <T size={12} color={colors.muted}>{b.caretaker.title || 'Verified caretaker'}</T>
               </View>
+              {['accepted', 'on_the_way', 'in_progress'].includes(b.status) ? (
+                <Button title="Call" size="sm" icon={<Phone size={14} color={colors.white} />} onPress={() => navigation.navigate('Call', { name: b.caretaker!.name, role: b.caretaker!.title || 'Caretaker', call: { service: 'nursing', bookingId: b.id } })} />
+              ) : null}
             </View>
           </Section>
         ) : null}

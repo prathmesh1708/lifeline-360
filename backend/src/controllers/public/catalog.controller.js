@@ -4,6 +4,32 @@ import { Partner } from '../../models/partners/index.js'
 
 const HIDDEN = new Set(['_id', '__v', 'createdAt', 'updatedAt', 'active', 'sortOrder', 'partner'])
 
+/**
+ * A blood bank's per-group unit counts are the bank's own business: a patient
+ * is told whether their request can be met, never how many units sit in the
+ * fridge. The counts stay in the Blood Bank panel and the admin panel, and
+ * never go over the wire to a customer, so they cannot be read out of the
+ * network tab either.
+ *
+ * `groups` is which groups the bank holds at all (no numbers), which is what
+ * the "other banks with this group" list needs. When the request is known,
+ * `canSupply` answers it outright, so the app never has to do the arithmetic.
+ */
+function bloodBankPublic(doc, { group, units } = {}) {
+  const stock = doc.stock instanceof Map ? Object.fromEntries(doc.stock) : doc.stock || {}
+  const out = toPublic(doc)
+  delete out.stock
+  out.groups = Object.entries(stock)
+    .filter(([, n]) => Number(n) > 0)
+    .map(([g]) => g)
+  if (group) {
+    const held = Number(stock[group]) || 0
+    out.hasGroup = held > 0
+    out.canSupply = doc.accepting !== false && held >= Math.max(1, Number(units) || 1)
+  }
+  return out
+}
+
 /** Public shape: `id` is the stable code; internal fields dropped. */
 function toPublic(doc) {
   const out = { id: doc.code }
@@ -22,10 +48,12 @@ async function visibleLabTests() {
   return { $or: [{ lab: null }, { lab: { $in: approved } }] }
 }
 
-async function activeItems(key, extraFilter = {}) {
+async function activeItems(key, extraFilter = {}, query = {}) {
   const r = CATALOG[key]
   const scope = key === 'lab-tests' ? await visibleLabTests() : {}
-  return (await r.Model.find({ active: true, ...scope, ...extraFilter }).sort(sortFor(r)).lean()).map(toPublic)
+  const rows = await r.Model.find({ active: true, ...scope, ...extraFilter }).sort(sortFor(r)).lean()
+  if (key === 'blood-banks') return rows.map((b) => bloodBankPublic(b, query))
+  return rows.map(toPublic)
 }
 
 /**
@@ -41,11 +69,16 @@ export async function snapshot(req, res) {
   const version = latest.reduce((max, d) => Math.max(max, d?.updatedAt ? new Date(d.updatedAt).getTime() : 0), 0)
   // Deleted items don't bump updatedAt, so include counts in the version too.
   const signature = `${version}-${lists.map((l) => l.length).join('.')}`
-  res.set('Cache-Control', 'public, max-age=60')
+  // Always re-checked (a 304 when nothing changed), so a price edited in the admin panel is never served stale.
+  res.set('Cache-Control', 'no-cache')
   res.json({ success: true, data: { version: signature, ...Object.fromEntries(keys.map((k, i) => [k, lists[i]])) } })
 }
 
-/** GET /api/v1/public/catalog/:resource?city=&state=&ayushman=true&kind=&category=&specialty= */
+/**
+ * GET /api/v1/public/catalog/:resource?city=&state=&ayushman=true&kind=&category=&specialty=
+ * Blood banks also take ?group=&units=, which answers "can this bank meet my
+ * request" without ever sending the unit counts themselves.
+ */
 export async function list(req, res) {
   const r = CATALOG[req.params.resource]
   if (!r) throw new ApiError(404, 'Unknown catalogue')
@@ -57,7 +90,10 @@ export async function list(req, res) {
   }
   // Blood stock changes minute to minute: the "check availability" step must see it live.
   res.set('Cache-Control', req.params.resource === 'blood-banks' ? 'no-store' : 'public, max-age=60')
-  res.json({ success: true, data: await activeItems(req.params.resource, filter) })
+  res.json({
+    success: true,
+    data: await activeItems(req.params.resource, filter, { group: req.query.group, units: req.query.units }),
+  })
 }
 
 /** GET /api/v1/public/hospital-cities — states/cities that have hospitals, with a centre point for distances. */

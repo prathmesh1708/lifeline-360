@@ -9,7 +9,7 @@ import { colors, radius, shadow } from '../theme';
 import { doctors, nextDays, slotsFor, specialties } from '../data/catalog';
 import { useStore } from '../store/AppStore';
 import { rupees } from '../utils/format';
-import { doctorApi, localDay, time12, type Appointment, type DoctorSlots } from '../api/phase9';
+import { APPT_BADGE, doctorApi, localDay, time12, type Appointment, type DoctorSlots } from '../api/phase9';
 import { payForBooking } from '../api/payments';
 import { ApiError } from '../api/client';
 import { useCatalogVersion } from '../api/catalog';
@@ -348,8 +348,6 @@ export function AppointmentDetailScreen(props: any) {
   return b?.meta.serverId || !b ? <LiveAppointment {...props} /> : <DemoAppointment {...props} />;
 }
 
-const APPT_BADGE: Record<Appointment['status'], string> = { booked: 'Confirmed', completed: 'Completed', no_show: 'Missed', cancelled: 'Cancelled' };
-
 function LiveAppointment({ route }: any) {
   const { updateBooking } = useStore();
   const id: string = route.params.id;
@@ -512,7 +510,6 @@ function DemoAppointment({ navigation, route }: any) {
               ) : (
                 <Button title="Get directions" icon={<MapPin size={18} color={colors.white} />} style={{ flex: 1 }} onPress={() => Alert.alert('Directions', 'Opens Google Maps once the Maps key is configured.')} />
               )}
-              <Button title="Call" variant="outline" onPress={() => navigation.navigate('Call', { name: d.name, role: d.role, photo: d.photo })} />
             </View>
           ) : null}
         </Section>

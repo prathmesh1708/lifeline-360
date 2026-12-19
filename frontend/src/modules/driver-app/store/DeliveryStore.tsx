@@ -156,10 +156,7 @@ export function DeliveryStoreProvider({ active, children }: { active: boolean; c
   const toggleOnline = async () => {
     const goingOnline = !online;
     try {
-      if (goingOnline && !(await startLocation())) {
-        Alert.alert('Location needed', 'Allow location access so pharmacies near you can send you deliveries.');
-        return;
-      }
+      if (goingOnline && !(await startLocation())) return; // startLocation says what to turn on
       await run(() => deliveryApi.setOnline(goingOnline));
       setOnline(goingOnline);
       if (!goingOnline) {

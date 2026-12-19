@@ -5,6 +5,7 @@ import { loadSession, setSessionExpiredHandler } from '../api/client';
 import { errorText, isoToDmy, type PartnerState as ServerKyc } from '../api/partner';
 import { mergeCategories, vendorApi, type ItemEdit } from '../api/vendor';
 import { caretakerApi } from '../api/caretaker';
+import { earningsApi, ledgerFromServer, type ServerEarnings } from '../api/earnings';
 import { meApi } from '../api/me';
 import { initPush, stopPush } from '../api/push';
 import {
@@ -12,7 +13,6 @@ import {
   CARETAKER_PROFILE,
   CATALOGUE,
   CATEGORIES,
-  COMMISSION,
   DOCUMENTS,
   RIDERS,
   SCHEDULE,
@@ -20,14 +20,11 @@ import {
   VENDOR_PROFILE,
   makeOrder,
   makeRequest,
-  seedBookings,
-  seedLedger,
-  seedOrders,
-  seedReviews,
 } from '../data/seed';
 import { isoDate, startOfDay } from '../ui/utils/format';
 import {
   AppNotification,
+  BankAccount,
   Booking,
   CaretakerProfile,
   DayKey,
@@ -76,7 +73,10 @@ export function initialState(now: number): PartnerState {
     leaveDates: [],
     services: CARE_SERVICES,
     reviews: [],
-    ledger: seedLedger(now),
+    ledger: { vendor: [], caretaker: [] },
+    balance: 0,
+    pendingPayouts: 0,
+    commissionPercent: null,
     notifications: [],
     settings: { alertVibration: true, keepAwake: true, orderAcceptMinutes: 3 },
     nextArrivalAt: 0,
@@ -91,13 +91,16 @@ export const orderTotal = (o: Pick<VendorOrder, 'items' | 'deliveryFee'>) =>
 
 export const isLowStock = (m: Medicine) => m.inStock && m.stock <= m.lowStockAt;
 
-/** Gross amount the user paid for a booking, given what the caretaker takes home. */
-export const bookingGross = (payout: number) => Math.round(payout / (1 - COMMISSION.caretaker));
+/** Work done (a sale or a shift), as opposed to money moving: payouts, cash already in hand, adjustments. */
+export const isEarning = (e: LedgerEntry) => e.kind === 'order' || e.kind === 'booking' || e.kind === 'incentive';
+
+/** "HDFC Bank ••4012", or what to say when no account is on file. */
+export const bankLabel = (b: BankAccount) => (b.last4 ? `${b.bank} ••${b.last4}` : 'your bank account');
 
 export function earningsSummary(ledger: LedgerEntry[], now: number) {
   const today = startOfDay(now);
   const weekStart = today - 6 * 86400000;
-  const credits = ledger.filter((e) => e.kind !== 'payout');
+  const credits = ledger.filter(isEarning);
   const sum = (list: LedgerEntry[], k: 'gross' | 'net' | 'commission') => list.reduce((s, e) => s + e[k], 0);
   const todays = credits.filter((e) => e.at >= today);
   const week = credits.filter((e) => e.at >= weekStart);
@@ -114,7 +117,6 @@ export function earningsSummary(ledger: LedgerEntry[], now: number) {
     weekCommission: sum(week, 'commission'),
     weekNet: sum(week, 'net'),
     days,
-    balance: ledger.reduce((s, e) => s + e.net, 0),
   };
 }
 
@@ -177,14 +179,15 @@ export type Action =
   | { type: 'SET_NOTES'; id: string; notes: string }
   | { type: 'COMPLETE_BOOKING'; id: string; now: number; otp?: string; cashCollected?: boolean }
   /** Caretaker data from the server (Phase 8). */
-  | { type: 'CARETAKER_SYNC'; bookings?: Booking[]; available?: boolean; schedule?: Partial<WeeklySchedule>; leaveDates?: string[]; services?: string[]; catalog?: { id: string; name: string; unit: string; rate: number }[] }
+  | { type: 'CARETAKER_SYNC'; bookings?: Booking[]; available?: boolean; schedule?: Partial<WeeklySchedule>; leaveDates?: string[]; services?: string[]; catalog?: { id: string; name: string; unit: string; rate: number; share?: number }[] }
   | { type: 'CARETAKER_BOOKING'; booking: Booking }
+  /** Balance, fee and transactions from the server; the only source of money figures. */
+  | { type: 'EARNINGS_SYNC'; earnings: ServerEarnings }
   /** The server inbox (Phase 10) replaces the phone's list. */
   | { type: 'NOTIFICATIONS_SYNC'; items: AppNotification[] }
   | { type: 'TOGGLE_SLOT'; day: DayKey; slot: SlotKey }
   | { type: 'TOGGLE_LEAVE'; date: string }
-  | { type: 'UPDATE_SERVICE'; id: string; enabled?: boolean; rate?: number }
-  | { type: 'REQUEST_PAYOUT'; now: number }
+  | { type: 'UPDATE_SERVICE'; id: string; enabled?: boolean }
   | { type: 'READ_NOTIFICATIONS' }
   | { type: 'UPDATE_SETTINGS'; patch: Partial<Settings> }
   | { type: 'TICK'; now: number; rand: number };
@@ -200,11 +203,6 @@ const mapOrder = (s: PartnerState, id: string, fn: (o: VendorOrder) => VendorOrd
 const mapBooking = (s: PartnerState, id: string, fn: (b: Booking) => Booking): PartnerState => ({
   ...s,
   bookings: s.bookings.map((b) => (b.id === id ? fn(b) : b)),
-});
-
-const addLedger = (s: PartnerState, role: PartnerRole, e: LedgerEntry): PartnerState => ({
-  ...s,
-  ledger: { ...s.ledger, [role]: [...s.ledger[role], e] },
 });
 
 const KYC_STATUS: Record<ServerKyc['partner']['status'], PartnerSession['kycStatus']> = {
@@ -254,6 +252,9 @@ export function kycFromServer(s: PartnerState, kyc: ServerKyc, now: number): Par
     session: sessionFromServer(s.session, kyc),
     documents: { ...s.documents, [role]: documents },
   };
+  // The payout account on file, never the sample one.
+  const bank: BankAccount = { bank: p.bank?.bankName ?? '', holder: p.bank?.holder ?? '', last4: p.bank?.last4 ?? '', ifsc: p.bank?.ifsc ?? '' };
+  next = role === 'vendor' ? { ...next, vendorProfile: { ...next.vendorProfile, bank } } : { ...next, caretakerProfile: { ...next.caretakerProfile, bank } };
   if (p.profileCompleted) {
     next =
       role === 'vendor'
@@ -375,18 +376,29 @@ export function reducer(s: PartnerState, a: Action): PartnerState {
       if (a.available != null) next = { ...next, isAvailable: a.available };
       if (a.schedule) next = { ...next, schedule: { ...next.schedule, ...a.schedule } };
       if (a.leaveDates) next = { ...next, leaveDates: a.leaveDates };
-      // The admin catalogue decides which services exist; keep the caretaker's own rate and switch.
+      // The admin catalogue decides which services exist and what they cost; only the switch is the caretaker's.
       if (a.catalog && a.catalog.length) {
         next = {
           ...next,
           services: a.catalog.map((c) => {
             const mine = next.services.find((x) => x.id === c.id);
-            return { id: c.id, name: c.name, unit: c.unit || mine?.unit || '', rate: mine?.rate ?? c.rate, enabled: mine?.enabled ?? false };
+            return { id: c.id, name: c.name, unit: c.unit || mine?.unit || '', rate: c.rate, share: c.share, enabled: mine?.enabled ?? false };
           }),
         };
       }
       if (a.services && a.services.length) next = { ...next, services: next.services.map((x) => ({ ...x, enabled: a.services!.includes(x.id) })) };
       return next;
+    }
+    case 'EARNINGS_SYNC': {
+      if (!role) return s;
+      const e = a.earnings;
+      return {
+        ...s,
+        ledger: { ...s.ledger, [role]: e.entries.map((x) => ledgerFromServer(x, role)) },
+        balance: e.balance,
+        pendingPayouts: e.pendingPayouts,
+        commissionPercent: e.commissionPercent,
+      };
     }
     case 'CARETAKER_BOOKING':
       return s.bookings.some((b) => b.id === a.booking.id)
@@ -444,19 +456,7 @@ export function reducer(s: PartnerState, a: Action): PartnerState {
     case 'HANDOVER': {
       const order = s.orders.find((o) => o.id === a.id);
       if (!order || order.status !== 'ready' || !order.rider || /^[a-f\d]{24}$/i.test(order.id)) return s;
-      const gross = orderTotal(order);
-      const commission = Math.round(gross * COMMISSION.vendor);
-      const next = mapOrder(s, a.id, (o) => ({ ...o, status: 'completed', completedAt: a.now }));
-      return addLedger(next, 'vendor', {
-        id: `vl-${order.id}`,
-        ref: order.code,
-        title: `Order · ${order.items.filter((i) => !i.unavailable).length} items`,
-        at: a.now,
-        gross,
-        commission,
-        net: gross - commission,
-        kind: 'order',
-      });
+      return mapOrder(s, a.id, (o) => ({ ...o, status: 'completed', completedAt: a.now }));
     }
     case 'UPSERT_MEDICINE': {
       const exists = s.catalogue.some((m) => m.id === a.medicine.id);
@@ -500,18 +500,7 @@ export function reducer(s: PartnerState, a: Action): PartnerState {
     case 'COMPLETE_BOOKING': {
       const b = s.bookings.find((x) => x.id === a.id);
       if (!b || b.status !== 'in_progress' || /^[a-f\d]{24}$/i.test(b.id)) return s;
-      const gross = bookingGross(b.payout);
-      const next = mapBooking(s, a.id, (x) => ({ ...x, status: 'completed', completedAt: a.now }));
-      return addLedger(next, 'caretaker', {
-        id: `cl-${b.id}`,
-        ref: b.code,
-        title: `${b.serviceName} · ${b.packageLabel}`,
-        at: a.now,
-        gross,
-        commission: gross - b.payout,
-        net: b.payout,
-        kind: 'booking',
-      });
+      return mapBooking(s, a.id, (x) => ({ ...x, status: 'completed', completedAt: a.now }));
     }
     case 'TOGGLE_SLOT': {
       const cur = s.schedule[a.day];
@@ -524,28 +513,11 @@ export function reducer(s: PartnerState, a: Action): PartnerState {
       return {
         ...s,
         services: s.services.map((x) =>
-          x.id === a.id ? { ...x, enabled: a.enabled ?? x.enabled, rate: a.rate ?? x.rate } : x,
+          x.id === a.id ? { ...x, enabled: a.enabled ?? x.enabled } : x,
         ),
       };
 
     /* ------------------------------------------------------------ Shared */
-    case 'REQUEST_PAYOUT': {
-      if (!role) return s;
-      const balance = s.ledger[role].reduce((sum, e) => sum + e.net, 0);
-      if (balance <= 0) return s;
-      const bank = role === 'vendor' ? s.vendorProfile.bank : s.caretakerProfile.bank;
-      const next = addLedger(s, role, {
-        id: `pay-${a.now}`,
-        ref: `UTR ${String(a.now).slice(-8, -4)} ${String(a.now).slice(-4)}`,
-        title: `Payout to ${bank.bank} ••${bank.last4}`,
-        at: a.now,
-        gross: 0,
-        commission: 0,
-        net: -balance,
-        kind: 'payout',
-      });
-      return { ...next, notifications: notify(s, { title: 'Payout initiated', text: `₹${balance.toLocaleString('en-IN')} will reach ${bank.bank} ••${bank.last4} within 24 hours.`, at: a.now, role }) };
-    }
     case 'READ_NOTIFICATIONS':
       return s.notifications.some((n) => !n.read) ? { ...s, notifications: s.notifications.map((n) => ({ ...n, read: true })) } : s;
     case 'UPDATE_SETTINGS':
@@ -696,7 +668,8 @@ export function PartnerStoreProvider({ children }: { children: React.ReactNode }
       .then(([raw, apiSession]) => {
         if (!raw) return;
         const saved = JSON.parse(raw) as Partial<PartnerState>;
-        const merged = { ...initialState(Date.now()), ...saved };
+        // Money always comes fresh from the server; older versions saved sample figures here.
+        const merged = { ...initialState(Date.now()), ...saved, ledger: { vendor: [], caretaker: [] }, balance: 0, pendingPayouts: 0, commissionPercent: null };
         // Signed in only while the server session exists.
         dispatch({ type: 'HYDRATE', state: apiSession ? merged : { ...merged, session: { ...merged.session, isLoggedIn: false } } });
       })
@@ -729,17 +702,34 @@ export function PartnerStoreProvider({ children }: { children: React.ReactNode }
   const caretakerLive = isCaretaker && state.session.kycStatus === 'approved';
   const syncBookings = useCallback(() => caretakerApi.bookings().then((bookings) => localDispatch({ type: 'CARETAKER_SYNC', bookings })).catch(() => undefined), []);
 
-  // Caretaker: switch, schedule, leave and services once; bookings every 10 s.
+  /** Jobs finished on this phone; each one changes the balance. */
+  const jobsDone = state.orders.filter((o) => o.status === 'completed').length + state.bookings.filter((b) => b.status === 'completed').length;
+  const workingRole = state.session.isLoggedIn ? state.session.role : null;
+  // Earnings: when a job finishes, and every 30 s so payouts and fee changes made by the admin show up.
+  useEffect(() => {
+    if (!hydrated || !workingRole) return;
+    const pull = () => earningsApi.get().then((earnings) => localDispatch({ type: 'EARNINGS_SYNC', earnings })).catch(() => undefined);
+    pull();
+    const id = setInterval(pull, 30000);
+    return () => clearInterval(id);
+  }, [hydrated, workingRole, jobsDone]);
+
+  // Caretaker: switch, schedule, leave and services once, their prices every 30 s (the admin sets them); bookings every 5 s.
   useEffect(() => {
     if (!hydrated || !isCaretaker) return;
     caretakerApi
       .state()
       .then((st) => localDispatch({ type: 'CARETAKER_SYNC', available: st.available, schedule: st.schedule, leaveDates: st.leaveDates, services: st.services, catalog: st.catalog }))
       .catch(() => undefined);
-    if (!caretakerLive) return;
+    // Only the prices on repeat, so a switch being changed right now isn't put back.
+    const prices = setInterval(() => caretakerApi.state().then((st) => localDispatch({ type: 'CARETAKER_SYNC', catalog: st.catalog })).catch(() => undefined), 30000);
+    if (!caretakerLive) return () => clearInterval(prices);
     syncBookings();
     const id = setInterval(syncBookings, 5000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      clearInterval(prices);
+    };
   }, [hydrated, isCaretaker, caretakerLive, syncBookings]);
 
   // Inbox: every minute while signed in. Push notifications land here too, and

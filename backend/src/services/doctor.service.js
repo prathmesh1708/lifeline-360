@@ -43,7 +43,7 @@ function slotTimes(doc, date) {
 export async function slotsFor(doctorCode, date) {
   const doc = await Doctor.findOne({ code: doctorCode, active: true }).lean()
   if (!doc) throw new ApiError(404, 'Doctor not found')
-  const lead = (Number(await getSetting('doctor.minLeadMinutes')) || 30) * 60000
+  const lead = Number((await getSetting('doctor.minLeadMinutes')) ?? 30) * 60000
   const taken = new Set((await DoctorAppointment.find({ 'doctor.code': doc.code, date, holdsSlot: true }).select('time').lean()).map((a) => a.time))
   const slots = slotTimes(doc, date).map((time) => ({ time, taken: taken.has(time) || at(date, time).getTime() < Date.now() + lead }))
   const group = (from, to) => slots.filter((s) => s.time >= from && s.time < to)
@@ -118,6 +118,8 @@ export async function bookAppointment(customerId, input) {
       fee,
       memberDiscount: discount,
       total: fee - discount,
+      // Free consultation: settled already, so the video room opens without a payment.
+      payment: fee - discount > 0 ? undefined : { status: 'paid', amount: 0 },
       // Video consults are paid in the app; clinic visits can be paid at the clinic.
       paymentMethod: input.mode === 'video' ? 'online' : input.paymentMethod,
       videoRoom: input.mode === 'video' ? `${String((await getSetting('doctor.videoBaseUrl')) || 'https://meet.jit.si/').replace(/\/?$/, '/')}lifeline360-${crypto.randomBytes(9).toString('base64url')}` : undefined,
@@ -138,7 +140,7 @@ export async function cancelAppointment(id, { by, reason = '', customerId }) {
   if (!a) throw new ApiError(404, 'Appointment not found')
   if (a.status !== 'booked') throw new ApiError(409, 'This appointment is already closed', { code: 'NOT_CANCELLABLE' })
   if (by === 'customer') {
-    const before = (Number(await getSetting('doctor.cancelBeforeMinutes')) || 60) * 60000
+    const before = Number((await getSetting('doctor.cancelBeforeMinutes')) ?? 60) * 60000
     if (a.startAt.getTime() - Date.now() < before) throw new ApiError(409, `Appointments can be cancelled up to ${before / 60000} minutes before the start. Call support for help.`, { code: 'TOO_LATE' })
   }
   a.status = 'cancelled'

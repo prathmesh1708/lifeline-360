@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   PanResponder,
   Pressable,
@@ -30,6 +31,9 @@ export function SwipeToConfirm({
   disabled?: boolean;
 }) {
   const [containerWidth, setContainerWidth] = useState(300);
+  // The confirm is in flight: the knob shows a spinner instead of its arrow, so
+  // a slow connection reads as "working", not as a button that did nothing.
+  const [pending, setPending] = useState(false);
   const pan = useRef(new Animated.Value(0)).current;
   const knobSize = 50;
   const maxDrag = Math.max(0, containerWidth - knobSize - 8);
@@ -47,6 +51,7 @@ export function SwipeToConfirm({
     pan.stopAnimation();
     pan.setValue(0);
     busy.current = false;
+    setPending(false);
   }, [title, pan]);
   useEffect(() => () => {
     if (resetTimer.current) clearTimeout(resetTimer.current);
@@ -57,14 +62,25 @@ export function SwipeToConfirm({
     const max = latest.current.maxDrag;
     if (dx >= max * 0.6 || (vx > 0.5 && dx >= max * 0.35)) {
       busy.current = true;
+      setPending(true);
+      // The confirm goes out *with* the slide, not after it. Waiting for the
+      // animation to end first put ~130 ms of dead time in front of every
+      // swipe before the request was even sent, on top of the round trip.
+      const settled = Promise.resolve()
+        .then(() => latest.current.onConfirm())
+        .catch(() => {})
+        .then(() => setPending(false));
       Animated.timing(pan, { toValue: max, duration: 120, useNativeDriver: true }).start(() => {
-        latest.current.onConfirm();
         // The knob stays at the end until the next step's title arrives (which resets it);
         // if the step didn't change (the update failed), it comes back so the driver can retry.
-        resetTimer.current = setTimeout(() => {
-          Animated.timing(pan, { toValue: 0, duration: 200, useNativeDriver: true }).start();
-          busy.current = false;
-        }, 2500);
+        // The wait starts once the confirm has answered, so a slow reply is not
+        // mistaken for a finished step.
+        settled.then(() => {
+          resetTimer.current = setTimeout(() => {
+            Animated.timing(pan, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+            busy.current = false;
+          }, 2500);
+        });
       });
     } else {
       // Quick, low-bounce return: a long wobble reads as "stuck".
@@ -123,7 +139,11 @@ export function SwipeToConfirm({
           ...shadow.raised,
         }}
         >
-        <ChevronRight size={26} color={colors.white} strokeWidth={2.8} />
+        {pending ? (
+          <ActivityIndicator size="small" color={colors.white} />
+        ) : (
+          <ChevronRight size={26} color={colors.white} strokeWidth={2.8} />
+        )}
       </Animated.View>
     </View>
   );

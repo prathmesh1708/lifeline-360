@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAdminAuth } from '../../context/AuthContext'
 import { medicineOrdersApi, partnersApi } from '../../services/adminApi'
 import { Alert, Badge, Btn, Field, Modal, Spinner, formatDateTime } from '../common/ui'
+import CallHistory from './CallHistory'
 import { rupees } from './AmbulanceBookingDetail'
 
 export const MED_STATUS = {
@@ -215,6 +216,8 @@ export default function MedicineOrderDetail({ id, onClose, onChanged }) {
           </section>
 
           <DeliverySection order={o} />
+
+          <CallHistory bookingIds={[id, o.delivery?._id || o.delivery?.id]} />
 
           <section>
             <h3 className="mb-2 font-semibold text-ink-900">Timeline</h3>

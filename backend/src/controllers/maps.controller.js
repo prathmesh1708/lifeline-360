@@ -29,6 +29,11 @@ export async function reverseGeocode(req, res) {
   res.json({ success: true, data: await maps.reverseGeocode(req.body.location) })
 }
 
+/** POST /api/v1/maps/hospitals { location } → hospitals around it on Google, nearest first */
+export async function nearbyHospitals(req, res) {
+  res.json({ success: true, data: await maps.nearbyHospitals(req.body.location) })
+}
+
 /** POST /api/v1/maps/route { from, to } → { polyline, distanceMeters, durationSec, source } */
 export async function route(req, res) {
   res.json({ success: true, data: await maps.computeRoute(req.body.from, req.body.to) })

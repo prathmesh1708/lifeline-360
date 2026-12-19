@@ -1,17 +1,21 @@
 import { LedgerEntry, Payment, Payout } from '../../models/finance/index.js'
-import { balanceOf } from '../../services/ledger.service.js'
+import { balanceOf, commissionPercent } from '../../services/ledger.service.js'
 
 const startOfDay = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+
+/** Which commission rule applies to each partner login. */
+const COMMISSION_SERVICE = { driver: 'ambulance', medicine_delivery: 'medicine_delivery', vendor: 'medicine', caretaker: 'nursing', lab: 'lab' }
 
 /** GET /api/v1/driver/earnings (also used by the Partner app) — balance, today / 7-day totals, ledger, payouts. */
 export async function earnings(req, res) {
   const user = req.user._id
   const weekStart = new Date(startOfDay().getTime() - 6 * 86400000)
-  const [balance, entries, payouts, week] = await Promise.all([
+  const [balance, entries, payouts, week, percent] = await Promise.all([
     balanceOf(user),
     LedgerEntry.find({ user }).sort({ createdAt: -1 }).limit(100).lean(),
     Payout.find({ user }).sort({ createdAt: -1 }).limit(50).lean(),
     LedgerEntry.find({ user, kind: 'earning', createdAt: { $gte: weekStart } }).select('amount createdAt').lean(),
+    COMMISSION_SERVICE[req.user.role] ? commissionPercent(COMMISSION_SERVICE[req.user.role], user) : null,
   ])
   const days = Array.from({ length: 7 }, (_, i) => {
     const from = new Date(weekStart.getTime() + i * 86400000)
@@ -22,6 +26,8 @@ export async function earnings(req, res) {
     success: true,
     data: {
       balance,
+      /** Lifeline's cut on this partner's next job (Admin → Pricing & commission, with their own override). */
+      commissionPercent: percent,
       pendingPayouts: payouts.filter((p) => p.status === 'pending').reduce((s, p) => s + p.amount, 0),
       today: days[6].amount,
       week: days.reduce((s, d) => s + d.amount, 0),

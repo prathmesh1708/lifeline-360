@@ -58,7 +58,7 @@ export function PharmacyProfileTabScreen() {
 
   const businessRows = [
     { key: 'DocumentsStatus', label: 'Licence & documents', sub: 'Drug licence, GSTIN, pharmacist registration', Icon: FileCheck2, to: 'DocumentsStatus' },
-    { key: 'PayoutAccount', label: 'Bank details', sub: `${v.bank.bank} ••${v.bank.last4}`, Icon: Landmark, to: 'PayoutAccount' },
+    { key: 'PayoutAccount', label: 'Bank details', sub: v.bank.last4 ? `${v.bank.bank} ••${v.bank.last4}` : 'Not added yet', Icon: Landmark, to: 'PayoutAccount' },
   ];
 
   const appRows = [

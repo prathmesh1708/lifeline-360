@@ -3,6 +3,7 @@ import { Pressable, StatusBar, View } from 'react-native';
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { useDriverStore } from '../store/DriverStore';
 import { useDeliveryStore } from '../store/DeliveryStore';
+import DeliveryBottomNav from '../components/DeliveryBottomNav';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -92,9 +93,36 @@ const tabFor = (name: string, isRider: boolean) => {
   return isRider && t.name === 'Trips' ? { ...t, label: 'Deliveries', Icon: Package } : t;
 };
 
+/** Medical riders get the mint pill bar with labels; ambulance drivers keep the flat bar. */
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { isRider } = useDriverStore();
+  const { offer, job } = useDeliveryStore();
+
+  if (isRider) {
+    const activeOrdersCount = (offer ? 1 : 0) + (job ? 1 : 0);
+    return (
+      <DeliveryBottomNav
+        activeIndex={state.index}
+        bottomInset={insets.bottom}
+        items={state.routes.map((r) => {
+          const tab = tabFor(r.name, true);
+          return {
+            key: r.key,
+            name: r.name as 'Home' | 'Trips' | 'Earnings' | 'Profile',
+            label: tab.label,
+            badge: r.name === 'Trips' ? activeOrdersCount : undefined,
+          };
+        })}
+        onSelect={(i) => {
+          const r = state.routes[i];
+          const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
+          if (state.index !== i && !e.defaultPrevented) navigation.navigate(r.name);
+        }}
+      />
+    );
+  }
+
   return (
     <View
       style={{

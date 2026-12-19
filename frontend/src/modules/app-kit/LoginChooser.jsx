@@ -37,7 +37,11 @@ function signedInRoles(app) {
     .map((l) => l.role)
 }
 
-export default function LoginChooser({ app, title, subtitle }) {
+/**
+ * `Screen` (optional) replaces the plain card below with an app's own design. It
+ * gets the signed-in roles and an `onSelect(role)`; everything else stays here.
+ */
+export default function LoginChooser({ app, title, subtitle, Screen }) {
   const navigate = useNavigate()
   // A session saved before logins had their own slot still counts as signed in.
   migrateUnscopedSlot(app)
@@ -45,6 +49,15 @@ export default function LoginChooser({ app, title, subtitle }) {
 
   if (open.length === 1) {
     return <Navigate to={`/${app}/${loginForRole(app, open[0]).slug}`} replace />
+  }
+
+  if (Screen) {
+    return (
+      <Screen
+        signedInRoles={open}
+        onSelect={(role) => navigate(`/${app}/${loginForRole(app, role).slug}`)}
+      />
+    )
   }
 
   return (

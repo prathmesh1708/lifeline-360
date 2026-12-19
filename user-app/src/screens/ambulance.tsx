@@ -149,7 +149,7 @@ export function AmbulanceBookScreen({ navigation }: any) {
       ambulanceApi
         .estimate(hospital, pin ?? undefined)
         .then((r) => {
-          setEstimates(Object.fromEntries(r.types.map((x) => [x.id, x])));
+          setEstimates(r.distanceKm == null ? {} : Object.fromEntries(r.types.map((x) => [x.id, x])));
           setTrip({ km: r.distanceKm, min: r.durationMinutes });
         })
         .catch(() => {});
@@ -567,8 +567,8 @@ export function AmbulanceTrackingScreen({ navigation, route }: any) {
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Action label="Call" icon={<Phone size={20} color={colors.teal} />} onPress={() => navigation.navigate('Call', { name: driverName, role: 'Ambulance driver' })} />
-          <Action label="Message" icon={<MessageSquare size={20} color={colors.teal} />} onPress={() => Alert.alert('Message', 'Messaging the driver arrives with masked calling.')} />
+          <Action label="Call" icon={<Phone size={20} color={colors.teal} />} onPress={() => serverId && navigation.navigate('Call', { name: driverName, role: 'Ambulance driver', call: { service: 'ambulance', bookingId: serverId } })} />
+          <Action label="Message" icon={<MessageSquare size={20} color={colors.teal} />} onPress={() => Alert.alert('Message', 'Messaging the driver is coming soon. You can call them instead.')} />
           <Action label="Share trip" icon={<Share2 size={20} color={colors.teal} />} onPress={() => Alert.alert('Share trip', 'Sharing live location with your contacts is coming soon.')} />
           {canCancel ? <Action label="Cancel" icon={<XCircle size={20} color={colors.redText} />} onPress={cancel} /> : null}
         </View>

@@ -126,6 +126,21 @@ function buildSchema(role) {
               holderName: { type: String, default: '' },
               verifiedAt: Date,
               rejectionReason: { type: String, default: '' },
+              /**
+               * The verification charge. It falls due when an admin approves
+               * the card, never before — nobody pays for a card that is turned
+               * down. `amount` is the fee as it stood at approval, so a later
+               * change in the admin panel cannot rewrite a bill already sent.
+               * Status 'none' covers both "no card yet" and "the fee is set to
+               * 0", which is how the charge is switched off.
+               */
+              fee: {
+                status: { type: String, enum: ['none', 'due', 'paid'], default: 'none' },
+                amount: { type: Number, default: 0 },
+                dueAt: Date,
+                paidAt: Date,
+                paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' },
+              },
             },
           }
         : {}),
@@ -160,6 +175,11 @@ function buildSchema(role) {
               status: this.ayushman?.status || 'none',
               number: this.ayushman?.number || '',
               verifiedAt: this.ayushman?.verifiedAt,
+              fee: {
+                status: this.ayushman?.fee?.status || 'none',
+                amount: this.ayushman?.fee?.amount || 0,
+                paidAt: this.ayushman?.fee?.paidAt,
+              },
             },
           }
         : {}),

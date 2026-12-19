@@ -31,7 +31,7 @@ export default function DocumentUploadScreen() {
   };
 
   const choose = async () => {
-    const picked = await pickDocumentPhoto();
+    const picked = await pickDocumentPhoto({ selfie: docId === 'photo' });
     if (picked) {
       setFile(picked);
       setErrors((e) => ({ ...e, file: '' }));
@@ -40,7 +40,7 @@ export default function DocumentUploadScreen() {
 
   const handleSave = async () => {
     if (!file && !photoOptional) {
-      setErrors({ file: 'Add a photo of the document' });
+      setErrors({ file: docId === 'photo' ? 'Add your photo' : 'Add a photo of the document' });
       return;
     }
     if (item?.needsExpiry && !dmyToIso(expiry)) {
@@ -65,7 +65,7 @@ export default function DocumentUploadScreen() {
       <AppBar title={item?.title || title || 'Document'} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: safeBottom + 24 }} keyboardShouldPersistTaps="handled">
         <T w="extrabold" size={20} style={{ marginBottom: 4 }}>
-          {photoOptional ? 'Upload Document' : 'Upload Document Photo'}
+          {photoOptional ? 'Upload Document' : docId === 'photo' ? 'Upload Your Photo' : 'Upload Document Photo'}
         </T>
         <T size={13} color={colors.muted} style={{ marginBottom: photoOptional ? 6 : 16 }}>
           {item?.description || 'Make sure the text is clearly visible and the whole document is in the frame.'}

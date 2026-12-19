@@ -29,4 +29,9 @@ ok('autocomplete answers a list', r.s === 200 && Array.isArray(r.b.data) && (ena
 r = await j('POST', '/maps/reverse-geocode', { location: CP }, T)
 ok('reverse geocode', r.s === 200 && (enabled ? /Delhi/i.test(r.b.data?.formattedAddress || '') && r.b.data.location : r.b.data === null), r.b)
 
+r = await j('POST', '/maps/hospitals', { location: { lat: 200, lng: 0 } }, T); ok('nearby hospitals reject an impossible point', r.s === 422, r.b)
+r = await j('POST', '/maps/hospitals', { location: CP }, T); const near = r.b.data || []
+ok('hospitals around a point, nearest first', r.s === 200 && (enabled ? near.length > 3 && near.every((h, i) => h.placeId && h.main && h.distanceKm <= 15 && (!i || h.distanceKm >= near[i - 1].distanceKm)) : near.length === 0), near.map?.((h) => [h.main, h.distanceKm]))
+let t0 = Date.now(); await j('POST', '/maps/hospitals', { location: { lat: CP.lat + 0.001, lng: CP.lng } }, T); ok('a neighbour reuses the same lookup', Date.now() - t0 < 100, Date.now() - t0)
+
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) } else console.log('\nALL PASSED')

@@ -211,6 +211,9 @@ export interface Booking {
   familyRelation: string;
   careNotes: string[];
   tasks: CareTask[];
+  /** What the family pays (the admin's price). */
+  amount: number;
+  /** What the caretaker takes home after the Lifeline fee. */
   payout: number;
   status: BookingStatus;
   requestedAt: number;
@@ -237,7 +240,10 @@ export interface CareService {
   id: string;
   name: string;
   unit: string;
+  /** What families pay: the admin's price. */
   rate: number;
+  /** What the caretaker takes home from it. */
+  share?: number;
   enabled: boolean;
 }
 
@@ -250,9 +256,9 @@ export interface LedgerEntry {
   at: number;
   gross: number;
   commission: number;
-  /** Positive for credits, negative for payouts. */
+  /** Positive for credits, negative for payouts and cash already collected. */
   net: number;
-  kind: 'order' | 'booking' | 'incentive' | 'payout';
+  kind: 'order' | 'booking' | 'incentive' | 'payout' | 'cash' | 'adjustment';
 }
 
 export interface AppNotification {
@@ -291,7 +297,14 @@ export interface PartnerState {
   services: CareService[];
   reviews: Review[];
 
+  /** Earnings as the server has them (GET /partner/earnings); empty until the first sync. */
   ledger: Record<PartnerRole, LedgerEntry[]>;
+  /** What Lifeline owes this partner. Below zero: they hold more cash than they have earned. */
+  balance: number;
+  /** Payouts finance has started but not sent yet. */
+  pendingPayouts: number;
+  /** Lifeline's fee on the next job, set by the admin. Null until the first sync. */
+  commissionPercent: number | null;
   notifications: AppNotification[];
   settings: Settings;
 

@@ -3,9 +3,11 @@ import { KycDocType, KycDocument, Partner, PrivateFile } from '../../models/part
 import DriverPresence from '../../models/partners/DriverPresence.js'
 import { PROFILE_SCHEMAS, bankSchema, documentFieldsSchema, draftProfileSchema } from '../../validation/partnerSchemas.js'
 import {
+  RIDER_PHOTO,
   blockers,
   documentChecklist,
   getOrCreatePartner,
+  isRiderPhoto,
   partnerOut,
   photoOptional,
   numberLabelInSentence,
@@ -171,7 +173,11 @@ export async function uploadDocument(req, res) {
   if (expiryDate && expiryDate <= new Date().toISOString().slice(0, 10)) throw invalid({ expiryDate: 'This document has expired' })
 
   // No photo is fine where the type allows it; the new upload then replaces any earlier photo too.
-  const file = req.file || !photoOptional(type) ? await storePrivateFile(req.file, req.user._id) : null
+  const riderPhoto = isRiderPhoto(partner.role, type.code)
+  const file =
+    req.file || !photoOptional(type)
+      ? await storePrivateFile(req.file, req.user._id, riderPhoto ? RIDER_PHOTO.purpose : 'kyc', { imageOnly: riderPhoto })
+      : null
   const previous = await KycDocument.findOne({ partner: partner._id, type: type.code })
   await KycDocument.findOneAndUpdate(
     { partner: partner._id, type: type.code },

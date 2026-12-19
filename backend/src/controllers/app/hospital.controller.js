@@ -6,6 +6,8 @@ import { cancelRequest, createRequest, requestOut } from '../../services/hospita
 import { sendPrivateFile, storePrivateFile } from '../../services/partner.service.js'
 import { ayushmanFieldsSchema } from '../../validation/partnerSchemas.js'
 import { distanceKm, isPoint } from '../../services/geo.js'
+import { geocode, mapsEnabled } from '../../services/maps.service.js'
+import { getSetting } from '../../services/settings.service.js'
 import { escapeRegex } from '../../utils/pagination.js'
 import { ApiError } from '../../utils/ApiError.js'
 
@@ -40,7 +42,37 @@ export async function cardFile(req, res) {
 
 /* ------------------------------------------------------- the hospitals */
 
-const listingOut = (h, from) => ({
+/**
+ * Directory rows added without a map position can never be "nearby", so look
+ * them up from their address, once each, in the background.
+ */
+const triedLocation = new Set()
+async function fillHospitalLocations(rows) {
+  if (!mapsEnabled()) return
+  const missing = rows.filter((h) => !isPoint(h.location) && !triedLocation.has(String(h._id))).slice(0, 10)
+  missing.forEach((h) => triedLocation.add(String(h._id)))
+  for (const h of missing) {
+    const place = await geocode([h.name, h.address, h.area, h.city, h.state, h.pincode].filter(Boolean).join(', '))
+    if (place) await Hospital.updateOne({ _id: h._id, 'location.lat': null }, { $set: { location: place.location } })
+  }
+}
+
+/**
+ * How many patients were actually admitted here on a verified Ayushman card.
+ * Counted from the requests themselves rather than kept as a running total, so
+ * it can never drift from the record, and only admitted or completed requests
+ * count — a request the hospital declined is not somebody it treated.
+ */
+async function ayushmanAdmissions(hospitalIds) {
+  if (!hospitalIds.length) return new Map()
+  const rows = await HospitalRequest.aggregate([
+    { $match: { hospital: { $in: hospitalIds }, 'ayushman.verified': true, status: { $in: ['admitted', 'completed'] } } },
+    { $group: { _id: '$hospital', n: { $sum: 1 } } },
+  ])
+  return new Map(rows.map((r) => [String(r._id), r.n]))
+}
+
+const listingOut = (h, from, admissions) => ({
   id: h._id,
   code: h.code,
   name: h.name,
@@ -58,7 +90,10 @@ const listingOut = (h, from) => ({
   beds: { total: h.beds?.total ?? 0, available: h.beds?.available ?? 0, icu: h.beds?.icu ?? 0, updatedAt: h.beds?.updatedAt ?? null },
   emergency24x7: Boolean(h.emergency24x7),
   bloodBank: Boolean(h.bloodBank),
+  /** PM-JAY empanelled: treatment on the card is possible here at all. */
   ayushman: Boolean(h.ayushman),
+  /** Patients admitted here on a verified card through Lifeline 360. */
+  ayushmanAdmissions: admissions?.get(String(h._id)) ?? 0,
   location: h.location?.lat != null ? { lat: h.location.lat, lng: h.location.lng } : null,
   /** Registered hospitals take admission requests in-app; the rest are directory rows to call. */
   registered: Boolean(h.partner),
@@ -68,10 +103,15 @@ const listingOut = (h, from) => ({
 
 /**
  * GET /api/v1/app/hospitals?city&state&speciality&search&lat&lng&registered=1
- * Ayushman-empanelled hospitals, nearest first when a position is sent.
+ * With a position, only the hospitals around it (ops.hospitalRadiusKm); a
+ * search by name, area or city looks everywhere.
  */
 export async function list(req, res) {
-  const filter = { active: true, ayushman: true }
+  // Every nearby hospital is listed, empanelled or not, each row saying which
+  // it is: a patient needs to see that the hospital next door does NOT take the
+  // card, not just be shown an empty list. ayushmanOnly=1 narrows it again.
+  const filter = { active: true }
+  if (req.query.ayushmanOnly === '1') filter.ayushman = true
   if (req.query.city) filter.city = new RegExp(`^${escapeRegex(String(req.query.city))}$`, 'i')
   if (req.query.state) filter.state = new RegExp(`^${escapeRegex(String(req.query.state))}$`, 'i')
   if (req.query.speciality) filter.specialities = new RegExp(escapeRegex(String(req.query.speciality)), 'i')
@@ -82,8 +122,16 @@ export async function list(req, res) {
   }
   const from = isPoint({ lat: Number(req.query.lat), lng: Number(req.query.lng) }) ? { lat: Number(req.query.lat), lng: Number(req.query.lng) } : null
   const rows = await Hospital.find(filter).limit(200).lean()
-  const items = rows.map((h) => listingOut(h, from))
+  fillHospitalLocations(rows).catch((e) => console.warn(`[hospitals] locations: ${e.message}`))
+  const radiusKm = Number(await getSetting('ops.hospitalRadiusKm')) || 30
+  const near = !from || req.query.search ? rows : rows.filter((h) => isPoint(h.location) && distanceKm(from, h.location) <= radiusKm)
+  const admissions = await ayushmanAdmissions(near.map((h) => h._id))
+  const items = near.map((h) => listingOut(h, from, admissions))
   items.sort((a, b) => {
+    // Hospitals that take the card come first whatever the distance: this is
+    // the Ayushman finder, and a nearer hospital that refuses the card is not
+    // the more useful answer.
+    if (a.ayushman !== b.ayushman) return a.ayushman ? -1 : 1
     if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm
     // Hospitals that answer in-app come before directory-only rows.
     if (a.registered !== b.registered) return a.registered ? -1 : 1
@@ -96,7 +144,7 @@ export async function getOne(req, res) {
   const h = await Hospital.findOne({ _id: req.params.id, active: true }).lean()
   if (!h) throw new ApiError(404, 'Hospital not found')
   const from = isPoint({ lat: Number(req.query.lat), lng: Number(req.query.lng) }) ? { lat: Number(req.query.lat), lng: Number(req.query.lng) } : null
-  res.json({ success: true, data: listingOut(h, from) })
+  res.json({ success: true, data: listingOut(h, from, await ayushmanAdmissions([h._id])) })
 }
 
 /* -------------------------------------------------- admission requests */

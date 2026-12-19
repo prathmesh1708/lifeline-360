@@ -30,19 +30,32 @@ export type LiveBank = {
   address: string;
   phone: string;
   hours: string;
-  stock: Record<string, number>;
+  /** Which groups the bank holds at all. Never the unit counts: see the API. */
+  groups: string[];
+  /** Answered by the server when the group and units are known. */
+  hasGroup?: boolean;
+  canSupply?: boolean;
   accepting: boolean;
   components: string[];
   distance?: string;
 };
 
 const fromCache = (): LiveBank[] =>
-  bloodBanks.map((b: any) => ({ id: b.id, name: b.name, area: b.area, city: '', address: '', phone: '', hours: b.open, stock: b.stock, accepting: true, components: [], distance: b.distance }));
+  bloodBanks.map((b: any) => ({
+    id: b.id, name: b.name, area: b.area, city: '', address: '', phone: '', hours: b.open,
+    groups: (b.groups || []) as string[],
+    accepting: true, components: [], distance: b.distance,
+  }));
 
-/** Live bank list (stock + availability). Falls back to the cached catalogue when offline. */
-async function fetchBanks(): Promise<{ banks: LiveBank[]; live: boolean }> {
+/**
+ * Live bank list. Passing the request (group + units) lets the server answer
+ * `canSupply` per bank, so the app never receives the unit counts.
+ * Falls back to the cached catalogue when offline.
+ */
+async function fetchBanks(ask?: { group: string; units: number }): Promise<{ banks: LiveBank[]; live: boolean }> {
   try {
-    const res = await fetch(`${API_URL}/public/catalog/blood-banks`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const q = ask ? `?group=${encodeURIComponent(ask.group)}&units=${ask.units}` : '';
+    const res = await fetch(`${API_URL}/public/catalog/blood-banks${q}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
     const json = await res.json();
     if (!res.ok || !Array.isArray(json.data)) throw new Error('bad response');
     const known = new Map(bloodBanks.map((b: any) => [b.id, b]));
@@ -56,7 +69,9 @@ async function fetchBanks(): Promise<{ banks: LiveBank[]; live: boolean }> {
         address: x.address || '',
         phone: x.phone || '',
         hours: x.hours || 'Open 24 hours',
-        stock: { ...Object.fromEntries(bloodGroups.map((g) => [g, 0])), ...(x.stock || {}) },
+        groups: x.groups || [],
+        hasGroup: x.hasGroup,
+        canSupply: x.canSupply,
         accepting: x.accepting !== false,
         components: x.components || [],
         distance: (known.get(x.id) as any)?.distance,
@@ -83,11 +98,14 @@ export function FlowSteps({ current }: { current: number }) {
   );
 }
 
-/** Customers see whether a bank can meet the request, never how many units it holds. */
-function stockLevel(n: number, units = 1) {
-  if (n === 0) return { t: 'Not available', bg: colors.redSoft, fg: colors.redText };
-  if (n < units) return { t: 'Not enough units', bg: colors.redSoft, fg: colors.redText };
-  return { t: 'Available', bg: colors.greenSoft, fg: colors.greenText };
+/**
+ * Customers see whether a bank can meet the request, never how many units it
+ * holds — the server does not send the counts at all, it answers the question.
+ */
+function stockLevel(bank: LiveBank) {
+  if (bank.canSupply) return { t: 'Available', bg: colors.greenSoft, fg: colors.greenText };
+  if (bank.hasGroup === false) return { t: 'Not available', bg: colors.redSoft, fg: colors.redText };
+  return { t: 'Not enough units', bg: colors.redSoft, fg: colors.redText };
 }
 
 function BankHeader({ bank }: { bank: LiveBank }) {
@@ -248,22 +266,23 @@ function CheckAvailability({ navigation, route }: any) {
 
   const check = useCallback(() => {
     setChecking(true);
-    fetchBanks().then(({ banks }) => {
+    // The server is asked the question directly, so no bank's unit counts are
+    // sent to the app — and there is nothing to order the banks by but name.
+    fetchBanks({ group, units }).then(({ banks }) => {
       const fresh = banks.find((b) => b.id === route.params.bank.id);
       if (fresh) setBank(fresh);
-      setOthers(banks.filter((b) => b.id !== route.params.bank.id && b.accepting && (b.stock[group] ?? 0) >= units).sort((a, b) => (b.stock[group] ?? 0) - (a.stock[group] ?? 0)).slice(0, 4));
+      setOthers(banks.filter((b) => b.id !== route.params.bank.id && b.canSupply).slice(0, 4));
       setChecking(false);
     });
   }, [route.params.bank.id, group, units]);
   useEffect(check, [check]);
 
-  const n = bank.stock[group] ?? 0;
-  const ok = bank.accepting && n >= units && (!bank.components.length || bank.components.includes(component));
+  const ok = Boolean(bank.canSupply) && (!bank.components.length || bank.components.includes(component));
   const reason = !bank.accepting
     ? `${bank.name} isn’t taking new requests right now.`
     : bank.components.length && !bank.components.includes(component)
       ? `${bank.name} doesn’t supply ${component.toLowerCase()}.`
-      : n === 0
+      : bank.hasGroup === false
         ? `${bank.name} doesn’t have ${gl(group)} available right now.`
         : `${bank.name} can’t supply ${units} unit${units > 1 ? 's' : ''} of ${gl(group)} right now. Try fewer units or another bank.`;
 
@@ -295,7 +314,7 @@ function CheckAvailability({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
             <T size={13} color={colors.muted}>{units} × {gl(group)}</T>
             {(() => {
-              const l = stockLevel(n, units);
+              const l = stockLevel(bank);
               return (
                 <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, backgroundColor: l.bg }}>
                   <T w="bold" size={12} color={l.fg}>{l.t}</T>
@@ -761,7 +780,6 @@ function DemoBloodStatus({ navigation, route }: any) {
           <T w="bold" size={15}>{bank.name}</T>
           <T size={13} color={colors.muted} style={{ marginTop: 2 }}>{bank.area} · {bank.distance} · {bank.open}</T>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <Button title="Call bank" size="md" icon={<Phone size={16} color={colors.white} />} style={{ flex: 1 }} onPress={() => navigation.navigate('Call', { name: bank.name, role: 'Blood bank' })} />
             <Button title="Directions" size="md" variant="outline" style={{ flex: 1 }} onPress={() => Alert.alert('Directions', 'Opens Google Maps once the Maps key is configured.')} />
           </View>
         </Section>

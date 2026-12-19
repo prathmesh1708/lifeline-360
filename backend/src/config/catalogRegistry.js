@@ -17,7 +17,9 @@ const code = z
   .regex(/^[a-z0-9][a-z0-9_-]*$/i, 'Letters, numbers, - and _ only')
 const text = (max = 200) => z.string().trim().max(max).default('')
 const required = (label, max = 200) => z.string({ error: `Enter ${label}` }).trim().min(1, `Enter ${label}`).max(max)
-const money = z.coerce.number({ error: 'Enter an amount' }).min(0, 'Cannot be negative').max(10_000_000)
+/** Prices are whole rupees everywhere (bills, commission, payouts); only a per-km rate may have paise. */
+const money = z.coerce.number({ error: 'Enter an amount' }).int('Whole rupees only').min(0, 'Cannot be negative').max(10_000_000)
+const rate = z.coerce.number({ error: 'Enter an amount' }).min(0, 'Cannot be negative').max(100_000)
 const count = z.coerce.number().int().min(0).max(1_000_000).default(0)
 const strings = (max = 50) => z.array(z.string().trim().min(1).max(300)).max(max).default([])
 const url = z
@@ -190,10 +192,11 @@ export const CATALOG = {
         fareMin: money.default(0),
         fareMax: money.default(0),
         baseFare: money.default(0),
-        perKm: money.default(0),
+        perKm: rate.default(0),
       })
       .superRefine((v, ctx) => {
         if (v.fareMax && v.fareMax < v.fareMin) ctx.addIssue({ code: 'custom', path: ['fareMax'], message: 'Must be at least the minimum fare' })
+        if (v.fareMax && v.baseFare > v.fareMax) ctx.addIssue({ code: 'custom', path: ['fareMax'], message: 'Must be at least the base fare, or 0 for no maximum' })
       }),
     searchFields: ['code', 'name'],
   },
@@ -257,7 +260,7 @@ export const CATALOG = {
     schema: z.object({
       ...common,
       name: required('the name', 60),
-      price: z.preprocess((v) => (v === '' || v === undefined ? null : v), z.coerce.number().min(0).max(1_000_000).nullable()),
+      price: z.preprocess((v) => (v === '' || v === undefined ? null : v), z.coerce.number().int('Whole rupees only').min(1, 'At least ₹1, or leave empty').max(1_000_000).nullable()),
       cadence: text(40),
       durationDays: z.coerce.number().int().min(1).max(3660).default(30),
       description: text(300),

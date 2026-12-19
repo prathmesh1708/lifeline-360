@@ -69,11 +69,6 @@ export const membershipBenefits = [
     title: 'Laboratory discounts',
     text: 'Savings on lab tests and health packages.',
   },
-  {
-    icon: 'timer',
-    title: 'Priority healthcare services',
-    text: 'Priority handling across Lifeline 360 services.',
-  },
 ]
 
 /** Sample data for the card illustration. Clearly labelled as a sample on screen. */

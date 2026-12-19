@@ -74,8 +74,18 @@ export async function createRequest(customerId, hospitalId, input) {
   if ((await getSetting('service.ayushman.enabled')) === false) throw new ApiError(503, 'Hospital requests are paused right now.', { code: 'SERVICE_OFF' })
 
   const account = await CustomerAccount.findById(customerId).select('ayushman phone name').lean()
-  if ((await getSetting('ayushman.requireVerifiedCard')) !== false && account?.ayushman?.status !== 'verified') {
-    throw new ApiError(403, 'Verify your Ayushman card first — it takes a photo of the card and a short review.', { code: 'AYUSHMAN_NOT_VERIFIED' })
+  if ((await getSetting('ayushman.requireVerifiedCard')) !== false) {
+    if (account?.ayushman?.status !== 'verified') {
+      throw new ApiError(403, 'Verify your Ayushman card first — it takes a photo of the card and a short review.', { code: 'AYUSHMAN_NOT_VERIFIED' })
+    }
+    // Approved, but the verification charge has not been settled. Without this
+    // the fee could never be collected, since approval is the only thing the
+    // customer is waiting for.
+    if (account.ayushman.fee?.status === 'due') {
+      // The amount is in the message, and the apps read the charge itself from
+      // GET /app/ayushman — ApiError carries only `code` and `fieldErrors`.
+      throw new ApiError(402, `Pay the ₹${account.ayushman.fee.amount} card verification charge to start sending admission requests.`, { code: 'AYUSHMAN_FEE_DUE' })
+    }
   }
 
   const hospital = await Hospital.findOne({ _id: hospitalId, active: true }).lean()

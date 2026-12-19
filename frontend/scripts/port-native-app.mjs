@@ -29,7 +29,10 @@
  *   partner-app screens/vendor/AnalyticsScreen.tsx          vendor Earnings tab (pharmacy analytics)
  *   partner-app screens/vendor/PharmacyAccountScreens.tsx   vendor Profile tab + PharmacyProfileScreen
  *   partner-app components/pharmacy-ui.tsx, components/PharmacyBottomNav.tsx,
- *     theme/pharmacyTheme.ts                               pharmacy design system (web only)
+ *     theme/pharmacyTheme.ts                               pharmacy design system
+ *
+ * To move a web redesign the other way, into the React Native apps, use
+ * scripts/backport-web-ui.mjs.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -71,6 +74,15 @@ const WEB_EDITED = new Set([
   'partner-app:screens/vendor/OrderScreens.tsx',
   'partner-app:screens/vendor/CatalogueScreens.tsx',
   'partner-app:screens/vendor/FulfilScreens.tsx',
+  // Backported pairs: these exist in both trees now (scripts/backport-web-ui.mjs
+  // moved the redesign into the native apps), but each side keeps its own
+  // animation and tab-bar layer — motion/react + DOM on the web, Animated +
+  // react-native here — so neither direction may overwrite the other.
+  'driver-app:components/DeliveryBottomNav.tsx',
+  'driver-app:components/delivery-ui.tsx',
+  'driver-app:components/delivery-finance-profile-ui.tsx',
+  'partner-app:components/PharmacyBottomNav.tsx',
+  'partner-app:components/pharmacy-ui.tsx',
   'user-app:api/catalog.ts',
   'user-app:api/phase9.ts',
   'user-app:data/catalog.ts',

@@ -43,7 +43,7 @@ function pick(opts: Options = {}, capture: boolean): Promise<ImagePickerResponse
           ? 'image/*,video/*,application/pdf'
           : 'image/*'
     input.accept = opts.accept ?? accept
-    if (capture) input.setAttribute('capture', 'environment')
+    if (capture) input.setAttribute('capture', opts.cameraType === 'front' ? 'user' : 'environment')
     if ((opts.selectionLimit ?? 1) !== 1) input.multiple = true
     input.style.display = 'none'
     let settled = false

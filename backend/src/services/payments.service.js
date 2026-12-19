@@ -4,6 +4,7 @@ import NursingBooking from '../models/bookings/NursingBooking.js'
 import LabBooking from '../models/bookings/LabBooking.js'
 import DoctorAppointment from '../models/bookings/DoctorAppointment.js'
 import Membership from '../models/finance/Membership.js'
+import { CustomerAccount } from '../models/auth/accounts.js'
 import { activateMembership } from './membership.service.js'
 import { notify } from './notify.service.js'
 import { Coupon, CouponRedemption, Payment, paymentModelFor } from '../models/finance/index.js'
@@ -43,6 +44,12 @@ export const snapshot = {
   }),
   doctor: (a) => ({ doctor: { name: a.doctor?.name }, specialty: a.doctor?.role, mode: a.mode, date: a.date, time: a.time }),
   membership: (m) => ({ plan: m.plan?.code, planName: m.plan?.name }),
+  // Only the last four digits: a payment row is read in reports and exports.
+  ayushman: (a) => ({
+    cardNumberMasked: a.number ? `••••${String(a.number).slice(-4)}` : '',
+    holderName: a.holderName || '',
+    approvedAt: a.verifiedAt || null,
+  }),
 }
 
 const PAYABLES = {
@@ -149,6 +156,34 @@ PAYABLES.membership = {
   markPaid: (id, payment) => activateMembership(id, payment),
 }
 
+/**
+ * The one-off Ayushman card verification charge. There is no booking behind it,
+ * so the customer's own id stands in as the `bookingId` — one card, one charge.
+ */
+PAYABLES.ayushman = {
+  async load(id, customerId) {
+    if (String(id) !== String(customerId)) throw new ApiError(404, 'Card not found')
+    const account = await CustomerAccount.findById(customerId).select('ayushman').lean()
+    const a = account?.ayushman
+    if (!a || a.status !== 'verified') throw new ApiError(409, 'Your card has not been approved yet', { code: 'NOT_PAYABLE' })
+    const fee = a.fee || {}
+    if (fee.status !== 'due' && fee.status !== 'paid') throw new ApiError(409, 'There is nothing to pay for this card', { code: 'NOT_PAYABLE' })
+    return {
+      code: `AYU-${String(customerId).slice(-6).toUpperCase()}`,
+      amount: fee.amount || 0,
+      paid: fee.status === 'paid',
+      details: snapshot.ayushman(a),
+    }
+  },
+  async markPaid(id, payment) {
+    await CustomerAccount.updateOne(
+      { _id: id },
+      { $set: { 'ayushman.fee.status': 'paid', 'ayushman.fee.paidAt': new Date(), 'ayushman.fee.paymentId': payment._id } }
+    )
+    emitToUser(String(id), 'ayushman:fee_paid', { amount: payment.amount })
+  },
+}
+
 const payable = (service) => {
   const p = PAYABLES[service]
   if (!p) throw ApiError.validation('Please correct the highlighted fields.', { service: 'Payments for this service arrive in a later phase' })
@@ -191,6 +226,7 @@ export async function quote({ customerId, service, bookingId, couponCode }) {
 /** Creates the gateway order and a `created` payment. The app opens checkout with the result. */
 export async function startPayment({ customerId, service, bookingId, couponCode }) {
   const q = await quote({ customerId, service, bookingId, couponCode })
+  if (!(q.amount > 0)) throw new ApiError(409, 'There is nothing to pay for this booking', { code: 'NOTHING_TO_PAY' })
   const order = await createOrder({ amount: q.amount, receipt: q.bookingCode, notes: { service, bookingId: String(bookingId) } })
   const payment = await paymentModelFor(service).create({
     customer: customerId,

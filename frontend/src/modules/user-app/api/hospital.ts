@@ -25,12 +25,29 @@ export type AyushmanDoc = {
   document: { id: string; number: string; holderName: string; expiryDate: string; fileId?: string; status: string; rejectionReason: string; uploadedAt: string; reviewedAt?: string } | null;
 };
 
+/**
+ * The one-off charge for verifying the card. It is raised only once an admin
+ * has approved the card, so nobody pays for one that is turned down, and the
+ * amount is frozen at that moment. `required` is false when an admin has set
+ * the charge to 0, which switches the whole thing off.
+ */
+export type AyushmanFee = {
+  required: boolean;
+  status: 'none' | 'due' | 'paid';
+  amount: number;
+  dueAt: string | null;
+  paidAt: string | null;
+};
+
 export type AyushmanCard = {
   status: CardStatus;
+  /** The customer's own id — what the verification charge is paid against. */
+  customerId: string;
   number: string;
   holderName: string;
   verifiedAt: string | null;
   rejectionReason: string;
+  fee: AyushmanFee;
   documents: AyushmanDoc[];
 };
 
@@ -53,7 +70,10 @@ export type Hospital = {
   beds: { total: number; available: number; icu: number; updatedAt: string | null };
   emergency24x7: boolean;
   bloodBank: boolean;
+  /** PM-JAY empanelled: treatment on the card is possible here at all. */
   ayushman: boolean;
+  /** Patients admitted here on a verified card through Lifeline 360. */
+  ayushmanAdmissions: number;
   location: { lat: number; lng: number } | null;
   /** Registered hospitals answer admission requests in the app; the rest are directory rows to call. */
   registered: boolean;

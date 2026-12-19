@@ -53,15 +53,14 @@ export function nextStage(stage: TripStage): TripStage {
   }
 }
 
-/** Driver keeps 80% of the fare; the rest is the platform commission (placeholder rate). */
-export const DRIVER_SHARE = 0.8;
-export const driverShareOf = (fare: number) => Math.round(fare * DRIVER_SHARE);
-
-/** Splits a fare into base + distance for the trip summary (the server's split once the trip is complete). */
-export function fareBreakdown(fare: number, server?: { base: number; distance: number }) {
-  if (server) return server;
-  const base = Math.min(600, fare);
-  return { base, distance: fare - base };
+/**
+ * Base + distance for the trip summary. The split comes from the server, worked
+ * out from the admin's prices when the trip was booked; without one (older
+ * trips) the fare is shown whole rather than guessed.
+ */
+export function fareBreakdown(fare: number, server?: { base?: number; distance?: number }) {
+  if (server?.base != null) return { base: server.base, distance: server.distance ?? fare - server.base };
+  return { base: fare, distance: 0 };
 }
 
 interface ActiveTripState {
@@ -409,10 +408,7 @@ export function DriverStoreProvider({ children }: { children: React.ReactNode })
     if (activeTrip.stage !== 'IDLE') return; // cannot go offline during an emergency trip
     const goingOnline = !isOnline;
     try {
-      if (goingOnline && !(await startLocation())) {
-        Alert.alert('Location needed', 'Allow location access so emergencies near you can reach you.');
-        return;
-      }
+      if (goingOnline && !(await startLocation())) return; // startLocation says what to turn on
       await driverApi.setOnline(goingOnline);
       if (!goingOnline) stopLocation();
       setShift((s) => {

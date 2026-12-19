@@ -18,25 +18,24 @@ import {
   LogOut,
   Mail,
   MessageCircle,
-  Mic,
-  MicOff,
   Phone,
   PhoneOff,
   Settings as SettingsIcon,
   ShieldCheck,
+  X,
   Star,
   Store,
   Tags,
   UserRound,
-  Volume2,
 } from 'lucide-react';
 import { AppBar, Avatar, Badge, BarChart, Button, Chip, EmptyState, Field, ListRow, T, Toggle, colors, radius, rupees, timeAgo } from '../../ui';
 import { formatDayTime } from '../../ui/utils/format';
-import { earningsSummary, useNow, usePartnerStore } from '../../store/PartnerStore';
+import { bankLabel, earningsSummary, isEarning, useNow, usePartnerStore } from '../../store/PartnerStore';
 import { authApi } from '../../api/auth';
+import { useBookingCall, type CallTarget } from '../../api/calls';
 import { LedgerEntry } from '../../store/types';
 import { TabHeader, roleTint } from '../../components/partner';
-import { COMMISSION } from '../../data/seed';
+import { SettlementNote, settlementOf } from '../../components/settlement';
 import { ProfilePhoto } from '../caretaker/BookingScreens';
 
 const card = { backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line } as const;
@@ -44,7 +43,7 @@ const card = { backgroundColor: colors.white, borderRadius: radius.lg, borderWid
 /* ---------------------------------------------------------------- Earnings */
 
 function LedgerRow({ e, last, now }: { e: LedgerEntry; last?: boolean; now: number }) {
-  const payout = e.kind === 'payout';
+  const payout = e.net < 0;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
       <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: payout ? colors.skySoft : e.kind === 'incentive' ? colors.amberSoft : colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -60,7 +59,7 @@ function LedgerRow({ e, last, now }: { e: LedgerEntry; last?: boolean; now: numb
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <T w="bold" size={14} color={payout ? colors.ink : colors.greenText}>
-          {payout ? rupees(e.net) : `+ ${rupees(e.net)}`}
+          {payout ? `− ${rupees(-e.net)}` : `+ ${rupees(e.net)}`}
         </T>
         {e.commission ? (
           <T size={11} color={colors.muted}>
@@ -75,7 +74,7 @@ function LedgerRow({ e, last, now }: { e: LedgerEntry; last?: boolean; now: numb
 export function EarningsScreen() {
   const nav = useNavigation<any>();
   const now = useNow(30000);
-  const { session, ledger, vendorProfile, caretakerProfile, dispatch } = usePartnerStore();
+  const { session, ledger, balance, pendingPayouts, commissionPercent, vendorProfile, caretakerProfile } = usePartnerStore();
   const role = session.role ?? 'vendor';
   const list = ledger[role];
   const s = earningsSummary(list, now);
@@ -85,7 +84,7 @@ export function EarningsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TabHeader title="Earnings" subtitle={`Settled every Monday to ${bank.bank} ••${bank.last4}`} />
+      <TabHeader title="Earnings" subtitle={`Paid out to ${bankLabel(bank)}`} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 28 }}>
         <View style={[card, { padding: 16 }]}>
           <T size={12} color={colors.muted} w="semibold">
@@ -101,7 +100,7 @@ export function EarningsScreen() {
           {[
             { label: 'Today', value: rupees(s.todayNet), sub: `${s.todayJobs} ${role === 'vendor' ? 'orders' : 'bookings'}` },
             { label: role === 'vendor' ? 'Week sales' : 'Families paid', value: rupees(s.weekGross), sub: 'last 7 days' },
-            { label: `Fee (${COMMISSION[role] * 100}%)`, value: rupees(s.weekCommission), sub: 'last 7 days' },
+            { label: commissionPercent == null ? 'Fee' : `Fee (${commissionPercent}%)`, value: rupees(s.weekCommission), sub: 'last 7 days' },
           ].map((x, i) => (
             <View key={x.label} style={{ flex: 1, padding: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: colors.line }}>
               <T size={11.5} color={colors.muted} w="semibold">
@@ -123,23 +122,13 @@ export function EarningsScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <T size={12} color={colors.muted} w="semibold">
-              Balance to be settled
+              {settlementOf(balance).label}
             </T>
             <T w="extrabold" size={18}>
-              {rupees(Math.max(0, s.balance))}
+              {settlementOf(balance).amount}
             </T>
+            <SettlementNote balance={balance} pending={pendingPayouts} bank={bank} />
           </View>
-          <Button
-            title="Withdraw"
-            size="sm"
-            disabled={s.balance <= 0}
-            onPress={() =>
-              Alert.alert('Withdraw now?', `${rupees(s.balance)} will be sent to ${bank.bank} ••${bank.last4}. Early withdrawals are free twice a month.`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Withdraw', onPress: () => dispatch({ type: 'REQUEST_PAYOUT', now: Date.now() }) },
-              ])
-            }
-          />
         </View>
 
         <View style={[card, { paddingHorizontal: 14, paddingTop: 12 }]}>
@@ -151,6 +140,11 @@ export function EarningsScreen() {
               See all
             </T>
           </View>
+          {recent.length ? null : (
+            <T size={13} color={colors.muted} style={{ paddingVertical: 14 }}>
+              No transactions yet. Completed jobs and payouts show up here.
+            </T>
+          )}
           {recent.map((e, i) => (
             <LedgerRow key={e.id} e={e} now={now} last={i === recent.length - 1} />
           ))}
@@ -165,7 +159,7 @@ export function TransactionsScreen() {
   const { session, ledger } = usePartnerStore();
   const [filter, setFilter] = useState<'all' | 'credits' | 'payouts'>('all');
   const list = [...ledger[session.role ?? 'vendor']]
-    .filter((e) => (filter === 'all' ? true : filter === 'payouts' ? e.kind === 'payout' : e.kind !== 'payout'))
+    .filter((e) => (filter === 'all' ? true : filter === 'payouts' ? e.kind === 'payout' : isEarning(e)))
     .sort((a, b) => b.at - a.at);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -232,24 +226,22 @@ export function NotificationsScreen() {
 
 /* --------------------------------------------------------------- Masked call */
 
-export function MaskedCallScreen({ route }: { route: { params?: { name?: string; label?: string } } }) {
+export function MaskedCallScreen({ route }: { route: { params?: { name?: string; label?: string; call?: CallTarget } } }) {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const name = route.params?.name ?? 'Customer';
-  const [connected, setConnected] = useState(false);
-  const [secs, setSecs] = useState(0);
-  const [muted, setMuted] = useState(false);
-  const [speaker, setSpeaker] = useState(false);
-
-  useEffect(() => {
-    const t = setTimeout(() => setConnected(true), 2200);
-    return () => clearTimeout(t);
-  }, []);
-  useEffect(() => {
-    if (!connected) return;
-    const t = setInterval(() => setSecs((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, [connected]);
+  const call = useBookingCall(route.params?.call, name);
+  const buttons = [
+    ...(call.canRetry ? [{ label: 'Call again', Icon: Phone, bg: colors.teal, onPress: () => void call.start() }] : []),
+    {
+      label: call.live ? 'End call' : 'Close',
+      Icon: call.live ? PhoneOff : X,
+      bg: call.live ? colors.red : colors.navySurface,
+      onPress: async () => {
+        if (!call.live || (await call.end())) nav.goBack();
+      },
+    },
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.navy, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 32, alignItems: 'center' }}>
@@ -261,8 +253,8 @@ export function MaskedCallScreen({ route }: { route: { params?: { name?: string;
       <T size={13} color={colors.navyMuted} style={{ marginTop: 4 }}>
         {route.params?.label ?? ''}
       </T>
-      <T w="semibold" size={15} color={connected ? '#7EE0B0' : colors.navyMuted} style={{ marginTop: 16 }}>
-        {connected ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : 'Calling…'}
+      <T w="semibold" size={15} color={colors.white} center style={{ marginTop: 16, paddingHorizontal: 32 }} lh={22}>
+        {call.status}
       </T>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 20, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.navyCard }}>
         <ShieldCheck size={14} color={colors.navyMuted} />
@@ -272,13 +264,10 @@ export function MaskedCallScreen({ route }: { route: { params?: { name?: string;
       </View>
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', gap: 28 }}>
-        {[
-          { label: muted ? 'Unmute' : 'Mute', on: muted, Icon: muted ? MicOff : Mic, onPress: () => setMuted((m) => !m) },
-          { label: 'Speaker', on: speaker, Icon: Volume2, onPress: () => setSpeaker((s) => !s) },
-        ].map((b) => (
-          <Pressable key={b.label} accessibilityLabel={b.label} onPress={b.onPress} style={{ alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: b.on ? colors.white : colors.navySurface, alignItems: 'center', justifyContent: 'center' }}>
-              <b.Icon size={24} color={b.on ? colors.navy : colors.white} />
+        {buttons.map((b) => (
+          <Pressable key={b.label} accessibilityRole="button" accessibilityLabel={b.label} disabled={call.busy} onPress={b.onPress} style={{ alignItems: 'center', gap: 6, opacity: call.busy ? 0.5 : 1 }}>
+            <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: b.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <b.Icon size={28} color={colors.white} />
             </View>
             <T size={12} color={colors.navyMuted}>
               {b.label}
@@ -286,9 +275,6 @@ export function MaskedCallScreen({ route }: { route: { params?: { name?: string;
           </Pressable>
         ))}
       </View>
-      <Pressable accessibilityLabel="End call" onPress={() => nav.goBack()} style={{ marginTop: 32, width: 70, height: 70, borderRadius: 35, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' }}>
-        <PhoneOff size={28} color={colors.white} />
-      </Pressable>
     </View>
   );
 }
@@ -316,7 +302,7 @@ export function ProfileScreen() {
       ];
   const common: typeof rows = [
     { label: 'Documents', sub: 'All verified', Icon: FileCheck2, to: 'DocumentsStatus' },
-    { label: 'Payout account', sub: `${(isVendor ? v : c).bank.bank} ••${(isVendor ? v : c).bank.last4}`, Icon: Landmark, to: 'PayoutAccount' },
+    { label: 'Payout account', sub: (isVendor ? v : c).bank.last4 ? bankLabel((isVendor ? v : c).bank) : 'Not added yet', Icon: Landmark, to: 'PayoutAccount' },
     { label: 'Settings', Icon: SettingsIcon, to: 'Settings' },
     { label: 'Help & support', Icon: HelpCircle, to: 'Help' },
     { label: 'Terms & privacy', Icon: ShieldCheck, to: 'Legal' },
@@ -534,23 +520,22 @@ export function PayoutAccountScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <T w="bold" size={15}>
-                {bank.bank}
+                {bank.last4 ? bank.bank : 'No account on file'}
               </T>
               <T size={12.5} color={colors.muted}>
-                Savings ••••{bank.last4}
+                {bank.last4 ? `Account ••••${bank.last4}` : 'Contact partner support to add one'}
               </T>
             </View>
-            <Badge label="Verified" variant="success" />
           </View>
           <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 4 }}>
-            <T size={12.5} color={colors.ink2}>Account holder: {bank.holder}</T>
-            <T size={12.5} color={colors.ink2}>IFSC: {bank.ifsc}</T>
+            <T size={12.5} color={colors.ink2}>Account holder: {bank.holder || '—'}</T>
+            <T size={12.5} color={colors.ink2}>IFSC: {bank.ifsc || '—'}</T>
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 4 }}>
           <Clock3 size={15} color={colors.muted} />
           <T size={12.5} color={colors.muted} lh={18} style={{ flex: 1 }}>
-            Earnings are settled every Monday. To change the account, contact partner support; the new account is verified with a ₹1 deposit.
+            Lifeline sends your balance to this account. To change it, contact partner support.
           </T>
         </View>
       </View>
@@ -611,12 +596,12 @@ export function SettingsScreen() {
 
 const FAQ = {
   vendor: [
-    ['When do I get paid?', 'Sales are settled every Monday to your bank account, after the Lifeline fee. You can also withdraw early from Earnings.'],
+    ['When do I get paid?', 'Lifeline sends your balance to your bank account, after the Lifeline fee. Earnings shows what is due and any payout on its way.'],
     ['What if a medicine is out of stock?', 'Mark it “Not available” while packing and suggest a substitute. The customer is refunded for removed items.'],
     ['How does handover work?', 'When you mark an order packed, a Lifeline rider is assigned. Check the rider’s 4-digit pickup code before giving the bag.'],
   ],
   caretaker: [
-    ['When do I get paid?', 'Completed bookings are settled every Monday. The amount you see on a request is what you take home.'],
+    ['When do I get paid?', 'Lifeline sends your balance to your bank account. The amount you see on a request is what you take home.'],
     ['What if I can’t make it to a booking?', 'Call support at least 6 hours before. Frequent late cancellations lower your ranking.'],
     ['Why do I need the family’s code?', 'It confirms the service was completed and protects you in case of a dispute.'],
   ],
@@ -700,11 +685,12 @@ export function HelpScreen() {
 
 export function LegalScreen() {
   const [tab, setTab] = useState<'terms' | 'privacy'>('terms');
+  const { commissionPercent } = usePartnerStore();
   const text =
     tab === 'terms'
       ? [
           ['Partner agreement', 'By joining Lifeline 360 you agree to serve customers professionally, keep your licences valid and follow the service standards shared at onboarding.'],
-          ['Fees', `Lifeline keeps a platform fee on each order or booking (currently ${COMMISSION.vendor * 100}% for pharmacies and ${COMMISSION.caretaker * 100}% for caretakers). Fees can change with 30 days’ notice.`],
+          ['Fees', `Lifeline keeps a platform fee on each order or booking${commissionPercent == null ? '' : ` (currently ${commissionPercent}% for you)`}. Fees can change with 30 days’ notice.`],
           ['Cancellations', 'Repeated rejections or missed orders and bookings can lower your ranking or pause your account.'],
         ]
       : [

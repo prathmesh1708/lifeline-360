@@ -11,6 +11,7 @@ import bloodbankRoutes from './bloodbank.routes.js'
 import labRoutes from './lab.routes.js'
 import hospitalRoutes from './hospital.routes.js'
 import mapsRoutes from './maps.routes.js'
+import callsRoutes from './calls.routes.js'
 
 /**
  * API v1, grouped by audience (see docs/BACKEND-MASTER-PLAN.md):
@@ -22,6 +23,7 @@ import mapsRoutes from './maps.routes.js'
  *   /bloodbank  Blood Bank panel: availability, stock, requests
  *   /lab      Laboratory panel: tests & packages, collections, reports, payments
  *   /hospital   Hospital panel: beds, availability, Ayushman admission requests
+ *   /calls    In-app calling between the two people on a booking
  *   /maps     Google Maps proxy for the apps: places, geocoding, routes
  */
 const router = Router()
@@ -37,6 +39,7 @@ router.use('/bloodbank', bloodbankRoutes)
 router.use('/lab', labRoutes)
 router.use('/hospital', hospitalRoutes)
 router.use('/maps', mapsRoutes)
+router.use('/calls', callsRoutes)
 router.use('/admin', adminRoutes)
 
 export default router

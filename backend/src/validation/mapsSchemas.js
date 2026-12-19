@@ -19,4 +19,5 @@ export const placeSchema = z.object({
 })
 export const geocodeSchema = z.object({ address: z.string().trim().min(3).max(300) })
 export const reverseGeocodeSchema = z.object({ location: point })
+export const nearbyHospitalsSchema = z.object({ location: point })
 export const routeSchema = z.object({ from: point, to: point })

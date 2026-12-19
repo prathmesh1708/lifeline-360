@@ -109,6 +109,20 @@ export const env = {
     },
   },
 
+  /**
+   * Where the internet reaches this API, e.g. https://api.lifeline360.in (no
+   * trailing slash). Twilio reports call progress here and signs this address.
+   */
+  publicApiUrl: (process.env.PUBLIC_API_URL || '').replace(/\/+$/, ''),
+
+  /** In-app calling. Twilio uses the same TWILIO_ACCOUNT_SID / AUTH_TOKEN as SMS. */
+  calls: {
+    /** 'console' (places no call) | 'twilio' */
+    provider: (process.env.CALL_PROVIDER || 'console').toLowerCase(),
+    /** The voice-capable Lifeline number both people see, in +E.164. */
+    twilioVoiceFrom: process.env.TWILIO_VOICE_FROM || '',
+  },
+
   payments: {
     /** 'mock' (development: payments succeed after a test confirmation) | 'razorpay'. */
     provider: (process.env.PAYMENT_PROVIDER || 'mock').toLowerCase(),
@@ -273,6 +287,18 @@ export function reportConfigWarnings() {
 
   if (env.otp.fixedForAll) {
     warnings.push('OTP_FIXED_FOR_ALL=true — every number accepts OTP_DEV_CODE and no text is sent. Turn it off to text real codes.')
+  }
+
+  if (env.calls.provider === 'console') {
+    warnings.push('CALL_PROVIDER is "console" — in-app calls are only logged, and refused in production. Set twilio with TWILIO_VOICE_FROM and PUBLIC_API_URL.')
+  } else if (env.calls.provider === 'twilio') {
+    const missing = Object.entries({
+      TWILIO_ACCOUNT_SID: env.sms.twilio.accountSid,
+      TWILIO_AUTH_TOKEN: env.sms.twilio.authToken,
+      TWILIO_VOICE_FROM: env.calls.twilioVoiceFrom,
+      PUBLIC_API_URL: env.publicApiUrl,
+    }).filter(([, v]) => !v)
+    if (missing.length) warnings.push(`CALL_PROVIDER is "twilio" but ${missing.map(([k]) => k).join(', ')} missing — in-app calls will be refused.`)
   }
 
   if (env.payments.provider === 'mock') {

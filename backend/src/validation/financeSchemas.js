@@ -1,12 +1,12 @@
 import { z } from 'zod'
-import { COMMISSION_SERVICES, SERVICES } from '../models/finance/index.js'
+import { COMMISSION_SERVICES, PAYMENT_SERVICES, SERVICES } from '../models/finance/index.js'
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i)
 const rupees = z.coerce.number({ error: 'Enter an amount' }).int('Whole rupees only').min(0).max(10_000_000)
 const optionalDate = z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.date({ error: 'Enter a valid date' }).optional())
 const couponCode = z.string().trim().max(30).optional().transform((v) => (v ? v.toUpperCase() : undefined))
 
-export const paymentQuoteSchema = z.object({ service: z.enum(SERVICES), bookingId: objectId, couponCode })
+export const paymentQuoteSchema = z.object({ service: z.enum(PAYMENT_SERVICES), bookingId: objectId, couponCode })
 export const paymentConfirmSchema = z.object({
   providerPaymentId: z.string().trim().min(3).max(100),
   signature: z.string().trim().min(3).max(200),

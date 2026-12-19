@@ -32,18 +32,6 @@ const blankFor = (f) => {
     case 'boolean': return false
     case 'number': case 'money': return ''
     case 'location': return { lat: '', lng: '' }
-    case 'beds':
-      return (
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-ink-700">{f.label}</legend>
-          <div className="grid grid-cols-3 gap-3">
-            {BED_FIELDS.map((b) => (
-              <Field key={b.key} label={b.label} type="number" min={0} value={value[b.key]} onChange={(e) => onChange({ ...value, [b.key]: e.target.value })} error={errors[`${f.key}.${b.key}`]} hint={b.hint} />
-            ))}
-          </div>
-          <p className="mt-1 text-xs text-ink-500">Hospitals with their own panel keep the free counts up to date themselves — edit these only to correct them.</p>
-        </fieldset>
-      )
     case 'stock': return Object.fromEntries(BLOOD_GROUPS.map((g) => [g, 0]))
     case 'beds': return Object.fromEntries(BED_FIELDS.map((b) => [b.key, 0]))
     case 'packages': return [{ code: 'p1', label: '', price: '', note: '' }]
@@ -128,6 +116,18 @@ function Input({ f, value, onChange, errors, refOptions }) {
           <p className="mt-1 text-xs text-ink-500">From Google Maps: right-click the place and copy the numbers. Used for distances and the map.</p>
         </fieldset>
       )
+    case 'beds':
+      return (
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium text-ink-700">{f.label}</legend>
+          <div className="grid grid-cols-3 gap-3">
+            {BED_FIELDS.map((b) => (
+              <Field key={b.key} label={b.label} type="number" min={0} value={value[b.key]} onChange={(e) => onChange({ ...value, [b.key]: e.target.value })} error={errors[`${f.key}.${b.key}`]} hint={b.hint} />
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-ink-500">Hospitals with their own panel keep the free counts up to date themselves — edit these only to correct them.</p>
+        </fieldset>
+      )
     case 'stock':
       return (
         <fieldset>
@@ -170,7 +170,8 @@ function Input({ f, value, onChange, errors, refOptions }) {
 
 const WIDE = new Set(['textarea', 'lines', 'image', 'location', 'stock', 'packages', 'boolean'])
 
-export default function ResourceManager({ resource, noun, fields, columns, filters = [], nameField = 'name' }) {
+/** `preview(form)` draws something under the form as it is being filled in, e.g. sample fares. */
+export default function ResourceManager({ resource, noun, fields, columns, filters = [], nameField = 'name', preview }) {
   const { can } = useAdminAuth()
   const canWrite = can(`${resource.startsWith('membership-') ? 'membership' : 'catalog'}.write`)
   const api = useMemo(() => catalogApi(resource), [resource])
@@ -285,6 +286,7 @@ export default function ResourceManager({ resource, noun, fields, columns, filte
               <Input f={f} value={ed.form[f.key]} onChange={setField(f.key)} errors={ed.errors} refOptions={refOptions} />
             </div>
           ))}
+          {preview ? <div className="sm:col-span-2">{preview(ed.form)}</div> : null}
         </div>
       </Modal>
     </>

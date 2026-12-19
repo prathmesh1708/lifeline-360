@@ -128,6 +128,8 @@ export async function createBooking(customerId, input) {
     address: { ...input.address, location: await addressLocation(input.address) },
     paymentMethod: input.paymentMethod,
     totals,
+    // Nothing to collect (e.g. a 100% member discount): settled already, so no step waits for a payment.
+    payment: totals.total > 0 ? undefined : { status: 'paid', amount: 0 },
     labPartner: lab?.id ?? null,
     labUser: lab?.user ?? null,
     labName: lab?.name ?? '',

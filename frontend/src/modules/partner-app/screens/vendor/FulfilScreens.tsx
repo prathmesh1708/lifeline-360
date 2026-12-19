@@ -431,7 +431,7 @@ export function HandoverScreen() {
             <T w="bold" size={15}>{order.customerName}</T>
             <T size={12.5} color={P.textSecondary}>{order.address}</T>
           </View>
-          <Pressable accessibilityLabel="Call customer" onPress={() => nav.navigate('MaskedCall', { name: order.customerName, label: 'Customer' })} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: P.mint, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable accessibilityLabel="Call customer" onPress={() => nav.navigate('MaskedCall', { name: order.customerName, label: 'Customer', call: { service: 'medicine_order', bookingId: order.id } })} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: P.mint, alignItems: 'center', justifyContent: 'center' }}>
             <Phone size={18} color={P.teal} />
           </Pressable>
         </View>

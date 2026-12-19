@@ -10,6 +10,7 @@ import { addressLocation } from './maps.service.js'
 import { commissionPercent, recordJobEarning, split } from './ledger.service.js'
 import { recordCashPayment } from './payments.service.js'
 import { emitToOps, emitToUser } from '../sockets/index.js'
+import { makeImageToken } from '../utils/signedLink.js'
 import { ApiError } from '../utils/ApiError.js'
 import { bookingEvent, notify as push } from './notify.service.js'
 
@@ -90,7 +91,7 @@ export function orderOut(o, viewer = 'customer') {
         : null,
       /**
        * The Lifeline rider carrying this order, once one has taken it. Name,
-       * vehicle and plate only — numbers aren't exchanged. Null while the
+       * photo, vehicle and plate — numbers aren't exchanged. Null while the
        * pharmacy is delivering it itself.
        */
       rider: o.delivery?.riderSnapshot?.name
@@ -98,6 +99,11 @@ export function orderOut(o, viewer = 'customer') {
             name: o.delivery.riderSnapshot.name,
             vehicle: o.delivery.riderSnapshot.vehicle,
             plate: o.delivery.riderSnapshot.plate,
+            /** Only while they are on the way: to recognise them at the door. */
+            photoUrl:
+              o.delivery.riderSnapshot.photo && ['ready', 'picked_up'].includes(o.status)
+                ? `/api/v1/public/files/${makeImageToken(o.delivery.riderSnapshot.photo)}`
+                : null,
           }
         : null,
       /** The delivery to follow on the map (socket room `delivery:<id>`). */
@@ -176,17 +182,24 @@ export const notifyOrder = notify
 
 /* -------------------------------------------------------------- pricing */
 
-async function deliveryFeeFor(itemsTotal) {
-  const fee = Number(await getSetting('medicine.deliveryFee')) || 0
-  const freeAbove = Number(await getSetting('medicine.freeDeliveryAbove')) || 0
-  return freeAbove && itemsTotal >= freeAbove ? 0 : fee
+/** Today's delivery charge and free-delivery limit (Admin → Settings → Medicine orders). */
+async function deliveryTerms() {
+  return {
+    fee: Number(await getSetting('medicine.deliveryFee')) || 0,
+    freeAbove: Number(await getSetting('medicine.freeDeliveryAbove')) || 0,
+  }
 }
 
-async function computeTotals(items) {
+/** The terms an order was placed under. Orders from before they were stored use today's. */
+const termsOf = async (order) =>
+  order.deliveryTerms?.fee != null ? order.deliveryTerms : deliveryTerms()
+
+function computeTotals(items, terms) {
   const itemsTotal = items
     .filter((i) => !i.unavailable)
     .reduce((s, i) => s + i.price * i.qty, 0)
-  const deliveryFee = itemsTotal ? await deliveryFeeFor(itemsTotal) : 0
+  const free = terms.freeAbove && itemsTotal >= terms.freeAbove
+  const deliveryFee = itemsTotal && !free ? terms.fee : 0
   return { items: itemsTotal, deliveryFee, total: itemsTotal + deliveryFee }
 }
 
@@ -211,9 +224,11 @@ export async function priceCart(cart) {
       price: m.price,
     }
   })
+  const terms = await deliveryTerms()
   return {
     items,
-    totals: await computeTotals(items),
+    terms,
+    totals: computeTotals(items, terms),
     needsPrescription: items.some((i) => i.rx),
   }
 }
@@ -234,9 +249,10 @@ export async function createOrder(customerId, input) {
       code: 'SERVICE_OFF',
     })
   const rxOnly = !input.items?.length && Boolean(input.prescriptionFileId)
-  const { items, totals, needsPrescription } = rxOnly
+  const { items, totals, terms, needsPrescription } = rxOnly
     ? {
         items: [],
+        terms: await deliveryTerms(),
         totals: { items: 0, deliveryFee: 0, total: 0 },
         needsPrescription: true,
       }
@@ -291,6 +307,8 @@ export async function createOrder(customerId, input) {
     customer: customerId,
     items,
     totals,
+    // Kept on the order, so a delivery charge changed later can't alter a bill the customer already agreed to.
+    deliveryTerms: terms,
     needsPrescription,
     prescription: input.prescriptionFileId
       ? {
@@ -655,7 +673,7 @@ export async function requoteOrder(vendorId, orderId, { items: edits } = {}) {
     {
       status: 'quote_sent',
       items,
-      totals: await computeTotals(items),
+      totals: computeTotals(items, await termsOf(o)),
       quoteSentAt: new Date(),
       $push: {
         timeline: { status: 'quote_sent', by: 'vendor', note: 'changed while packing' },
@@ -683,7 +701,7 @@ export async function acceptOrder(vendorId, orderId, { items: edits } = {}) {
 
   const { items, changed } = await applyEdits(o, edits, vendorId)
   const quote = changed || o.needsPrescription
-  const totals = await computeTotals(items)
+  const totals = computeTotals(items, await termsOf(o))
 
   const updated = await MedicineOrder.findOneAndUpdate(
     {

@@ -2,14 +2,13 @@
  * Pharmacy business analytics (web only) — the vendor "Analytics" tab.
  *
  * Replaces the shared EarningsScreen for pharmacies, and keeps everything that
- * screen did: the settlement balance, the withdraw action (REQUEST_PAYOUT) and
- * the transactions list. Every figure is derived from the real partner ledger
+ * screen did: the settlement balance and the transactions list. Every figure is derived from the real partner ledger
  * (`ledger.vendor`) and the real orders in the store — nothing is invented.
  *
  * Caretakers still get screens/shared/AccountScreens#EarningsScreen.
  */
 import React, { useMemo, useState } from 'react';
-import { Alert, ScrollView, View } from '@/modules/app-kit/rn';
+import { ScrollView, View } from '@/modules/app-kit/rn';
 import { useNavigation } from '@/modules/app-kit/navigation';
 import {
   ArrowDownRight,
@@ -24,15 +23,14 @@ import {
 } from 'lucide-react';
 import { Field, T, rupees } from '../../ui';
 import { formatDate, formatDayTime, isoDate, startOfDay } from '../../ui/utils/format';
-import { earningsSummary, useNow, usePartnerStore } from '../../store/PartnerStore';
+import { bankLabel, earningsSummary, isEarning, useNow, usePartnerStore } from '../../store/PartnerStore';
 import { LedgerEntry, VendorOrder } from '../../store/types';
-import { COMMISSION } from '../../data/seed';
+import { SettlementNote, settlementOf } from '../../components/settlement';
 import { P } from '../../theme/pharmacyTheme';
 import {
   OrderStatusTabs,
   PharmFadeIn,
   PharmacyBarChart,
-  PharmacyButton,
   PharmacyCard,
   PharmacyEmptyState,
   PharmacyTabHeader,
@@ -56,7 +54,7 @@ function parseDay(value: string): number | undefined {
 export function VendorAnalyticsScreen() {
   const nav = useNavigation<any>();
   const now = useNow(30000);
-  const { ledger, orders, vendorProfile, notifications, session, dispatch } = usePartnerStore();
+  const { ledger, balance, pendingPayouts, commissionPercent, orders, vendorProfile, notifications, session } = usePartnerStore();
   const list = ledger.vendor;
   const s = earningsSummary(list, now);
   const bank = vendorProfile.bank;
@@ -78,7 +76,7 @@ export function VendorAnalyticsScreen() {
   }, [range, fromText, toText, now]);
 
   const inWindow = (at: number) => !!period && at >= period.from && at < period.to;
-  const entries = list.filter((e) => e.kind !== 'payout' && inWindow(e.at));
+  const entries = list.filter((e) => isEarning(e) && inWindow(e.at));
   const windowOrders = orders.filter((o) => inWindow(o.completedAt ?? o.placedAt));
 
   const sum = (rows: LedgerEntry[], k: 'gross' | 'net' | 'commission') => rows.reduce((t, e) => t + e[k], 0);
@@ -99,7 +97,7 @@ export function VendorAnalyticsScreen() {
     const today = startOfDay(now);
     return Array.from({ length: 7 }, (_, i) => {
       const from = today - (6 - i) * DAY;
-      const rows = list.filter((e) => e.kind !== 'payout' && e.at >= from && e.at < from + DAY);
+      const rows = list.filter((e) => isEarning(e) && e.at >= from && e.at < from + DAY);
       return { label: new Date(from).toLocaleDateString(undefined, { weekday: 'short' }), amount: sum(rows, 'gross'), active: i === 6 };
     });
   }, [list, now]);
@@ -108,7 +106,7 @@ export function VendorAnalyticsScreen() {
     const today = startOfDay(now);
     return Array.from({ length: 4 }, (_, i) => {
       const from = today - (3 - i) * 7 * DAY - 6 * DAY;
-      const rows = list.filter((e) => e.kind !== 'payout' && e.at >= from && e.at < from + 7 * DAY);
+      const rows = list.filter((e) => isEarning(e) && e.at >= from && e.at < from + 7 * DAY);
       return { label: i === 3 ? 'This wk' : `W${i + 1}`, amount: sum(rows, 'net'), active: i === 3 };
     });
   }, [list, now]);
@@ -118,7 +116,7 @@ export function VendorAnalyticsScreen() {
     return Array.from({ length: 6 }, (_, i) => {
       const start = new Date(d.getFullYear(), d.getMonth() - (5 - i), 1).getTime();
       const end = new Date(d.getFullYear(), d.getMonth() - (4 - i), 1).getTime();
-      const rows = list.filter((e) => e.kind !== 'payout' && e.at >= start && e.at < end);
+      const rows = list.filter((e) => isEarning(e) && e.at >= start && e.at < end);
       return { label: MONTHS[new Date(start).getMonth()], amount: sum(rows, 'net'), active: i === 5 };
     });
   }, [list, now]);
@@ -153,7 +151,7 @@ export function VendorAnalyticsScreen() {
   const monthGross = useMemo(() => {
     const d = new Date(now);
     const start = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-    return sum(list.filter((e) => e.kind !== 'payout' && e.at >= start), 'gross');
+    return sum(list.filter((e) => isEarning(e) && e.at >= start), 'gross');
   }, [list, now]);
 
   const recent = [...list].sort((a, b) => b.at - a.at).slice(0, 6);
@@ -165,7 +163,7 @@ export function VendorAnalyticsScreen() {
     <View style={{ flex: 1, backgroundColor: P.bg }}>
       <PharmacyTabHeader
         title="Analytics"
-        subtitle={`Settled every Monday to ${bank.bank} ••${bank.last4}`}
+        subtitle={`Paid out to ${bankLabel(bank)}`}
         unread={unread}
         onOpenNotifications={() => nav.navigate('Notifications')}
       />
@@ -260,7 +258,7 @@ export function VendorAnalyticsScreen() {
                     icon={<BadgePercent size={14} color={P.violet} strokeWidth={2.3} />}
                   />
                   <RevenueSummaryCard
-                    label={`Lifeline fee (${COMMISSION.vendor * 100}%)`}
+                    label={commissionPercent == null ? 'Lifeline fee' : `Lifeline fee (${commissionPercent}%)`}
                     value={rupees(windowFee)}
                     note={period.label.toLowerCase()}
                     accent={P.warning}
@@ -363,28 +361,13 @@ export function VendorAnalyticsScreen() {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <T size={12} color={P.textSecondary} w="semibold">
-              Balance to be settled
+              {settlementOf(balance).label}
             </T>
             <T w="extrabold" size={19} color={P.text}>
-              {rupees(Math.max(0, s.balance))}
+              {settlementOf(balance).amount}
             </T>
+            <SettlementNote balance={balance} pending={pendingPayouts} bank={bank} />
           </View>
-          <PharmacyButton
-            title="Withdraw"
-            variant="secondary"
-            disabled={s.balance <= 0}
-            style={{ minHeight: 42, paddingHorizontal: 16 }}
-            onPress={() =>
-              Alert.alert(
-                'Withdraw now?',
-                `${rupees(s.balance)} will be sent to ${bank.bank} ••${bank.last4}. Early withdrawals are free twice a month.`,
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Withdraw', onPress: () => dispatch({ type: 'REQUEST_PAYOUT', now: Date.now() }) },
-                ],
-              )
-            }
-          />
         </PharmacyCard>
 
         <PharmacyCard style={{ paddingHorizontal: 15, paddingTop: 14, paddingBottom: 4 }}>
@@ -411,7 +394,7 @@ export function VendorAnalyticsScreen() {
 
 /** One ledger line: what it was, when, and what it added to the balance. */
 function LedgerRow({ e, last, now }: { e: LedgerEntry; last?: boolean; now: number }) {
-  const payout = e.kind === 'payout';
+  const payout = e.net < 0;
   return (
     <View
       style={{

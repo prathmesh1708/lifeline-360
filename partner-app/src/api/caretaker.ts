@@ -1,6 +1,5 @@
-import { PermissionsAndroid, Platform } from 'react-native';
-import Geolocation from '@react-native-community/geolocation';
 import { api } from './client';
+import { alertLocationOff, getLocation } from './location';
 import type { Booking, BookingStatus, WeeklySchedule } from '../store/types';
 
 /**
@@ -72,6 +71,7 @@ export function bookingFromServer(b: ServerBooking): Booking & { location?: LatL
     familyRelation: b.familyRelation,
     careNotes: b.careNotes,
     tasks: b.tasks.map((x) => ({ id: x.id, label: x.label, time: x.time, done: x.done, doneAt: t(x.doneAt) })),
+    amount: b.amount,
     payout: b.payout ?? b.amount,
     status: STATUS[b.status],
     requestedAt: t(b.createdAt) ?? Date.now(),
@@ -92,7 +92,7 @@ export function bookingFromServer(b: ServerBooking): Booking & { location?: LatL
 
 export type CaretakerState = { available: boolean; schedule: Partial<WeeklySchedule>; leaveDates: string[]; services: string[]; catalog?: CatalogService[]; rating: number | null; reviews: number };
 /** A nursing service from the admin catalogue (code, name, first package). */
-export type CatalogService = { id: string; name: string; unit: string; rate: number };
+export type CatalogService = { id: string; name: string; unit: string; rate: number; share?: number };
 
 const one = (r: { data: ServerBooking }) => bookingFromServer(r.data);
 
@@ -113,23 +113,11 @@ export const caretakerApi = {
   complete: (id: string, otp: string, cashCollected?: boolean) => api<{ data: ServerBooking }>('POST', `/partner/caretaker/bookings/${id}/complete`, { otp, cashCollected }).then(one),
 };
 
-/** One GPS fix for check-in. Resolves null if refused or unavailable. */
+/** One GPS fix. Resolves null when location is refused or off, after offering to turn it on. */
 export async function currentLocation(): Promise<LatLng | null> {
-  if (Platform.OS === 'android') {
-    const ok = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION, {
-      title: 'Use your location?',
-      message: 'To send you bookings near you and to confirm you have reached the patient’s address.',
-      buttonPositive: 'Allow',
-    });
-    if (ok !== PermissionsAndroid.RESULTS.GRANTED) return null;
-  }
-  return new Promise((resolve) => {
-    Geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
-    );
-  });
+  const r = await getLocation({ precise: true });
+  if (r.status !== 'ok') alertLocationOff(r.status, 'We use it to send you work near you and to confirm you have reached the address.');
+  return r.point;
 }
 
 /** Straight-line metres between two points (shown before checking in; the server makes the final check). */

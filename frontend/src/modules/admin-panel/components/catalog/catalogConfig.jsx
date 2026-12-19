@@ -19,6 +19,29 @@ const thumb = (key) => ({
   render: (r) => <div className="h-9 w-9 overflow-hidden rounded-lg bg-ink-100">{r[key] ? <img src={r[key]} alt="" className="h-full w-full object-cover" /> : null}</div>,
 })
 
+/** What customers are charged at the prices typed so far. Same rule as estimateFare in the backend's dispatch service. */
+function FarePreview({ form }) {
+  const n = (v) => Number(v) || 0
+  const fare = (km) => {
+    const full = Math.max(Math.round(n(form.baseFare) + n(form.perKm) * km), n(form.fareMin))
+    return n(form.fareMax) ? Math.min(full, n(form.fareMax)) : full
+  }
+  return (
+    <div className="rounded-xl border border-ink-200 bg-ink-50 p-4">
+      <p className="text-sm font-semibold text-ink-900">What a trip will cost</p>
+      <dl className="mt-2 grid grid-cols-4 gap-3 text-sm">
+        {[2, 5, 10, 25].map((km) => (
+          <div key={km}>
+            <dt className="text-ink-500">{km} km</dt>
+            <dd className="font-semibold text-ink-900 tabular-nums">{rupees(fare(km))}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs text-ink-500">New bookings use these prices as soon as you save. Trips already booked keep the fare the customer agreed to.</p>
+    </div>
+  )
+}
+
 export const CATALOG_CONFIG = {
   doctors: {
     noun: 'Doctor',
@@ -143,16 +166,17 @@ export const CATALOG_CONFIG = {
   },
   'ambulance-types': {
     noun: 'Ambulance type',
-    columns: [{ key: 'name', header: 'Type', render: nameCell('name', 'short') }, { key: 'fare', header: 'Fare range', render: (r) => `${rupees(r.fareMin)} – ${rupees(r.fareMax)}` }, { key: 'pricing', header: 'Base + per km', render: (r) => (r.baseFare || r.perKm ? `${rupees(r.baseFare)} + ${rupees(r.perKm)}/km` : '—') }, codeCol],
+    columns: [{ key: 'name', header: 'Type', render: nameCell('name', 'short') }, { key: 'fare', header: 'Minimum – maximum', render: (r) => (r.fareMax ? `${rupees(r.fareMin)} – ${rupees(r.fareMax)}` : `${rupees(r.fareMin)}, no maximum`) }, { key: 'pricing', header: 'Base + per km', render: (r) => (r.baseFare || r.perKm ? `${rupees(r.baseFare)} + ${rupees(r.perKm)}/km` : 'Flat: the minimum') }, codeCol],
+    preview: (form) => <FarePreview form={form} />,
     fields: [
       { key: 'name', label: 'Name', hint: 'e.g. Advanced life support' },
       { key: 'short', label: 'Short name', hint: 'e.g. ALS' },
       { key: 'note', label: 'Description', type: 'textarea' },
       { key: 'equipment', label: 'Equipment on board', type: 'tags' },
-      { key: 'fareMin', label: 'Fare shown from (₹)', type: 'money' },
-      { key: 'fareMax', label: 'Fare shown up to (₹)', type: 'money' },
-      { key: 'baseFare', label: 'Base fare (₹)', type: 'money', hint: 'Used for live pricing from Phase 5.' },
-      { key: 'perKm', label: 'Per km (₹)', type: 'money' },
+      { key: 'baseFare', label: 'Base fare (₹)', type: 'money', default: 0, hint: 'Charged on every trip before distance.' },
+      { key: 'perKm', label: 'Per km (₹)', type: 'money', step: 'any', default: 0, hint: 'From the pickup to the hospital. With no base or per-km price, every trip costs the minimum fare.' },
+      { key: 'fareMin', label: 'Minimum fare (₹)', type: 'money', default: 0, hint: 'A trip never costs less than this.' },
+      { key: 'fareMax', label: 'Maximum fare (₹)', type: 'money', default: 0, hint: 'A trip never costs more than this. 0 = no maximum.' },
     ],
   },
   hospitals: {

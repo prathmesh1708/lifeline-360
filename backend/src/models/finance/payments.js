@@ -77,9 +77,18 @@ const SCHEMAS = {
     },
     opts
   ),
+  // The one-off charge for verifying a customer's Ayushman (PM-JAY) card. The
+  // card number is kept partly masked: a payment row is read in admin reports
+  // and exports, which is not where a full PM-JAY number belongs.
+  ayushman: new Schema(
+    {
+      details: new Schema({ cardNumberMasked: String, holderName: String, approvedAt: Date }, opts),
+    },
+    opts
+  ),
 }
 
-const NAMES = { ambulance: 'AmbulancePayment', medicine: 'MedicinePayment', nursing: 'NursingPayment', lab: 'LabPayment', doctor: 'DoctorPayment', membership: 'MembershipPayment' }
+const NAMES = { ambulance: 'AmbulancePayment', medicine: 'MedicinePayment', nursing: 'NursingPayment', lab: 'LabPayment', doctor: 'DoctorPayment', membership: 'MembershipPayment', ayushman: 'AyushmanPayment' }
 
 /** Registers the per-service payment models on the base `Payment` model. */
 export function registerPaymentModels(Payment) {

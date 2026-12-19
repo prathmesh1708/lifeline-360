@@ -3,13 +3,13 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useNavigation, useRoute } from '@/modules/app-kit/navigation';
 import { useKeepAwake } from '@/modules/app-kit/native/keep-awake';
 import Svg, { Circle } from '@/modules/app-kit/svg';
-import { CheckCircle2, LocateFixed, Minus, Phone, Plus, Star } from 'lucide-react';
+import { CheckCircle2, LocateFixed, Phone, Star } from 'lucide-react';
 import { AppBar, BottomBar, Button, CheckBox, T, Toggle, colors, radius, rupees, service } from '../../ui';
 import { LiveMap } from '../../ui/components/LiveMap';
 import { formatDate, formatElapsed, formatTime, isoDate, startOfDay, weekdayShort } from '../../ui/utils/format';
 import { dayKeyOf, nextOpenSlot, useNow, usePartnerStore } from '../../store/PartnerStore';
 import { DayKey } from '../../store/types';
-import { OtpBoxes, Sheet } from '../../components/partner';
+import { OtpBoxes } from '../../components/partner';
 import { SLOTS } from '../../data/seed';
 import { currentLocation, metersBetween } from '../../api/caretaker';
 import { errorText } from '../../api/partner';
@@ -165,7 +165,7 @@ export function ActiveServiceScreen() {
         title={b.patientName}
         subtitle={`${b.serviceName} · started ${formatTime(b.startedAt ?? now)}`}
         right={
-          <Pressable accessibilityLabel="Call family" onPress={() => nav.navigate('MaskedCall', { name: b.familyName, label: `${b.familyRelation} of ${b.patientName}` })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable accessibilityLabel="Call family" onPress={() => nav.navigate('MaskedCall', { name: b.familyName, label: `${b.familyRelation} of ${b.patientName}`, call: { service: 'nursing', bookingId: b.id } })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Phone size={20} color={colors.teal} />
           </Pressable>
         }
@@ -286,7 +286,7 @@ export function CompleteServiceScreen() {
               Completion code from the family
             </T>
             <T size={13} color={colors.muted} center lh={19} style={{ marginTop: 4 }}>
-              Ask {b.familyName} for the 4-digit code in their Lifeline 360 app.{b.paymentMethod === 'cash' ? ` Collect ${rupees(b.payout)} in cash first.` : ''}
+              Ask {b.familyName} for the 4-digit code in their Lifeline 360 app.{b.paymentMethod === 'cash' ? ` Collect ${rupees(b.amount)} in cash first.` : ''}
             </T>
           </View>
           <OtpBoxes
@@ -429,66 +429,32 @@ export function AvailabilityScreen() {
 /* --------------------------------------------------------- Services & rates */
 
 export function ServicesRatesScreen() {
-  const { services, dispatch } = usePartnerStore();
-  const [editing, setEditing] = useState<{ id: string; rate: number } | null>(null);
-  const svc = editing ? services.find((s) => s.id === editing.id) : undefined;
+  const { services, commissionPercent, dispatch } = usePartnerStore();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <AppBar title="Services & rates" subtitle={`${services.filter((s) => s.enabled).length} services offered`} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <T size={12.5} color={colors.muted} lh={18}>
-          Rates are what you take home. Lifeline adds its fee on top of this when showing the price to families.
+          Lifeline sets the prices. Choose the services you offer; you take home the family’s price less the Lifeline fee{commissionPercent == null ? '' : ` (${commissionPercent}%)`}.
         </T>
         <View style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line }}>
           {services.map((s, i) => (
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
               <View style={{ flex: 1, opacity: s.enabled ? 1 : 0.55 }}>
                 <T w="bold" size={14}>{s.name}</T>
-                <Pressable disabled={!s.enabled} onPress={() => setEditing({ id: s.id, rate: s.rate })} style={{ flexDirection: 'row', gap: 6, marginTop: 3 }}>
-                  <T size={13} w="semibold" color={colors.ink2}>{rupees(s.rate)} {s.unit}</T>
-                  {s.enabled ? <T size={13} w="bold" color={colors.teal}>Edit</T> : null}
-                </Pressable>
+                <T size={13} w="semibold" color={colors.ink2} style={{ marginTop: 3 }}>
+                  {s.share == null ? rupees(s.rate) : `You get ${rupees(s.share)}`} · {s.unit}
+                </T>
+                {s.share == null ? null : <T size={12} color={colors.muted}>Family pays {rupees(s.rate)}</T>}
               </View>
               <Toggle label={s.name} value={s.enabled} onChange={(v) => dispatch({ type: 'UPDATE_SERVICE', id: s.id, enabled: v })} />
             </View>
           ))}
         </View>
       </ScrollView>
-      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={svc ? `${svc.name} rate` : ''}>
-        {editing && svc ? (
-          <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24, paddingVertical: 12 }}>
-              <Pressable accessibilityLabel="Lower" onPress={() => setEditing({ ...editing, rate: Math.max(100, editing.rate - 25) })} style={stepBtn}>
-                <Minus size={20} color={colors.ink} />
-              </Pressable>
-              <View style={{ alignItems: 'center', minWidth: 120 }}>
-                <T w="extrabold" size={30}>{rupees(editing.rate)}</T>
-                <T size={12} color={colors.muted}>{svc.unit}</T>
-              </View>
-              <Pressable accessibilityLabel="Raise" onPress={() => setEditing({ ...editing, rate: editing.rate + 25 })} style={stepBtn}>
-                <Plus size={20} color={colors.ink} />
-              </Pressable>
-            </View>
-            <T size={12} color={colors.muted} center>
-              Families in your area usually pay {rupees(Math.round(svc.rate * 1.1))}–{rupees(Math.round(svc.rate * 1.35))}.
-            </T>
-            <Button
-              title="Save rate"
-              onPress={() => {
-                dispatch({ type: 'UPDATE_SERVICE', id: editing.id, rate: editing.rate });
-                setEditing(null);
-              }}
-              style={{ marginTop: 16 }}
-            />
-          </>
-        ) : null}
-      </Sheet>
     </View>
   );
 }
-
-const stepBtn = { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' } as const;
-
 /* ---------------------------------------------------------- Ratings & reviews */
 
 export function RatingsScreen() {

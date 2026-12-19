@@ -1,6 +1,6 @@
 import AmbulanceBooking from '../../models/bookings/AmbulanceBooking.js'
 import { AmbulanceType, Hospital } from '../../models/catalog/index.js'
-import { bookingOut, cancelBooking, createBooking, createSosBooking, estimateFare, retryDispatch, setPaymentMethod } from '../../services/dispatch.service.js'
+import { billedKm, bookingOut, cancelBooking, createBooking, createSosBooking, estimateFare, retryDispatch, setPaymentMethod } from '../../services/dispatch.service.js'
 import { isPoint } from '../../services/geo.js'
 import { computeRoute, placeDetails } from '../../services/maps.service.js'
 import { getSetting } from '../../services/settings.service.js'
@@ -23,16 +23,15 @@ export async function estimate(req, res) {
     const p = await placeDetails(hospitalPlaceId)
     route = await computeRoute(pickupLocation, p?.location)
   }
-  const km = route ? route.distanceMeters / 1000 : null
-  const byRoad = route?.source === 'google'
+  const km = billedKm(route)
   const types = await AmbulanceType.find({ active: true }).sort({ sortOrder: 1 }).lean()
   res.json({
     success: true,
     data: {
-      distanceKm: km == null ? null : Math.round(km * 10) / 10,
+      distanceKm: km,
       durationMinutes: route ? Math.max(1, Math.round(route.durationSec / 60)) : null,
       route, // pickup → hospital, for the booking map
-      types: types.map((t) => ({ id: t.code, name: t.name, short: t.short, note: t.note, ...estimateFare(t, km, { byRoad }) })),
+      types: types.map((t) => ({ id: t.code, name: t.name, short: t.short, note: t.note, ...estimateFare(t, km, { byRoad: true }) })),
     },
   })
 }

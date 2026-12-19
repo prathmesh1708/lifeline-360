@@ -2,20 +2,23 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from '@/modules/app-kit/rn';
 import { useFocusEffect } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
-import { Building2, CalendarX, ChevronRight, FileText, Phone } from 'lucide-react';
+import { Building2, CalendarX, ChevronRight, FileText } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, Avatar, Button, Chip, EmptyState, InfoRow, Section, Segmented, ServiceBadge, StatusBadge, Timeline } from '../components/ui';
 import { DuoIcon } from '../components/brand';
 import { colors, radius, service, ServiceKey } from '../theme';
-import { caretakers, doctors, labItems, nursingServices } from '../data/catalog';
+import { caretakers, doctors, labItems } from '../data/catalog';
 import { Booking, useStore } from '../store/AppStore';
 import { rupees } from '../utils/format';
 import { ambulanceApi, type AmbulanceBooking } from '../api/ambulance';
 import { MEDICINE_STEP, medicineApi } from '../api/medicine';
 import { NURSING_STEP, nursingApi } from '../api/nursing';
 import { HOSPITAL_STEP, hospitalApi } from '../api/hospital';
+import { APPT_BADGE, BLOOD_BADGE, LAB_STEP, bloodApi, doctorApi, labApi, time12 } from '../api/phase9';
 
-const DONE = ['Completed', 'Delivered', 'Cancelled', 'Rejected', 'Report ready'];
+const dayLabel = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+const DONE = ['Completed', 'Delivered', 'Cancelled', 'Rejected', 'Report ready', 'Declined', 'Missed'];
 
 export function openBooking(nav: any, b: Booking) {
   if (b.service === 'doctor') nav.navigate('AppointmentDetail', { id: b.id });
@@ -55,7 +58,7 @@ export function BookingsScreen({ navigation }: any) {
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
-      Promise.allSettled([ambulanceApi.list(), nursingApi.list(), medicineApi.list(), hospitalApi.requests()]).then(([amb, nur, med, hosp]) => {
+      Promise.allSettled([ambulanceApi.list(), nursingApi.list(), medicineApi.list(), hospitalApi.requests(), labApi.list(), doctorApi.list(), bloodApi.list()]).then(([amb, nur, med, hosp, lab, doc, blood]) => {
         const synced: Booking[] = [];
         if (amb.status === 'fulfilled') {
           for (const b of amb.value) {
@@ -114,6 +117,51 @@ export function BookingsScreen({ navigation }: any) {
               amount: null,
               createdAt: Date.parse(r.createdAt) || Date.now(),
               meta: { serverId: r.id, code: r.code, hospital: r.hospital.name, speciality: r.speciality, patient: r.patient?.name },
+            });
+          }
+        }
+        if (lab.status === 'fulfilled') {
+          for (const b of lab.value) {
+            synced.push({
+              id: b.id,
+              service: 'lab',
+              title: b.items.length > 1 ? `${b.items[0].name} + ${b.items.length - 1} more` : b.items[0]?.name || 'Lab test',
+              subtitle: `${b.code} · home sample collection`,
+              when: `${dayLabel(b.slotDate)}, ${b.slotLabel}`,
+              status: LAB_STEP[b.status].badge,
+              amount: b.totals.total,
+              createdAt: Date.parse(b.createdAt || '') || Date.now(),
+              meta: { serverId: b.id, code: b.code, patient: b.patient?.name, method: b.paymentMethod },
+            });
+          }
+        }
+        if (doc.status === 'fulfilled') {
+          for (const a of doc.value) {
+            synced.push({
+              id: a.id,
+              service: 'doctor',
+              title: a.doctor.name,
+              subtitle: [a.doctor.role, a.mode === 'video' ? 'Video consultation' : a.doctor.clinic].filter(Boolean).join(' · '),
+              when: `${dayLabel(a.date)}, ${time12(a.time)}`,
+              status: APPT_BADGE[a.status],
+              amount: a.total,
+              createdAt: Date.parse(a.createdAt || '') || Date.now(),
+              meta: { serverId: a.id, code: a.code, doctorId: a.doctor.code, mode: a.mode, slot: time12(a.time), day: a.date, patient: a.patient?.name, method: a.paymentMethod },
+            });
+          }
+        }
+        if (blood.status === 'fulfilled') {
+          for (const r of blood.value) {
+            synced.push({
+              id: r.id,
+              service: 'blood',
+              title: `${r.group.replace('-', '−')} · ${r.units} unit${r.units > 1 ? 's' : ''} ${r.component.toLowerCase()}`,
+              subtitle: r.bank.name,
+              when: r.urgency === 'Critical' ? 'Needed within hours' : r.urgency === 'Urgent' ? 'Needed today' : 'Planned',
+              status: BLOOD_BADGE[r.status],
+              amount: null,
+              createdAt: Date.parse(r.createdAt || '') || Date.now(),
+              meta: { serverId: r.id, code: r.code, group: r.group, component: r.component, units: r.units, urgency: r.urgency, bankId: r.bank.code, patient: r.patient, hospital: r.hospital },
             });
           }
         }
@@ -206,7 +254,6 @@ export function BookingDetailScreen({ navigation, route }: any) {
   const done = ['Completed', 'Report ready', 'Delivered'].includes(b.status);
   const current = b.status === 'Cancelled' ? -1 : done ? steps.length : Math.max(1, b.meta.step ?? 1);
   const ct = b.service === 'nursing' ? caretakers.find((c) => c.id === b.meta.caretakerId) : undefined;
-  const ns = b.service === 'nursing' ? nursingServices.find((s) => s.id === b.meta.serviceId) : undefined;
   const tests = b.service === 'lab' ? (b.meta.items as string[]).map((id) => labItems.find((l) => l.id === id)?.name).filter(Boolean) : [];
   const cancellable = !done && b.status !== 'Cancelled' && b.service !== 'ambulance';
 
@@ -232,7 +279,6 @@ export function BookingDetailScreen({ navigation, route }: any) {
                 <T w="bold" size={15}>{ct.name}</T>
                 <T size={12} color={colors.muted}>{ct.role} · {ct.exp} yrs · {ct.languages}</T>
               </View>
-              {!done && b.status !== 'Cancelled' ? <Button title="Call" size="sm" icon={<Phone size={14} color={colors.white} />} onPress={() => navigation.navigate('Call', { name: ct.name, role: ns?.name ?? 'Caretaker', photo: ct.photo })} /> : null}
             </View>
           </Section>
         ) : null}

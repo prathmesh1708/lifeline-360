@@ -124,6 +124,11 @@ export const operationsApi = {
 
 /* ------------------------------------------------------------ Phase 7 */
 
+/** In-app calls about a booking (one id, or several joined with commas). */
+export const callsApi = {
+  forBooking: (ids) => unwrap(api.get('/calls', { params: { booking: ids } })),
+}
+
 export const medicineOrdersApi = {
   list: (params) => unwrap(api.get('/bookings/medicine', { params })),
   get: (id) => unwrap(api.get(`/bookings/medicine/${id}`)),

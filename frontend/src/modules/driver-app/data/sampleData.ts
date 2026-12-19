@@ -45,6 +45,8 @@ export interface EmergencyRequest {
   driverShare?: number;
   /** Platform commission % on this trip (earnings = the rest). */
   commissionPercent?: number;
+  /** The fare's base + distance split, from the prices it was booked at. */
+  fareBreakdown?: { base: number; distance: number };
   /** The customer's choice: online in their app, or cash to the driver. */
   paymentMethod?: 'online' | 'cash';
   serviceType: string;
@@ -77,6 +79,8 @@ export interface TripRecord {
   paymentMode: 'Online' | 'Cash';
   /** Whether the customer has paid yet (online trips are paid in the customer app after completion). */
   paymentStatus?: 'paid' | 'due';
+  /** Platform commission % taken on this trip. */
+  commissionPercent?: number;
   fareBreakdown?: { base: number; distance: number };
 }
 

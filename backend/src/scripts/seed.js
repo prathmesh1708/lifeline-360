@@ -146,6 +146,20 @@ export async function seedDatabase() {
     await KycDocType.insertMany(docs)
     console.log(`✅ Medicine delivery rider KYC document types loaded: ${docs.length}`)
   }
+  // The rider's photo came later: add it to databases that already had rider documents.
+  // Switching it off in Admin → Document types sticks; this only fills it in when absent.
+  const riderPhoto = JSON.parse(
+    readFileSync(
+      new URL('./seed-data/kyc-doc-types-medicine-delivery.json', import.meta.url),
+      'utf8'
+    )
+  ).find((d) => d.code === 'photo')
+  const photoAdded = await KycDocType.updateOne(
+    { role: 'medicine_delivery', code: 'photo' },
+    { $setOnInsert: riderPhoto },
+    { upsert: true }
+  )
+  if (photoAdded.upsertedCount) console.log('✅ Rider photo added to the document types')
   // Customers: the Ayushman card they upload in the User app, verified in Admin → KYC queue.
   if (!(await KycDocType.exists({ role: 'customer' }))) {
     const docs = JSON.parse(

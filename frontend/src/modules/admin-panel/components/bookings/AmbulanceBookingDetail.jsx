@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAdminAuth } from '../../context/AuthContext'
 import { operationsApi } from '../../services/adminApi'
 import { Alert, Badge, Btn, Field, Modal, Spinner, formatDateTime } from '../common/ui'
+import CallHistory from './CallHistory'
 
 export const AMB_STATUS = {
   searching: ['Finding driver', 'amber'],
@@ -133,6 +134,8 @@ export default function AmbulanceBookingDetail({ id, drivers = [], onClose, onCh
               <p className="text-ink-500">Nobody yet.</p>
             )}
           </section>
+
+          <CallHistory bookingIds={[id]} />
 
           <section>
             <h3 className="mb-2 font-semibold text-ink-900">Timeline</h3>

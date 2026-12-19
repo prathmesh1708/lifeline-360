@@ -39,7 +39,7 @@ export default function MembershipSection() {
             <p className="text-xs font-semibold tracking-[0.14em] text-ink-400 uppercase">
               Benefits being planned
             </p>
-            <StaggerGroup as="ul" className="grid gap-3 sm:grid-cols-3">
+            <StaggerGroup as="ul" className="grid gap-3 sm:grid-cols-2">
               {membershipBenefits.map((benefit) => (
                 <StaggerItem
                   as="li"

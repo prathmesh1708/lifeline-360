@@ -147,6 +147,30 @@ await sleep(300)
 r = await j('GET', '/me/notifications', null, T(cust)); ok('customer notified “Ayushman card verified”', r.b.data?.some((n) => n.title === 'Ayushman card verified'))
 r = await A('GET', '/users?search=9877700001'); ok('admin sees the card status on the customer', r.b.data?.[0]?.ayushman?.status === 'verified', r.b.data?.[0])
 
+// ---- 8b. The ₹299 verification charge: raised on approval, never before
+r = await j('GET', '/app/ayushman', null, T(cust)); const FEE = r.b.data?.fee
+ok('the charge falls due once the card is approved', FEE?.status === 'due' && FEE.required === true, FEE)
+ok('it is the amount the admin panel sets (₹299 by default)', FEE?.amount === 299, FEE)
+r = await j('GET', '/public/bootstrap?app=user'); ok('the apps read the charge from settings, not a constant', r.b.data?.settings?.['ayushman.verificationFee'] === 299, r.b.data?.settings?.['ayushman.verificationFee'])
+r = await ask(); ok('an unpaid charge blocks admission requests', r.s === 402 && r.b.code === 'AYUSHMAN_FEE_DUE' && /299/.test(r.b.message), r.b)
+
+// The admin can change it, and a bill already raised keeps its own amount.
+r = await A('PATCH', '/settings', { values: { 'ayushman.verificationFee': 499 } }); ok('admin changes the charge', r.s === 200, r.b)
+r = await j('GET', '/app/ayushman', null, T(cust))
+ok('a charge already raised is not rewritten by the change', r.b.data?.fee?.amount === 299, r.b.data?.fee)
+r = await A('PATCH', '/settings', { values: { 'ayushman.verificationFee': 299 } })
+
+r = await j('GET', '/auth/me', null, T(cust)); const CUSTID = r.b.data?.id || r.b.data?.user?.id
+r = await j('POST', '/app/payments/start', { service: 'ayushman', bookingId: CUSTID }, T(cust))
+ok('the charge can be paid', r.s === 201 && r.b.data?.amount === 299, r.b)
+const FEEPAY = r.b.data.paymentId
+r = await j('POST', `/app/payments/${FEEPAY}/confirm`, { providerPaymentId: 'mock_pay_ayu', signature: 'mock_success' }, T(cust))
+ok('payment confirmed', r.b.data?.status === 'paid' && r.b.data.amount === 299, r.b)
+r = await j('GET', '/app/ayushman', null, T(cust)); ok('the card now shows the charge settled', r.b.data?.fee?.status === 'paid' && r.b.data.fee.paidAt, r.b.data?.fee)
+r = await j('POST', '/app/payments/start', { service: 'ayushman', bookingId: CUSTID }, T(cust)); ok('it cannot be paid twice', r.s === 409 && r.b.code === 'ALREADY_PAID', r.b)
+const stranger = await signIn('9877700099', 'user')
+r = await j('POST', '/app/payments/start', { service: 'ayushman', bookingId: CUSTID }, T(stranger)); ok('nobody can pay somebody else’s charge', r.s === 404, r.b)
+
 // ---- 9. The admission request
 r = await ask({ reason: '' }); ok('a reason is required', r.s === 422 && r.b.fieldErrors?.reason)
 r = await ask({ reason: 'x', patient: { name: 'R' } }); ok('a one-letter name and reason are refused', r.s === 422 && r.b.fieldErrors?.reason && r.b.fieldErrors['patient.name'], r.b.fieldErrors)
@@ -174,6 +198,12 @@ r = await j('POST', `/hospital/requests/${R1.id}/respond`, { decision: 'decline'
 r = await j('POST', `/hospital/requests/${R1.id}/complete`, null, T(hosp)); ok('can’t complete before admitting', r.s === 409)
 r = await j('POST', `/hospital/requests/${R1.id}/admitted`, null, T(hosp)); ok('hospital marks the patient admitted', r.b.data?.status === 'admitted' && r.b.data.admittedAt, r.b)
 r = await j('POST', `/hospital/requests/${R1.id}/complete`, null, T(hosp)); ok('and completed on discharge', r.b.data?.status === 'completed', r.b)
+
+// ---- 9b. "How many people were treated here on the card"
+r = await j('GET', '/app/hospitals', null, T(cust)); L = r.b.data?.find((x) => x.code === code)
+ok('the listing counts the patient admitted on a verified card', L?.ayushmanAdmissions === 1, L?.ayushmanAdmissions)
+r = await j('GET', `/app/hospitals/${L.id}`, null, T(cust))
+ok('the hospital page shows the same count', r.b.data?.ayushmanAdmissions === 1, r.b.data?.ayushmanAdmissions)
 r = await j('POST', `/app/hospital-requests/${R1.id}/cancel`, { reason: 'changed my mind' }, T(cust)); ok('a closed request can’t be cancelled', r.s === 409 && r.b.code === 'NOT_CANCELLABLE')
 
 // ---- 10. Decline, cancel, history
@@ -193,6 +223,12 @@ r = await j('GET', '/app/hospital-requests', null, T(cust)); ok('customer sees a
 
 // ---- 11. Availability switch and the directory-only case
 r = await j('PUT', '/hospital/availability', { accepting: false }, T(hosp)); ok('hospital pauses admissions', r.b.data?.accepting === false)
+r = await j('GET', '/app/hospitals?lat=12.93&lng=77.58', null, T(cust)); const around = r.b.data || []
+ok('with a position only nearby hospitals are listed, each with its distance', around.some((x) => x.code === code) && around.every((x) => x.distanceKm != null && x.distanceKm <= 30), around.map((x) => [x.name, x.distanceKm]))
+r = await j('GET', '/app/hospitals?lat=28.63&lng=77.21', null, T(cust)); ok('from Delhi the Bengaluru hospital is not "nearby"', r.b.data?.length && !r.b.data.some((x) => x.code === code), r.b.data?.map((x) => x.name))
+r = await j('GET', '/app/hospitals?lat=28.63&lng=77.21&search=arogya', null, T(cust)); ok('but a search finds it from anywhere', r.b.data?.some((x) => x.code === code && x.distanceKm > 1000), r.b.data)
+await A('PATCH', '/settings', { values: { 'ops.hospitalRadiusKm': 300 } }); r = await j('GET', '/app/hospitals?lat=12.3&lng=76.6', null, T(cust)); ok('the admin decides how far "nearby" reaches', r.b.data?.some((x) => x.code === code), r.b.data?.length)
+await A('PATCH', '/settings', { values: { 'ops.hospitalRadiusKm': 30 } }); r = await j('GET', '/app/hospitals?lat=12.3&lng=76.6', null, T(cust)); ok('and can narrow it again', !r.b.data?.some((x) => x.code === code))
 r = await j('GET', '/app/hospitals', null, T(cust)); ok('customers see it paused', r.b.data?.find((x) => x.code === code)?.accepting === false)
 r = await ask(); ok('requests refused while paused', r.s === 409 && r.b.code === 'NOT_ACCEPTING', r.b)
 await j('PUT', '/hospital/availability', { accepting: true }, T(hosp))
@@ -206,6 +242,22 @@ const D = r.b.data?.find((x) => x.code === 'hsdirect1')
 ok('customers see it, marked as not registered', D && D.registered === false, D)
 r = await j('POST', `/app/hospitals/${DIRECT.id}/requests`, REQ, T(cust))
 ok('a directory-only hospital can only be called, not requested', r.s === 409 && r.b.code === 'NOT_REGISTERED', r.b)
+// A hospital that does NOT take the card is listed too, plainly marked, so a
+// patient can see that the one next door is no use to them.
+r = await A('POST', '/catalog/hospitals', { code: 'hsnoayush', name: 'Sunrise Private Clinic', state: 'Karnataka', city: 'Bengaluru', area: 'Jayanagar', address: '7 Main Road', phone: '08022223333', beds: 40, specialities: ['General medicine'], emergency24x7: false, bloodBank: false, ayushman: false, active: true, sortOrder: 0 })
+ok('admin adds a hospital that is not empanelled', r.s === 201, r.b)
+const NOAYU = r.b.data
+r = await j('GET', '/app/hospitals', null, T(cust)); const NL = r.b.data || []
+const N = NL.find((x) => x.code === 'hsnoayush')
+ok('a non-empanelled hospital is listed, not hidden', Boolean(N), NL.map((x) => x.code))
+ok('and is marked as not taking the card', N?.ayushman === false, N)
+ok('empanelled hospitals still come first in the list', NL.findIndex((x) => x.ayushman === false) > NL.findIndex((x) => x.ayushman === true), NL.map((x) => `${x.code}:${x.ayushman}`))
+ok('a non-empanelled hospital has no Ayushman admissions', N?.ayushmanAdmissions === 0, N?.ayushmanAdmissions)
+r = await j('POST', `/app/hospitals/${NOAYU.id}/requests`, REQ, T(cust))
+ok('and it cannot be asked for admission on the card', r.s === 409 && r.b.code === 'NOT_EMPANELLED', r.b)
+r = await j('GET', '/app/hospitals?ayushmanOnly=1', null, T(cust))
+ok('the list can still be narrowed to empanelled hospitals only', r.b.data?.every((x) => x.ayushman) && !r.b.data.some((x) => x.code === 'hsnoayush'), r.b.data?.map((x) => x.code))
+
 r = await j('PUT', '/partner/profile', { ...PROFILE, details: { ...PROFILE.details, bedCount: 200 } }, T(hosp))
 ok('raising the sanctioned bed count keeps the panel’s free counts', r.b.data?.partner?.status === 'approved', r.b)
 r = await j('GET', '/hospital/beds', null, T(hosp))

@@ -1,8 +1,8 @@
-import { PermissionsAndroid, Platform } from '@/modules/app-kit/rn';
 import Geolocation from '@/modules/app-kit/native/geolocation';
 import { io, type Socket } from 'socket.io-client';
 import { api, loadSession } from './client';
 import { API_URL } from './config';
+import { alertLocationOff, askPermission } from './location';
 import type { EmergencyRequest, TripRecord } from '../data/sampleData';
 
 /**
@@ -81,6 +81,7 @@ export function toEmergencyRequest(t: ServerTrip): EmergencyRequest {
     estimatedFare: t.fare?.estimate ?? 0,
     driverShare: t.fare?.driverShare,
     commissionPercent: t.fare?.commissionPercent,
+    fareBreakdown: t.fare?.breakdown,
     paymentMethod: t.paymentMethod ?? 'cash',
     serviceType: t.ambulanceTypeName || t.ambulanceType,
     createdAt: Date.parse(t.createdAt) || Date.now(),
@@ -128,6 +129,7 @@ export function toTripRecord(t: ServerTrip): TripRecord {
     serviceType: t.ambulanceTypeName || t.ambulanceType,
     paymentMode: (t.payment?.method ?? (t.paymentCollected ? 'cash' : t.paymentMethod)) === 'cash' ? 'Cash' : 'Online',
     paymentStatus: t.payment?.status === 'paid' ? 'paid' : 'due',
+    commissionPercent: t.fare?.commissionPercent,
     fareBreakdown: t.fare?.breakdown,
   };
 }
@@ -179,14 +181,13 @@ export function setLocationSender(fn: (loc: Loc) => Promise<unknown>) {
   sendOverRest = fn;
 }
 
-async function askLocationPermission() {
-  if (Platform.OS !== 'android') return true;
-  const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION, {
-    title: 'Share your location',
-    message: 'Lifeline 360 needs your location while you are online so the nearest emergency reaches you and patients can see you arrive.',
-    buttonPositive: 'Allow',
-  });
-  return result === PermissionsAndroid.RESULTS.GRANTED;
+/** GPS stopped while online: tell the driver (at most every 2 minutes), or requests quietly stop coming. */
+let lastGpsAlert = 0;
+function onGpsError(err: { code?: number; message?: string }) {
+  console.warn('[gps]', err.message);
+  if (err.code === 3 || Date.now() - lastGpsAlert < 120000) return; // 3 = slow fix, the watch keeps trying
+  lastGpsAlert = Date.now();
+  alertLocationOff(err.code === 1 ? 'blocked' : 'off', 'You are online, but we can’t see where you are. Requests near you won’t reach you until location is on.');
 }
 
 /** The driver's own position, for the trip map (every fix, not throttled). */
@@ -218,11 +219,18 @@ const publishLocation = (pos: any) => {
  */
 export async function startLocation(): Promise<boolean> {
   if (watchId != null) return true;
-  if (!(await askLocationPermission())) return false;
+  const allowed = await askPermission(true, 'to receive requests near you');
+  if (allowed !== 'ok') {
+    lastGpsAlert = Date.now();
+    alertLocationOff(allowed, 'Lifeline 360 needs your location while you are online, so requests near you can reach you.', () => {
+      askPermission(true, 'to receive requests near you');
+    });
+    return false;
+  }
   Geolocation.getCurrentPosition(publishLocation, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   watchId = Geolocation.watchPosition(
     publishLocation,
-    (err) => console.warn('[gps]', err.message),
+    onGpsError,
     { enableHighAccuracy: true, distanceFilter: 20, interval: 5000, fastestInterval: 3000 },
   );
   return true;

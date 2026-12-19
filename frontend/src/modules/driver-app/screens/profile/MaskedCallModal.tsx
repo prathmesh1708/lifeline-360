@@ -1,36 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { View, StyleSheet, Pressable } from '@/modules/app-kit/rn';
 import { useNavigation, useRoute } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
-import { ShieldCheck, PhoneOff, Mic, MicOff, Volume2 } from 'lucide-react';
+import { Phone, PhoneOff, ShieldCheck, X } from 'lucide-react';
 import T from '../../components/T';
 import { Avatar } from '../../components/ui';
 import { colors } from '../../theme';
+import { useBookingCall } from '../../api/calls';
 
 export default function MaskedCallModal() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const insets = useSafeAreaInsets();
-  const { name = 'Patient Attendant', role = 'Family Contact' } = route.params || {};
+  const { name = 'Patient Attendant', role = 'Family Contact', call: target } = route.params || {};
 
-  const [secs, setSecs] = useState(0);
-  const [connected, setConnected] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [speaker, setSpeaker] = useState(false);
-
-  useEffect(() => {
-    const c = setTimeout(() => setConnected(true), 2000);
-    return () => clearTimeout(c);
-  }, []);
-
-  useEffect(() => {
-    if (!connected) return;
-    const t = setInterval(() => setSecs((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, [connected]);
-
-  const mm = String(Math.floor(secs / 60)).padStart(2, '0');
-  const ss = String(secs % 60).padStart(2, '0');
+  const call = useBookingCall(target, name);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 30 }]}>
@@ -52,8 +36,8 @@ export default function MaskedCallModal() {
         <T size={14} color="#AEE3DA">
           {role}
         </T>
-        <T w="semibold" size={16} color={colors.white} style={{ marginTop: 8 }}>
-          {connected ? `${mm}:${ss}` : 'Connecting call…'}
+        <T w="semibold" size={16} color={colors.white} center style={{ marginTop: 8, paddingHorizontal: 32 }} lh={23}>
+          {call.status}
         </T>
       </View>
 
@@ -61,26 +45,19 @@ export default function MaskedCallModal() {
 
       {/* Action buttons */}
       <View style={{ flexDirection: 'row', gap: 28, alignItems: 'center' }}>
-        <CallBtn label={muted ? 'Unmute' : 'Mute'} on={muted} onPress={() => setMuted((m) => !m)}>
-          {muted ? <MicOff size={24} color={colors.tealDeep} /> : <Mic size={24} color={colors.white} />}
-        </CallBtn>
-
-        <Pressable
-          onPress={() => nav.goBack()}
-          accessibilityLabel="End call"
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: 36,
-            backgroundColor: colors.red,
-            alignItems: 'center',
-            justifyContent: 'center',
+        {call.canRetry ? (
+          <CallBtn label="Call again" bg={colors.teal} onPress={call.start}>
+            <Phone size={28} color={colors.white} />
+          </CallBtn>
+        ) : null}
+        <CallBtn
+          label={call.live ? 'End call' : 'Close'}
+          bg={call.live ? colors.red : 'rgba(255,255,255,0.14)'}
+          disabled={call.busy}
+          onPress={async () => {
+            if (!call.live || (await call.end())) nav.goBack();
           }}>
-          <PhoneOff size={28} color={colors.white} />
-        </Pressable>
-
-        <CallBtn label="Speaker" on={speaker} onPress={() => setSpeaker((m) => !m)}>
-          <Volume2 size={24} color={speaker ? colors.tealDeep : colors.white} />
+          {call.live ? <PhoneOff size={28} color={colors.white} /> : <X size={28} color={colors.white} />}
         </CallBtn>
       </View>
     </View>
@@ -90,23 +67,29 @@ export default function MaskedCallModal() {
 function CallBtn({
   children,
   label,
-  on,
+  bg,
+  disabled,
   onPress,
 }: {
   children: React.ReactNode;
   label: string;
-  on: boolean;
+  bg: string;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <View style={{ alignItems: 'center', gap: 6 }}>
       <Pressable
         onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
         style={{
-          width: 58,
-          height: 58,
-          borderRadius: 29,
-          backgroundColor: on ? colors.white : 'rgba(255,255,255,0.14)',
+          width: 72,
+          height: 72,
+          borderRadius: 36,
+          backgroundColor: bg,
+          opacity: disabled ? 0.5 : 1,
           alignItems: 'center',
           justifyContent: 'center',
         }}>

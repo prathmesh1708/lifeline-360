@@ -1098,10 +1098,15 @@ function StackNavigator({
 
   return (
     <div className="ll-stack">
-      {routes.map((r, i) => renderScreen(r, i, false))}
-      {leaving
-        .filter((l) => !routes.some((r) => r.key === l.route.key))
-        .map((l) => renderScreen(l.route, 0, true, l.anim))}
+      {/* One list, not two: React keeps a screen mounted only while its key stays in the same
+          list. In a second list a screen sliding away was mounted afresh, so whatever it does
+          on opening (placing a call, say) ran again on the way out. */}
+      {[
+        ...routes.map((r, i) => renderScreen(r, i, false)),
+        ...leaving
+          .filter((l) => !routes.some((r) => r.key === l.route.key))
+          .map((l) => renderScreen(l.route, 0, true, l.anim)),
+      ]}
     </div>
   )
 }

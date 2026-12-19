@@ -102,20 +102,40 @@ const emitLive = (b) => {
 /* ------------------------------------------------------------ pricing */
 
 /**
- * Fare from the admin's ambulance-type prices: base + per km, kept inside the
- * shown range. `byRoad` = km is real road distance; otherwise it is straight
- * line and gets the usual ×1.3 road factor.
+ * Fare from the admin's ambulance-type prices (Catalogue → Ambulance types):
+ * base + per km, never below the minimum fare nor above the maximum (0 = no
+ * maximum). With no base or per-km price the minimum is a flat fare. `byRoad` =
+ * km is real road distance; otherwise it is straight line and gets the usual
+ * ×1.3 road factor.
+ *
+ * `breakdown` splits the estimate into base + distance. It is worked out here,
+ * from the prices the customer was quoted, so a later price change can't
+ * rewrite the bill of a trip already booked.
  */
 export function estimateFare(type, km, { byRoad = false } = {}) {
   const min = type.fareMin || 0
-  const max = type.fareMax || min
-  let estimate = min
-  if ((type.baseFare || type.perKm) && km != null) estimate = Math.round(type.baseFare + type.perKm * km * (byRoad ? 1 : 1.3))
-  if (max) estimate = Math.min(Math.max(estimate, min), max)
-  return { estimate, min, max }
+  const cap = type.fareMax || 0
+  const baseFare = type.baseFare || 0
+  const perKm = type.perKm || 0
+  let estimate = Math.round(baseFare + perKm * (km ?? 0) * (byRoad ? 1 : 1.3))
+  estimate = Math.max(estimate, min)
+  if (cap) estimate = Math.min(estimate, cap)
+  const base = perKm && km != null ? Math.min(baseFare, estimate) : estimate
+  return { estimate, min, max: cap || Math.max(min, estimate), breakdown: { base, distance: estimate - base } }
 }
 
 /* ------------------------------------------------------------ creating */
+
+/**
+ * The distance a trip is charged for, to 0.1 km: the road route, or the straight
+ * line ×1.3 when maps gave no route. Shown on the bill as it is, so
+ * base + km × rate adds up for the customer.
+ */
+export function billedKm(route) {
+  if (!route) return null
+  const km = (route.distanceMeters / 1000) * (route.source === 'google' ? 1 : 1.3)
+  return Math.round(km * 10) / 10
+}
 
 async function newCode() {
   for (let i = 0; i < 10; i++) {
@@ -149,8 +169,8 @@ export async function createBooking({ customerId, input, source = 'app' }) {
 
   // Road route pickup → hospital (cached from the estimate a moment ago; straight line if maps are off).
   const tripRoute = await computeRoute(pickupLocation, hospital.location)
-  const km = tripRoute ? tripRoute.distanceMeters / 1000 : null
-  const fare = estimateFare(type, km, { byRoad: tripRoute?.source === 'google' })
+  const km = billedKm(tripRoute)
+  const fare = estimateFare(type, km, { byRoad: true })
   // Shown to drivers on the offer; recalculated with their own rule when the trip completes.
   const percent = await commissionPercent('ambulance', null)
   const booking = await AmbulanceBooking.create({
@@ -161,7 +181,7 @@ export async function createBooking({ customerId, input, source = 'app' }) {
     patient: input.patient || {},
     pickup: { address: input.pickup.address, landmark: input.pickup.landmark || '', location: pickupLocation },
     hospital,
-    distanceKm: km == null ? undefined : Math.round(km * 10) / 10,
+    distanceKm: km ?? undefined,
     tripRoute: tripRoute || undefined,
     fare: { ...fare, commissionPercent: percent, driverShare: split(fare.estimate, percent).share },
     paymentMethod: input.paymentMethod === 'online' ? 'online' : 'cash',
@@ -198,8 +218,8 @@ export async function createSosBooking({ customerId, location, address, phone })
   const hospital = (await nearestHospital(pickupLocation)) || { name: '' }
 
   const tripRoute = await computeRoute(pickupLocation, hospital.location)
-  const km = tripRoute ? tripRoute.distanceMeters / 1000 : null
-  const fare = estimateFare(type, km, { byRoad: tripRoute?.source === 'google' })
+  const km = billedKm(tripRoute)
+  const fare = estimateFare(type, km, { byRoad: true })
   const percent = await commissionPercent('ambulance', null)
 
   const booking = await AmbulanceBooking.create({
@@ -211,7 +231,7 @@ export async function createSosBooking({ customerId, location, address, phone })
     patient: { name: customer?.name || '', phone: phone || customer?.phone || '', condition: 'Emergency — details not given' },
     pickup: { address: address || (await addressFor(pickupLocation)), location: pickupLocation || undefined },
     hospital,
-    distanceKm: km == null ? undefined : Math.round(km * 10) / 10,
+    distanceKm: km ?? undefined,
     tripRoute: tripRoute || undefined,
     fare: { ...fare, commissionPercent: percent, driverShare: split(fare.estimate, percent).share },
     paymentMethod: 'cash',
@@ -378,24 +398,39 @@ export async function endBroadcast(bookingId, why = '') {
 
 /* ------------------------------------------------------------ dispatch */
 
-/** Online, approved, free drivers with this ambulance type who haven't been asked yet — nearest first. */
+/**
+ * Ambulances that may stand in for a booked type when none of that type is
+ * out. Only ever a step UP the ladder: an ALS or ICU crew carries everything a
+ * BLS crew does, so they can run a BLS job safely — never the reverse. A type
+ * that is not on this ladder (a mortuary van, a type an admin added) is never
+ * substituted, in either direction.
+ */
+const UPGRADES = { bls: ['als', 'icu'], als: ['icu'] }
+
+/** Online, approved, free drivers for this booking who haven't been asked yet — own type first, then nearest. */
 async function candidates(booking, { radiusKm, anyType = false } = {}) {
   const asked = new Set(booking.offers.map((o) => String(o.driver)))
   const radius = radiusKm || Number(await getSetting('ops.maxDispatchRadiusKm')) || 15
   const pickup = booking.pickup?.location
   const fresh = new Date(Date.now() - STALE_LOCATION_MS)
-  const online = await DriverPresence.find({ online: true, ...(anyType ? {} : { ambulanceType: booking.ambulanceType }), busyWith: null }).lean()
+  // A booking is offered to its own ambulance type first; a better-equipped one
+  // is asked only once that list runs out (`tier` below keeps that order).
+  const upgrades = (await getSetting('ops.ambulanceTypeFallback')) === false ? [] : UPGRADES[booking.ambulanceType] || []
+  const types = [booking.ambulanceType, ...upgrades]
+  const online = await DriverPresence.find({ online: true, ...(anyType ? {} : { ambulanceType: { $in: types } }), busyWith: null }).lean()
   const approved = new Set(
     (await Partner.find({ _id: { $in: online.map((p) => p.partner) }, status: 'approved' }).select('_id').lean()).map((p) => String(p._id))
   )
+  const byTier = (a, b) => a.tier - b.tier
   const list = online
     .filter((p) => approved.has(String(p.partner)) && !asked.has(String(p.user)))
     .map((p) => {
       const hasFix = isPoint(p.location) && p.locationAt > fresh
-      return { presence: p, km: hasFix ? distanceKm(pickup, p.location) : null, etaMin: null }
+      // An emergency takes whoever is closest, whatever they drive, so it ranks on distance alone.
+      return { presence: p, km: hasFix ? distanceKm(pickup, p.location) : null, etaMin: null, tier: anyType || p.ambulanceType === booking.ambulanceType ? 0 : 1 }
     })
     .filter((c) => !isPoint(pickup) || c.km == null || c.km <= radius)
-    .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || new Date(b.presence.locationAt || 0) - new Date(a.presence.locationAt || 0))
+    .sort((a, b) => byTier(a, b) || (a.km ?? Infinity) - (b.km ?? Infinity) || new Date(b.presence.locationAt || 0) - new Date(a.presence.locationAt || 0))
 
   // Straight line can mislead (rivers, flyovers, one-ways): re-rank the nearest few by road ETA.
   const top = list.slice(0, ROAD_RANK_TOP).filter((c) => c.km != null)
@@ -406,7 +441,7 @@ async function candidates(booking, { radiusKm, anyType = false } = {}) {
       c.km = road[i].distanceMeters / 1000
       c.etaMin = Math.max(1, Math.round(road[i].durationSec / 60))
     })
-    top.sort((a, b) => (a.etaMin ?? Infinity) - (b.etaMin ?? Infinity))
+    top.sort((a, b) => byTier(a, b) || (a.etaMin ?? Infinity) - (b.etaMin ?? Infinity))
     return [...top, ...list.filter((c) => !top.includes(c))]
   }
   return list
@@ -605,9 +640,8 @@ export async function advanceTrip(driverId, bookingId, { paymentCollected } = {}
     // Cash bookings: collected unless the driver says the customer couldn't pay (then it's due online).
     // Online bookings: the driver can still record cash if the customer paid that way instead.
     cashCollected = current.payment?.status === 'paid' ? false : current.paymentMethod === 'online' ? paymentCollected === true : paymentCollected !== false
-    const type = await AmbulanceType.findOne({ code: current.ambulanceType }).select('baseFare').lean()
-    const base = Math.min(type?.baseFare || 0, final)
-    update['fare.breakdown'] = { base, distance: final - base }
+    // Split at the booked prices; trips booked before the split was stored then have only a total.
+    if (current.fare?.breakdown?.base == null) update['fare.breakdown'] = { base: final, distance: 0 }
     update.paymentCollected = cashCollected
     if (current.payment?.status !== 'paid') update.payment = { status: 'due' }
   }
@@ -665,7 +699,7 @@ export async function setTripHospital(driverId, bookingId, { hospital: code, hos
   const tripRoute = await computeRoute(booking.pickup?.location, hospital.location)
   booking.hospital = hospital
   booking.tripRoute = tripRoute || undefined
-  booking.distanceKm = tripRoute ? Math.round((tripRoute.distanceMeters / 1000) * 10) / 10 : booking.distanceKm
+  booking.distanceKm = billedKm(tripRoute) ?? booking.distanceKm
   booking.timeline.push({ status: booking.status, by: 'driver', note: `Destination set to ${hospital.name}` })
   await booking.save()
   notifyAll(booking)
@@ -673,7 +707,19 @@ export async function setTripHospital(driverId, bookingId, { hospital: code, hos
   return booking
 }
 
+/**
+ * The customer switches how they will pay. An emergency (SOS) trip is cash
+ * only: it is raised by holding one button, with no booking form and often for
+ * somebody who cannot be asked to complete an online payment, so the fare is
+ * settled with the driver. An ordinary booking can be either.
+ */
 export async function setPaymentMethod(bookingId, customerId, paymentMethod) {
+  if (paymentMethod === 'online') {
+    const sos = await AmbulanceBooking.findOne({ _id: bookingId, customer: customerId }).select('emergency').lean()
+    if (sos?.emergency) {
+      throw new ApiError(409, 'An emergency trip is paid in cash to the driver.', { code: 'EMERGENCY_CASH_ONLY' })
+    }
+  }
   const b = await AmbulanceBooking.findOneAndUpdate(
     { _id: bookingId, customer: customerId, status: { $ne: 'cancelled' }, 'payment.status': { $ne: 'paid' } },
     { paymentMethod },
@@ -807,6 +853,15 @@ const pathOf = (polyline) => {
 }
 const lastRouteAt = new Map()
 const routing = new Set()
+/**
+ * Bookings whose stage moved while a route was still being computed. That
+ * in-flight job writes only if the status it read is still the status on
+ * record, so once the stage changes its result is thrown away — and the old
+ * guard turned the new stage's own request into a no-op, leaving the trip with
+ * the previous leg's route (the patient boards and the map never switches to
+ * the hospital). They are run again as soon as the job in flight is done.
+ */
+const routeAgain = new Set()
 
 /** ETA and distance left to the current target, from the live route (or straight line). */
 function liveEta(b, point) {
@@ -840,7 +895,11 @@ function needsReroute(b, point) {
  */
 export function refreshLiveRoute(bookingId, { force = false } = {}) {
   const id = String(bookingId)
-  if (routing.has(id)) return
+  if (routing.has(id)) {
+    // A forced refresh means the stage (and so the leg) just changed: queue it.
+    if (force) routeAgain.add(id)
+    return
+  }
   if (!force && Date.now() - (lastRouteAt.get(id) || 0) < ROUTE_MIN_GAP_MS) return
   routing.add(id)
   lastRouteAt.set(id, Date.now())
@@ -878,7 +937,10 @@ export function refreshLiveRoute(bookingId, { force = false } = {}) {
     emitLive(updated)
   })()
     .catch((err) => console.error('[dispatch] route failed', err.message))
-    .finally(() => routing.delete(id))
+    .finally(() => {
+      routing.delete(id)
+      if (routeAgain.delete(id)) refreshLiveRoute(id, { force: true })
+    })
 }
 
 /** When a driver comes online, give waiting (searching without an offer) bookings another go. */

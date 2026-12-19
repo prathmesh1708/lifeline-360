@@ -6,6 +6,7 @@ import { useList } from '../../hooks/useList'
 import { useEditor } from '../../hooks/useEditor'
 import { DataTable, SearchBox } from '../../components/common/DataTable'
 import { Alert, Badge, Btn, Card, CheckboxGroup, Field, Modal, PageHeader, Spinner, Switch, Tabs, formatDateTime } from '../../components/common/ui'
+import ChargesCard from './ChargesCard'
 
 const rupees = (n) => (n == null ? '—' : `${n < 0 ? '−' : ''}₹${Math.abs(n).toLocaleString('en-IN')}`)
 const SERVICES = [
@@ -81,13 +82,14 @@ export function PricingPage() {
     <>
       <PageHeader
         title="Pricing & commission"
-        description="What Lifeline 360 keeps from each completed job. Ambulance fares themselves are set per ambulance type in Catalogue."
+        description="What customers are charged, and what Lifeline 360 keeps from each completed job."
         actions={canWrite ? <Btn icon={Plus} onClick={() => { setPartnerSearch(''); ed.openNew() }}>Add rule</Btn> : null}
       />
+      <ChargesCard />
       <div className="mb-4"><Alert tone={notice.tone}>{notice.text}</Alert></div>
       {!rules ? <Spinner /> : (
         <>
-          <h2 className="mb-2 font-semibold text-ink-900">Default per service</h2>
+          <h2 className="mb-2 font-semibold text-ink-900">Commission: default per service</h2>
           <DataTable columns={ruleColumns(false)} rows={defaults} empty="No defaults — every job uses 20%." />
           <h2 className="mt-8 mb-2 font-semibold text-ink-900">Partner overrides</h2>
           <DataTable columns={ruleColumns(true)} rows={overrides} empty="No overrides. Add one to give a partner a different rate." />

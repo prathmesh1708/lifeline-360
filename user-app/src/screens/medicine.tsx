@@ -10,12 +10,12 @@ import { medCategories, medicines, medTint } from '../data/catalog';
 import { useStore } from '../store/AppStore';
 import { rupees } from '../utils/format';
 import { RadioDot } from '../components/ui';
-import { MEDICINE_STEP, clearPrescription, currentPrescription, followDelivery, medicineApi, pickPrescriptionPhoto, type Availability, type MedicineOrder, type RiderPosition, type RxRead } from '../api/medicine';
+import { MEDICINE_STEP, clearPrescription, currentPrescription, followDelivery, medicineApi, pickPrescriptionPhoto, riderPhoto, type Availability, type MedicineOrder, type RiderPosition, type RxRead } from '../api/medicine';
 import { getUserSocket } from '../api/ambulance';
 import { LiveMap } from '../components/LiveMap';
 import { payForBooking } from '../api/payments';
 import { ApiError } from '../api/client';
-import { useCatalogVersion } from '../api/catalog';
+import { deliveryFor, useCatalogVersion } from '../api/catalog';
 
 /* ---------------------------------------------------------- Availability */
 
@@ -361,8 +361,9 @@ export function CartScreen({ navigation }: any) {
   const rx = useRxRead(rxUploaded && !count ? currentPrescription()?.fileId : undefined);
   const rxEstimate = !count && rx?.status === 'done' ? rx.estimate : 0;
   const goods = total + rxEstimate;
-  // Shown as an estimate; the server sets the final delivery fee (Admin → Settings → Medicine).
-  const delivery = goods >= 499 || goods === 0 ? 0 : 30;
+  useCatalogVersion(); // redraw when the admin changes a price or the delivery charge
+  // Shown as an estimate; the server works out the final delivery fee from the same settings.
+  const { fee: delivery, toFree } = deliveryFor(goods);
   const addr = addresses.find((a) => a.id === addressId);
   const near = useAvailability();
   const missing = items.filter((x) => !near.isAvailable(x.m.id));
@@ -493,7 +494,7 @@ export function CartScreen({ navigation }: any) {
           <InfoRow label="Delivery fee" value={delivery ? rupees(delivery) : 'Free'} />
           <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 8 }} />
           <InfoRow label={rxEstimate ? 'Estimated total' : 'To pay'} value={rupees(goods + delivery)} bold />
-          {delivery && !rxEstimate ? <T size={12} color={colors.green} style={{ marginTop: 6 }}>Add {rupees(499 - total)} more for free delivery</T> : null}
+          {toFree && !rxEstimate ? <T size={12} color={colors.green} style={{ marginTop: 6 }}>Add {rupees(toFree)} more for free delivery</T> : null}
           <T size={12} color={colors.muted} style={{ marginTop: 6 }}>The pharmacy may adjust prices or suggest substitutes. You approve any change before it’s packed.</T>
         </Section>
       </ScrollView>
@@ -732,7 +733,16 @@ function LiveOrderTracking({ navigation, route }: any) {
 
         {o.rider && ['ready', 'picked_up'].includes(o.status) ? (
           <Section title="Your delivery partner">
-            <InfoRow label={o.rider.name} value={[o.rider.vehicle ? o.rider.vehicle.charAt(0).toUpperCase() + o.rider.vehicle.slice(1) : '', o.rider.plate].filter(Boolean).join(' · ')} bold />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Avatar source={riderPhoto(o.rider)} name={o.rider.name} size={64} />
+              <View style={{ flex: 1 }}>
+                <T w="bold" size={16}>{o.rider.name}</T>
+                <T size={13} color={colors.ink2} style={{ marginTop: 2 }}>{[o.rider.vehicle ? o.rider.vehicle.charAt(0).toUpperCase() + o.rider.vehicle.slice(1) : '', o.rider.plate].filter(Boolean).join(' · ')}</T>
+              </View>
+            </View>
+            {o.deliveryId ? (
+              <Button title="Call delivery partner" variant="outline" size="md" icon={<Phone size={16} color={colors.teal} />} style={{ marginTop: 10 }} onPress={() => navigation.navigate('Call', { name: o.rider!.name, role: 'Delivery partner', photo: riderPhoto(o.rider), call: { service: 'medicine', bookingId: o.deliveryId } })} />
+            ) : null}
             <View style={{ height: 10 }} />
             <LiveMap height={200} vehicle={riderAt} destination={o.address?.location ?? null} destinationLabel="You" />
             <T size={12} color={colors.muted} style={{ marginTop: 6 }}>
@@ -802,7 +812,7 @@ function LiveOrderTracking({ navigation, route }: any) {
 }
 
 /** Bookings made before Phase 7 (demo data on this phone). */
-function DemoOrderTracking({ navigation, route }: any) {
+function DemoOrderTracking({ route }: any) {
   const { bookings, updateBooking, notify } = useStore();
   const b = bookings.find((x) => x.id === route.params.id);
   const step: number = b?.meta.step ?? 0;
@@ -842,9 +852,7 @@ function DemoOrderTracking({ navigation, route }: any) {
               <Avatar name="Ravi Kumar" size={48} />
               <View style={{ flex: 1 }}>
                 <T w="bold" size={15}>Ravi Kumar</T>
-                <T size={12} color={colors.muted}>Calls use a masked number</T>
               </View>
-              <Button title="Call" size="sm" icon={<Phone size={15} color={colors.white} />} onPress={() => navigation.navigate('Call', { name: 'Ravi Kumar', role: 'Delivery partner' })} />
             </View>
           </Section>
         ) : null}

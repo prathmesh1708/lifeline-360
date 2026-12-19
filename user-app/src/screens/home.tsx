@@ -13,6 +13,9 @@ import { serviceOn } from '../api/catalog';
 import { useStore } from '../store/AppStore';
 import { firstName, greeting, rupees, timeAgo } from '../utils/format';
 import { useCatalogVersion } from '../api/catalog';
+import { mapsApi } from '../api/maps';
+import { useMyLocation } from '../api/location';
+import { LocationNotice } from '../components/LocationNotice';
 
 const { width: W } = Dimensions.get('window');
 
@@ -21,8 +24,28 @@ const { width: W } = Dimensions.get('window');
 export function HomeScreen({ navigation }: any) {
   const catalogVersion = useCatalogVersion();
   const insets = useSafeAreaInsets();
-  const { user, addresses, addressId, bookings, notices } = useStore();
+  const { user, addresses, addressId, bookings, notices, saveAddress, selectAddress } = useStore();
   const address = addresses.find((a) => a.id === addressId) ?? addresses[0];
+  const loc = useMyLocation({ popup: 'So we can show hospitals near you and send an ambulance to the right place.' });
+  // No saved address yet: save where the user is as their current location.
+  const locating = !address && loc.status === 'loading';
+  const here = loc.point;
+  React.useEffect(() => {
+    if (address || !here) return;
+    let live = true;
+    mapsApi
+      .reverseGeocode(here)
+      .catch(() => null)
+      .then((p) => {
+        if (!live || !p) return;
+        const id = `loc-${Date.now()}`;
+        saveAddress({ id, label: 'Current location', line: p.line, area: p.area, city: p.city, pincode: p.pincode, location: here });
+        selectAddress(id);
+      });
+    return () => {
+      live = false;
+    };
+  }, [address, here, saveAddress, selectAddress]);
   const unread = notices.filter((n) => !n.read).length;
   // Refresh the inbox (and its unread dot) whenever Home is shown.
   const syncInbox = useInboxSync();
@@ -34,7 +57,7 @@ export function HomeScreen({ navigation }: any) {
 
   const banners = [
     { key: 'hero', img: images.heroCare, tint: '#CDEBE4', title: 'Care made', accent: 'simple', text: 'Doctors, medicines and lab tests, right at your doorstep.', cta: 'Explore services', go: () => navigation.navigate('FindDoctor', {}) },
-    { key: 'member', img: images.bannerFamily, tint: '#FFF0C7', title: 'One membership,', accent: 'whole family', text: 'Consultation, lab and priority benefits together.', cta: 'View plans', go: () => navigation.navigate('MembershipPlans') },
+    { key: 'member', img: images.bannerFamily, tint: '#FFF0C7', title: 'One membership,', accent: 'whole family', text: 'Consultation and lab benefits together.', cta: 'View plans', go: () => navigation.navigate('MembershipPlans') },
     { key: 'lab', img: images.bannerLab, tint: '#DCEAF8', title: 'Lab tests', accent: 'at home', text: 'Sample pickup from home, digital reports in the app.', cta: 'Book a test', go: () => navigation.navigate('LabHome') },
   ];
   const [slide, setSlide] = useState(0);
@@ -85,10 +108,14 @@ export function HomeScreen({ navigation }: any) {
           <Pressable onPress={() => navigation.navigate('Addresses', { select: true })} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'flex-start' }}>
             <MapPin size={15} color={colors.teal} />
             <T w="semibold" size={13} color={colors.ink2}>
-              {address ? `${address.area}, ${address.city}` : 'Add your address'}
+              {address ? [address.area, address.city].filter(Boolean).join(', ') || address.label : locating ? 'Finding your location…' : 'Add your address'}
             </T>
             <ChevronDown size={14} color={colors.ink2} />
           </Pressable>
+
+          {loc.status !== 'ok' && loc.status !== 'loading' ? (
+            <LocationNotice text="Turn it on so help and services near you can be found." onEnable={loc.enable} style={{ marginTop: 12 }} />
+          ) : null}
 
           {/* Search */}
           <Pressable

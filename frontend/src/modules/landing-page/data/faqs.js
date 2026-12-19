@@ -126,7 +126,7 @@ export const faqCategories = [
       },
       {
         q: 'What benefits come with membership?',
-        a: 'Benefits being planned include consultation benefits, laboratory discounts and priority healthcare services. The final list will be confirmed when membership launches.',
+        a: 'Benefits being planned include consultation benefits and laboratory discounts. The final list will be confirmed when membership launches.',
       },
       {
         q: 'How do I show my membership?',

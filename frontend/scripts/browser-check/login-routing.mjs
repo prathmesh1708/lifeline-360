@@ -106,10 +106,10 @@ const storageKeys = () => b.evaluate('JSON.stringify(Object.keys(localStorage).s
 try {
   /* 1. Bare /driver asks which login, instead of guessing. */
   await b.goto(`${B}/driver`)
-  const chooser = await text()
+  const chooser = await waitFor(/Medicine delivery/i, 'the login chooser')
   ok(
     'bare /driver offers both Driver logins',
-    /Ambulance driver/.test(chooser) && /Medicine delivery/.test(chooser),
+    /Ambulance driver/i.test(chooser) && /Medicine delivery/i.test(chooser),
     chooser.slice(0, 200)
   )
 
@@ -249,7 +249,7 @@ try {
   )
   ok(
     'bare /driver sends the one signed-in login straight through, not to the chooser',
-    !/Which login/i.test(afterMigrate) &&
+    !/Welcome Driver/i.test(afterMigrate) &&
       (await b.evaluate('location.pathname')).startsWith('/driver/ambulance'),
     await b.evaluate('location.pathname')
   )

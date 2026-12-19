@@ -373,7 +373,6 @@ function DemoBloodStatus({ navigation, route }: any) {
           <T w="bold" size={15}>{bank.name}</T>
           <T size={13} color={colors.muted} style={{ marginTop: 2 }}>{bank.area} · {bank.distance} · {bank.open}</T>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <Button title="Call bank" size="md" icon={<Phone size={16} color={colors.white} />} style={{ flex: 1 }} onPress={() => navigation.navigate('Call', { name: bank.name, role: 'Blood bank' })} />
             <Button title="Directions" size="md" variant="outline" style={{ flex: 1 }} onPress={() => Alert.alert('Directions', 'Opens Google Maps once the Maps key is configured.')} />
           </View>
         </Section>

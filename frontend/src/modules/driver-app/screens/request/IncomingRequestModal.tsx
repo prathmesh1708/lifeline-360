@@ -165,7 +165,7 @@ export default function IncomingRequestModal() {
               Your Share
             </T>
             <T w="bold" size={16} color={colors.white}>
-              {rupees(incomingRequest.driverShare ?? Math.round(incomingRequest.estimatedFare * 0.8))}
+              {incomingRequest.driverShare != null ? rupees(incomingRequest.driverShare) : '—'}
             </T>
           </View>
         </Card>

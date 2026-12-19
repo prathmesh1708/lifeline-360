@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { View, ScrollView } from '@/modules/app-kit/rn';
+import { Image, Pressable, View, ScrollView } from '@/modules/app-kit/rn';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { useNavigation, useRoute } from '@/modules/app-kit/navigation';
+import { Camera } from 'lucide-react';
 import { AppBar, Button, Field } from '../../components/ui';
 import RegistrationNote from '../../components/RegistrationNote';
 import T from '../../components/T';
 import { colors } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
-import { partnerApi } from '../../api/partner';
+import { partnerApi, pickDocumentPhoto, type PickedFile } from '../../api/partner';
 import { ApiError } from '../../api/client';
 
 export default function DriverDetailsScreen() {
@@ -28,11 +29,26 @@ export default function DriverDetailsScreen() {
   const [city, setCity] = useState(p?.city || '');
   const [area, setArea] = useState(p?.area || '');
   const [dob, setDob] = useState<string>(p?.details?.dob || '');
+  // Riders: the photo customers will see. Reviewed with the other documents, so it is only asked for while that document type is on.
+  const photoDoc = isRider ? kyc?.documents.find((d) => d.type === 'photo') : undefined;
+  const photoSaved = photoDoc?.state === 'pending' || photoDoc?.state === 'approved';
+  const [photo, setPhoto] = useState<PickedFile | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const choosePhoto = async () => {
+    const picked = await pickDocumentPhoto({ selfie: true });
+    if (!picked) return;
+    setPhoto(picked);
+    setErrors((e) => ({ ...e, file: '' }));
+  };
+
   const handleNext = async () => {
+    if (photoDoc?.required && !photo && !photoSaved) {
+      setErrors({ file: 'Add your photo to continue' });
+      return;
+    }
     setBusy(true);
     setErrors({});
     setMessage('');
@@ -48,6 +64,10 @@ export default function DriverDetailsScreen() {
             : { ...(p?.details || {}), email: email.trim(), experienceYears: Number(exp) || 0 },
         }),
       );
+      if (photo) {
+        applyKyc(await partnerApi.uploadDocument('photo', photo, {}));
+        setPhoto(null);
+      }
       nav.navigate(isRider ? 'RiderVehicle' : 'VehicleDetails');
     } catch (e) {
       const err = e as ApiError;
@@ -70,6 +90,37 @@ export default function DriverDetailsScreen() {
           Enter your legal name as on your driving licence.
         </T>
 
+        {photoDoc ? (
+          <View style={{ alignItems: 'center', marginBottom: 20 }}>
+            <Pressable onPress={choosePhoto} accessibilityRole="button" accessibilityLabel={photo || photoSaved ? 'Change your photo' : 'Add your photo'}>
+              <View
+                style={{
+                  width: 112,
+                  height: 112,
+                  borderRadius: 56,
+                  overflow: 'hidden',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.tealSoft,
+                  borderWidth: 1.5,
+                  borderColor: errors.file ? colors.red : colors.teal,
+                }}>
+                {photo ? <Image source={{ uri: photo.uri }} style={{ width: 112, height: 112 }} resizeMode="cover" /> : <Camera size={32} color={colors.teal} />}
+              </View>
+            </Pressable>
+            <T w="bold" size={14} color={colors.teal} style={{ marginTop: 8 }}>
+              {photo ? 'Tap to change' : photoSaved ? 'Photo added · tap to change' : 'Add your photo'}
+            </T>
+            <T size={12} color={colors.muted} center style={{ marginTop: 2 }}>
+              Customers see this while you bring their order.
+            </T>
+            {errors.file || (photoDoc.state === 'rejected' && !photo) ? (
+              <T size={12} color={colors.redText} center style={{ marginTop: 4 }}>
+                {errors.file || `Please add a new photo: ${photoDoc.document?.rejectionReason || 'the last one was not accepted'}`}
+              </T>
+            ) : null}
+          </View>
+        ) : null}
         <Field label="Full Legal Name" value={name} onChangeText={setName} error={errors.displayName} autoCapitalize="words" />
         <Field label="Email Address (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" error={errors['details.email']} />
         {isRider ? (

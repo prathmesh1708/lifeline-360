@@ -64,7 +64,8 @@ r = await j('GET', '/me/notifications', null, T(bank)); ok('bank notified of app
 
 // ---- 5. Panel: profile listing, stock, availability
 r = await j('GET', '/public/catalog/blood-banks'); let L = r.b.data?.find((x) => x.id === code)
-ok('bank listed to customers, taking requests, no stock yet', L && L.accepting === true && L.stock['O+'] === 0 && L.phone === '08041234567' && L.hours === 'Open 24 hours', L)
+// Customers get which groups the bank holds, never the unit counts.
+ok('bank listed to customers, taking requests, no stock yet', L && L.accepting === true && L.stock === undefined && (L.groups || []).length === 0 && L.phone === '08041234567' && L.hours === 'Open 24 hours', L)
 r = await A('GET', '/catalog/blood-banks?limit=200'); let AL = r.b.data?.find((x) => x.code === code)
 ok('admin listing shows the login number apart from the contact phone', AL?.loginPhone === '+919866600001' && AL.phone === '08041234567', AL || r.b)
 r = await A('GET', `/catalog/blood-banks/${AL?.id}`); ok('admin listing detail has the login number too', r.b.data?.loginPhone === '+919866600001', r.b)
@@ -83,7 +84,9 @@ r = await j('POST', '/auth/otp/verify', { phone: '8041234567', app: 'bloodbank',
 ok('contact number points to the real login', r.s === 409 && r.b.code === 'CONTACT_NUMBER_NOT_LOGIN' && /ending in 0001/.test(r.b.message), r.b)
 const cust = await signIn('9866600002', 'user')
 r = await j('GET', '/public/catalog/blood-banks'); L = r.b.data?.find((x) => x.id === code)
-ok('step 1–3: customer sees live O+ availability at the bank', L?.stock['O+'] >= 2 && L.accepting)
+ok('step 1–3: customer sees live O+ availability at the bank', L?.groups?.includes('O+') && L.accepting, L?.groups)
+r = await j('GET', '/public/catalog/blood-banks?group=O%2B&units=2'); const CS = r.b.data?.find((x) => x.id === code)
+ok('and the server answers the request without naming a number', CS?.canSupply === true && CS.stock === undefined, CS)
 const raise = (extra = {}) => j('POST', '/app/blood/requests', { bank: code, group: 'O+', component: 'Platelets', units: 2, urgency: 'Critical', patient: 'Ravi Kumar', hospital: 'St. John’s Hospital', hasPrescription: true, contactPhone: '9866600002', ...extra }, T(cust))
 r = await raise(); const R1 = r.b.data
 ok('step 4: request raised to the registered bank', r.s === 201 && R1.status === 'pending' && R1.bank.code === code, r.b)
@@ -135,6 +138,7 @@ r = await A('POST', `/partners/${P.id}/review`, { decision: 'suspend', reason: '
 r = await j('GET', '/public/catalog/blood-banks'); ok('suspended bank hidden from customers', !r.b.data?.some((x) => x.id === code))
 r = await j('GET', '/bloodbank/overview', null, T(bank)); ok('suspended bank locked out of the panel', r.s === 403)
 await A('POST', `/partners/${P.id}/review`, { decision: 'reinstate' })
-r = await j('GET', '/public/catalog/blood-banks'); ok('reinstated bank listed again, stock kept', r.b.data?.find((x) => x.id === code)?.stock?.['O+'] === 8)
+r = await j('GET', '/public/catalog/blood-banks'); ok('reinstated bank listed again, stock kept', r.b.data?.find((x) => x.id === code)?.groups?.includes('O+'), r.b.data?.find((x) => x.id === code)?.groups)
+r = await j('GET', '/bloodbank/stock', null, T(bank)); ok('and its own panel still shows the units', r.b.data?.stock?.['O+'] === 8, r.b.data?.stock)
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0)

@@ -54,7 +54,8 @@ export async function bootstrap(req, res) {
   if (app === 'web' || app === 'user') {
     for (const { key } of SERVICE_KEYS) services[key] = settings[`service.${key}.enabled`] !== false
   }
-  cacheFor(res)
+  // Carries charges the apps show (delivery fee, discounts): re-check each time instead of a minute-old copy.
+  res.set('Cache-Control', 'no-cache')
   res.json({ success: true, data: { app, settings, services, banners: banners.map(bannerOut), serverTime: new Date().toISOString() } })
 }
 

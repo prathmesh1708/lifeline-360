@@ -80,7 +80,7 @@ export default function TripDetailScreen() {
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
             <T size={13} color={colors.muted}>
-              Platform Commission (20%)
+              Platform Commission{trip.commissionPercent != null ? ` (${trip.commissionPercent}%)` : ''}
             </T>
             <T size={13} color={colors.red}>
               − {rupees(trip.fare - trip.driverShare)}

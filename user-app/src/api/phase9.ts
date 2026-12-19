@@ -34,6 +34,7 @@ export type LabBooking = {
   payment: Payment;
   cancelReason?: string;
   timeline: Step[];
+  createdAt?: string;
 };
 
 export const labApi = {
@@ -41,6 +42,7 @@ export const labApi = {
   price: (items: string[]) => api<{ data: { totals: LabTotals } }>('POST', '/app/lab/price', { items }).then((r) => r.data.totals),
   create: (body: { items: string[]; slotDate: string; slot: string; patient: Patient; address: Address; paymentMethod: 'online' | 'cash' }) =>
     api<{ data: LabBooking }>('POST', '/app/lab/bookings', body).then((r) => r.data),
+  list: () => api<{ data: LabBooking[] }>('GET', '/app/lab/bookings').then((r) => r.data),
   get: (id: string) => api<{ data: LabBooking }>('GET', `/app/lab/bookings/${id}`).then((r) => r.data),
   cancel: (id: string, reason = '') => api<{ data: LabBooking }>('POST', `/app/lab/bookings/${id}/cancel`, { reason }).then((r) => r.data),
   reportLink: (id: string) => api<{ data: { url: string } }>('GET', `/app/lab/bookings/${id}/report-link`).then((r) => r.data.url),
@@ -82,6 +84,7 @@ export type Appointment = {
   videoUrl?: string;
   videoOpensAt?: string;
   doctorNotes: string;
+  createdAt?: string;
   cancelReason?: string;
 };
 
@@ -89,6 +92,7 @@ export const doctorApi = {
   slots: (code: string, date: string) => api<{ data: DoctorSlots }>('GET', `/app/doctors/${code}/slots?date=${date}`).then((r) => r.data),
   book: (body: { doctor: string; mode: 'clinic' | 'video'; date: string; time: string; patient: Patient & { symptoms?: string }; paymentMethod: 'online' | 'cash' }) =>
     api<{ data: Appointment }>('POST', '/app/doctor/appointments', body).then((r) => r.data),
+  list: () => api<{ data: Appointment[] }>('GET', '/app/doctor/appointments').then((r) => r.data),
   get: (id: string) => api<{ data: Appointment }>('GET', `/app/doctor/appointments/${id}`).then((r) => r.data),
   cancel: (id: string, reason = '') => api<{ data: Appointment }>('POST', `/app/doctor/appointments/${id}/cancel`, { reason }).then((r) => r.data),
 };
@@ -115,15 +119,19 @@ export type BloodRequest = {
   reservedUntil?: string;
   bankNote: string;
   cancelReason?: string;
+  createdAt?: string;
 };
 
 export const bloodApi = {
   create: (body: { bank: string; group: string; component: string; units: number; urgency: string; patient: string; hospital: string; hasPrescription: boolean; contactPhone: string }) =>
     api<{ data: BloodRequest }>('POST', '/app/blood/requests', body).then((r) => r.data),
+  list: () => api<{ data: BloodRequest[] }>('GET', '/app/blood/requests').then((r) => r.data),
   get: (id: string) => api<{ data: BloodRequest }>('GET', `/app/blood/requests/${id}`).then((r) => r.data),
   collected: (id: string) => api<{ data: BloodRequest }>('POST', `/app/blood/requests/${id}/collected`).then((r) => r.data),
   cancel: (id: string, reason = '') => api<{ data: BloodRequest }>('POST', `/app/blood/requests/${id}/cancel`, { reason }).then((r) => r.data),
 };
+
+export const APPT_BADGE: Record<Appointment['status'], string> = { booked: 'Confirmed', completed: 'Completed', no_show: 'Missed', cancelled: 'Cancelled' };
 
 export const BLOOD_BADGE: Record<BloodRequest['status'], string> = { pending: 'Pending', accepted: 'Accepted', declined: 'Declined', collected: 'Completed', cancelled: 'Cancelled' };
 

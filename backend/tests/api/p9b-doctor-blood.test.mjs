@@ -55,6 +55,29 @@ r = await j('POST', '/app/blood/requests', { bank: 'b1', group: 'A+', component:
 await A('POST', `/bookings/blood/${B3.id}/respond`, { decision: 'accept' })
 r = await j('POST', `/app/blood/requests/${B3.id}/cancel`, { reason: 'Arranged elsewhere' }, T(cust)); ok('cancel after reservation', r.b.data?.status === 'cancelled')
 r = await A('GET', '/catalog/blood-banks?search=Rotary'); ok('reserved units returned to stock', r.b.data?.[0]?.stock?.['A+'] === 24, r.b.data?.[0]?.stock)
+// ---- a customer is never sent the unit counts, only the answer
+r = await j('GET', '/public/catalog/blood-banks')
+let PB = r.b.data?.find((x) => x.id === 'b1')
+ok('the customer listing carries no unit counts at all', PB && PB.stock === undefined, Object.keys(PB || {}).join(','))
+ok('it says which groups the bank holds, without numbers', Array.isArray(PB?.groups) && PB.groups.includes('O+'), PB?.groups)
+ok('a group the bank has none of is simply absent', !PB?.groups?.includes('AB-'), PB?.groups)
+r = await j('GET', '/public/catalog/blood-banks?group=O%2B&units=2')
+PB = r.b.data?.find((x) => x.id === 'b1')
+ok('the server answers whether the request can be met', PB?.canSupply === true && PB.hasGroup === true, PB)
+ok('and still sends no counts when asked about a group', PB?.stock === undefined, Object.keys(PB || {}).join(','))
+r = await j('GET', '/public/catalog/blood-banks?group=AB-&units=1')
+PB = r.b.data?.find((x) => x.id === 'b1')
+ok('a group it does not hold comes back as unavailable', PB?.canSupply === false && PB.hasGroup === false, PB)
+r = await j('GET', '/public/catalog/blood-banks?group=O%2B&units=9999')
+PB = r.b.data?.find((x) => x.id === 'b1')
+ok('too many units asked for is refused without revealing how many there are', PB?.canSupply === false && PB.hasGroup === true, PB)
+r = await A('GET', '/catalog/blood-banks?search=Rotary')
+ok('the admin panel still sees the real counts', typeof r.b.data?.[0]?.stock?.['O+'] === 'number', r.b.data?.[0]?.stock)
+
+// ---- blood stays free: no payment is ever raised for a request
+r = await j('POST', '/app/payments/start', { service: 'blood', bookingId: B1.id }, T(cust))
+ok('blood is a free service — it cannot be charged for', r.s === 422, r.b)
+
 r = await j('GET', `/app/blood/requests/${B1.id}`, null, T(other)); ok('others can’t see a request', r.s === 404)
 r = await A('GET', '/dashboard'); const dd = r.b.data?.stats ?? r.b.data
 ok('dashboard counts lab / doctor / blood', ['labActive', 'doctorUpcoming', 'bloodOpen'].every((k) => typeof dd?.[k] === 'number'), dd)

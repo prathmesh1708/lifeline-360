@@ -94,7 +94,7 @@ export default function ActiveTripScreen() {
   };
 
   const handleCall = () => {
-    nav.navigate('MaskedCall', { name: req.patientName, role: 'Patient Attendant' });
+    nav.navigate('MaskedCall', { name: req.patientName, role: 'Patient Attendant', call: { service: 'ambulance', bookingId: req.id } });
   };
 
   return (

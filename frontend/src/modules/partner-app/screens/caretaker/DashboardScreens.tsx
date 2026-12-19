@@ -9,14 +9,14 @@
  * when the mobile Today or Earnings screen changes, port the change here by hand.
  */
 import React from 'react';
-import { Alert, Pressable, ScrollView, Switch, View } from '@/modules/app-kit/rn';
+import { Pressable, ScrollView, Switch, View } from '@/modules/app-kit/rn';
 import { useNavigation } from '@/modules/app-kit/navigation';
 import { CalendarClock, CalendarDays, CalendarOff, ChartColumn, ChevronRight, Clock3, HeartPulse, Inbox, Landmark, MapPin, Star, Tags, Wallet } from 'lucide-react';
 import { Avatar, Button, T, colors, greeting, rupees } from '../../ui';
 import { formatDay, formatTime, isoDate } from '../../ui/utils/format';
-import { earningsSummary, useNow, usePartnerStore } from '../../store/PartnerStore';
+import { bankLabel, earningsSummary, useNow, usePartnerStore } from '../../store/PartnerStore';
 import { Booking } from '../../store/types';
-import { COMMISSION } from '../../data/seed';
+import { SettlementNote, settlementOf } from '../../components/settlement';
 import { mmss } from '../vendor/OrderScreens';
 import { BookingCard } from './BookingScreens';
 import { DashHeader, EmptyBookings, InfoChip, NavCard, StatStrip, StatusDot, TxnRow, WeeklyBars } from './DashboardParts';
@@ -212,7 +212,7 @@ export function CaretakerHomeScreen() {
 
         <View style={{ gap: 12 }}>
           <NavCard title="Availability" sub="Weekly slots and leave days" Icon={CalendarDays} tint={TINT.purple} onPress={() => nav.navigate('Availability')} />
-          <NavCard title="Services & rates" sub="What you offer and what you charge" Icon={Tags} tint={TINT.purple} onPress={() => nav.navigate('ServicesRates')} />
+          <NavCard title="Services & rates" sub="What you offer and what it pays" Icon={Tags} tint={TINT.purple} onPress={() => nav.navigate('ServicesRates')} />
           <NavCard title="Ratings & reviews" sub={`${reviews.length} reviews from families`} Icon={Star} tint={TINT.amber} onPress={() => nav.navigate('Ratings')} />
         </View>
       </ScrollView>
@@ -225,20 +225,19 @@ export function CaretakerHomeScreen() {
 export function CaretakerEarningsScreen() {
   const nav = useNavigation<any>();
   const now = useNow(30000);
-  const { session, ledger, vendorProfile, caretakerProfile, dispatch } = usePartnerStore();
+  const { session, ledger, balance, pendingPayouts, commissionPercent, vendorProfile, caretakerProfile } = usePartnerStore();
   const role = session.role ?? 'vendor';
   const list = ledger[role];
   const s = earningsSummary(list, now);
   const bank = role === 'vendor' ? vendorProfile.bank : caretakerProfile.bank;
   const recent = [...list].sort((a, b) => b.at - a.at).slice(0, 6);
-  const feePct = Math.round(COMMISSION[role] * 1000) / 10;
 
   return (
     <View style={PAGE}>
       <DashHeader
         title="Earnings"
-        subtitle="Settled every Monday to"
-        meta={<InfoChip icon={<Landmark size={13} color={P.purple} />} text={`${bank.bank} ••${bank.last4}`} />}
+        subtitle="Paid out to"
+        meta={<InfoChip icon={<Landmark size={13} color={P.purple} />} text={bankLabel(bank)} />}
       />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24, gap: 14 }} showsVerticalScrollIndicator={false}>
@@ -264,7 +263,7 @@ export function CaretakerEarningsScreen() {
           items={[
             { label: 'Today', value: rupees(s.todayNet), sub: `${s.todayJobs} ${role === 'vendor' ? 'orders' : 'bookings'}` },
             { label: role === 'vendor' ? 'Week sales' : 'Families paid', value: rupees(s.weekGross), sub: 'last 7 days' },
-            { label: `Fee (${feePct}%)`, value: rupees(s.weekCommission), sub: 'last 7 days' },
+            { label: commissionPercent == null ? 'Fee' : `Fee (${commissionPercent}%)`, value: rupees(s.weekCommission), sub: 'last 7 days' },
           ]}
         />
 
@@ -274,24 +273,13 @@ export function CaretakerEarningsScreen() {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <T w="semibold" size={12.5} color={P.muted}>
-              Balance to be settled
+              {settlementOf(balance).label}
             </T>
             <T w="extrabold" size={22} color={P.text} numberOfLines={1} style={{ marginTop: 2 }}>
-              {rupees(Math.max(0, s.balance))}
+              {settlementOf(balance).amount}
             </T>
+            <SettlementNote balance={balance} pending={pendingPayouts} bank={bank} />
           </View>
-          <Button
-            title="Withdraw"
-            size="md"
-            disabled={s.balance <= 0}
-            onPress={() =>
-              Alert.alert('Withdraw now?', `${rupees(s.balance)} will be sent to ${bank.bank} ••${bank.last4}. Early withdrawals are free twice a month.`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Withdraw', onPress: () => dispatch({ type: 'REQUEST_PAYOUT', now: Date.now() }) },
-              ])
-            }
-            style={{ borderRadius: 14, paddingHorizontal: 18, boxShadow: s.balance > 0 ? '0px 6px 14px rgba(18, 128, 120, 0.25)' : 'none' }}
-          />
         </View>
 
         <View style={[CARD, { paddingHorizontal: 16, paddingTop: 14, paddingBottom: recent.length ? 2 : 16 }]}>

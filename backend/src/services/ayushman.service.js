@@ -2,6 +2,7 @@ import { CustomerDocument, KycDocType, PrivateFile } from '../models/partners/in
 import { CustomerAccount } from '../models/auth/accounts.js'
 import { isExpired, numberLabelInSentence, photoOptional, storePrivateFile } from './partner.service.js'
 import { notify } from './notify.service.js'
+import { getSetting } from './settings.service.js'
 import { ApiError } from '../utils/ApiError.js'
 
 /**
@@ -22,6 +23,51 @@ import { ApiError } from '../utils/ApiError.js'
  */
 
 export const AYUSHMAN_TYPE = 'ayushman_card'
+
+/** The charge an admin has set for verifying a card, in rupees. 0 switches it off. */
+export const verificationFee = async () => Math.max(0, Number(await getSetting('ayushman.verificationFee')) || 0)
+
+/**
+ * Raises the verification charge the moment a card is approved, and only then.
+ * The amount is frozen at approval, so changing the fee in the admin panel
+ * later never rewrites a bill that has already gone out. Re-approving a card
+ * that is already settled leaves it alone.
+ */
+async function raiseFeeOnVerify(userId) {
+  const account = await CustomerAccount.findById(userId).select('ayushman').lean()
+  if (account?.ayushman?.fee?.status === 'paid' || account?.ayushman?.fee?.status === 'due') return
+  const amount = await verificationFee()
+  if (!amount) return
+  await CustomerAccount.updateOne({ _id: userId }, { $set: { 'ayushman.fee': { status: 'due', amount, dueAt: new Date() } } })
+}
+
+/**
+ * The charge as the customer sees it. `required` is false when an admin has set
+ * the fee to 0, so the apps can hide the whole thing.
+ */
+export async function feeState(userId) {
+  const account = await CustomerAccount.findById(userId).select('ayushman').lean()
+  const fee = account?.ayushman?.fee || {}
+  const configured = await verificationFee()
+  return {
+    required: configured > 0,
+    status: fee.status || 'none',
+    // A charge already raised keeps its own amount; otherwise show today's.
+    amount: fee.status === 'due' || fee.status === 'paid' ? fee.amount || 0 : configured,
+    dueAt: fee.dueAt || null,
+    paidAt: fee.paidAt || null,
+  }
+}
+
+/**
+ * The card is approved *and* its charge settled. This is what gates an
+ * admission request: without it the charge could never be collected.
+ */
+export async function isUsable(userId) {
+  const account = await CustomerAccount.findById(userId).select('ayushman').lean()
+  if (account?.ayushman?.status !== 'verified') return false
+  return (account.ayushman.fee?.status || 'none') !== 'due'
+}
 
 /** Whether a document type decides the Ayushman card status. */
 const isCardType = (code) => code === AYUSHMAN_TYPE || String(code).startsWith('ayushman')
@@ -108,10 +154,13 @@ export async function cardState(user) {
   const account = await CustomerAccount.findById(user._id).select('ayushman').lean()
   return {
     status,
+    /** The customer's own id — what the verification charge is paid against. */
+    customerId: String(user._id),
     number: account?.ayushman?.number || '',
     holderName: account?.ayushman?.holderName || '',
     verifiedAt: account?.ayushman?.verifiedAt || null,
     rejectionReason: account?.ayushman?.rejectionReason || '',
+    fee: await feeState(user._id),
     documents: checklist,
   }
 }
@@ -176,6 +225,7 @@ export async function reviewDocument(adminId, documentId, decision, reason = '')
   await doc.save()
   const { status } = await refreshStatus(doc.user)
   if (decision === 'approve' && status === 'verified') {
+    await raiseFeeOnVerify(doc.user)
     notify('ayushman.verified', doc.user, {}, { dedupeKey: `ayushman.verified:${doc._id}:${doc.reviewedAt.getTime()}` })
   }
   if (decision === 'reject') {

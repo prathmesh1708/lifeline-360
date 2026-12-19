@@ -53,6 +53,25 @@ const replace = <T>(target: T[], next: T[]) => {
 };
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
+/**
+ * Ambulance price before the trip distance is known, from the admin's prices:
+ * "₹1,200 – 1,500" with a maximum, "From ₹500 + ₹20/km" without one.
+ */
+export function fareText(x: { fareMin?: number; fareMax?: number; baseFare?: number; perKm?: number }): string {
+  const from = Math.max(x.fareMin || 0, x.baseFare || 0);
+  if (x.fareMax && x.fareMax > from) return `${rupees(from)} – ${x.fareMax.toLocaleString('en-IN')}`;
+  if (x.perKm && !x.fareMax) return from ? `From ${rupees(from)} + ${rupees(x.perKm)}/km` : `${rupees(x.perKm)}/km`;
+  return rupees(from);
+}
+
+/** The admin's delivery charge for this many rupees of medicines, and how much more makes delivery free. */
+export function deliveryFor(goods: number): { fee: number; toFree: number } {
+  const fee = Number(appConfig.settings['medicine.deliveryFee'] ?? 0) || 0;
+  const freeAbove = Number(appConfig.settings['medicine.freeDeliveryAbove'] ?? 0) || 0; // 0 = never free
+  if (!goods || !fee || (freeAbove && goods >= freeAbove)) return { fee: 0, toFree: 0 };
+  return { fee, toFree: freeAbove ? freeAbove - goods : 0 };
+}
+
 // The built-in lists, kept so local photos, distances and ETAs can be reused for known ids.
 const BUILT_IN = {
   doctors: new Map(C.doctors.map(d => [d.id, d])),
@@ -158,9 +177,7 @@ function apply(s: Snapshot) {
       short: x.short,
       note: x.note,
       eta: BUILT_IN.ambulanceTypes.get(x.id)?.eta ?? '—',
-      fare: x.fareMax
-        ? `${rupees(x.fareMin)} – ${x.fareMax.toLocaleString('en-IN')}`
-        : rupees(x.fareMin),
+      fare: fareText(x),
     })),
   );
   replace(
@@ -183,10 +200,9 @@ function apply(s: Snapshot) {
       area: x.area || x.city,
       distance: BUILT_IN.bloodBanks.get(x.id)?.distance ?? x.city,
       open: x.hours,
-      stock: {
-        ...Object.fromEntries(C.bloodGroups.map(g => [g, 0])),
-        ...x.stock,
-      } as Record<string, number>,
+      // Which groups the bank holds, never how many units: the server stops
+      // sending the counts at all (see public/catalog.controller.js).
+      groups: (x.groups || []) as string[],
     })),
   );
   replace(
@@ -196,6 +212,7 @@ function apply(s: Snapshot) {
       name: x.name,
       note: x.description,
       price: x.price,
+      familyMembers: x.familyMembers ?? 1,
       featured: x.featured,
     })),
   );
@@ -299,23 +316,29 @@ export function catalogReady(timeoutMs = 4000): Promise<void> {
 
 /** Re-fetch the catalogue when the app returns to the foreground, so admin edits show up without a restart. */
 let lastRefresh = Date.now();
-export function refreshCatalog(minGapMs = 60_000) {
+export function refreshCatalog(minGapMs = 10_000) {
   if (loading || Date.now() - lastRefresh < minGapMs) return;
   lastRefresh = Date.now();
   runLoad();
 }
 AppState?.addEventListener?.('change', (state) => {
-  if (state === 'active') refreshCatalog(60_000);
+  if (state === 'active') refreshCatalog();
 });
 
-/** Re-fetches on mount and returns a number that changes whenever the catalogue does. */
+/**
+ * Re-fetches on mount and every 30 s while the screen is open, so a price the
+ * admin changes reaches it. Returns a number that changes whenever the
+ * catalogue or the settings do.
+ */
 export function useCatalogVersion(): number {
   const [v, setV] = useState(catalogVersion);
   useEffect(() => {
     const fn = () => setV(catalogVersion);
     listeners.add(fn);
     refreshCatalog();
+    const timer = setInterval(() => refreshCatalog(), 30_000);
     return () => {
+      clearInterval(timer);
       listeners.delete(fn);
     };
   }, []);

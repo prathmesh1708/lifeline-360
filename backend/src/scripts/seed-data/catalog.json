@@ -1702,13 +1702,6 @@
    "text": "On tests and health packages",
    "sortOrder": 20,
    "icon": "flask"
-  },
-  {
-   "code": "priority",
-   "title": "Priority healthcare",
-   "text": "Faster handling across services",
-   "sortOrder": 30,
-   "icon": "zap"
   }
  ],
  "labs": [

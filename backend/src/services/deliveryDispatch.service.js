@@ -7,6 +7,7 @@ import { getSetting } from './settings.service.js'
 import { distanceKm, etaMinutes, isPoint } from './geo.js'
 import { emitToDelivery, emitToOps, emitToUser } from '../sockets/index.js'
 import { notify as push } from './notify.service.js'
+import { approvedRiderPhoto } from './partner.service.js'
 import { ApiError } from '../utils/ApiError.js'
 
 /**
@@ -343,6 +344,8 @@ export async function acceptDelivery(riderId, deliveryId) {
       { code: 'NOT_APPROVED' }
     )
 
+  const photo = await approvedRiderPhoto(partner._id)
+
   // This rider's own rate, in case an admin gave them one.
   const { commissionPercent } = await import('./ledger.service.js')
   const riderPercent = await commissionPercent('medicine_delivery', riderId)
@@ -362,6 +365,7 @@ export async function acceptDelivery(riderId, deliveryId) {
         name: partner.displayName || rider?.name || 'Your rider',
         vehicle: partner.details?.vehicle?.kind || '',
         plate: partner.details?.vehicle?.plate || '',
+        ...(photo ? { photo } : {}),
       },
       'times.assignedAt': new Date(),
       $unset: { offer: 1 },

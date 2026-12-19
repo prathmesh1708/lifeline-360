@@ -267,12 +267,22 @@ export default function ActiveDeliveryScreen() {
               </View>
             </View>
 
-            <Button
-              title="Navigate to Customer"
-              variant="soft"
-              icon={<Navigation size={16} color={R.teal} />}
-              onPress={() => navigateTo(home, job.drop?.line || '')}
-            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button
+                title="Navigate"
+                variant="soft"
+                icon={<Navigation size={16} color={R.teal} />}
+                onPress={() => navigateTo(home, job.drop?.line || '')}
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="Call Customer"
+                variant="soft"
+                icon={<Phone size={16} color={R.teal} />}
+                onPress={() => nav.navigate('MaskedCall', { name: 'Customer', role: job.orderCode || job.code, call: { service: 'medicine', bookingId: job.id } })}
+                style={{ flex: 1 }}
+              />
+            </View>
 
             <View
               style={{

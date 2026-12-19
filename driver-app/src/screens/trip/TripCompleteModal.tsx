@@ -6,7 +6,7 @@ import { CheckCircle2, Star, DollarSign } from 'lucide-react-native';
 import { AppBar, Button, Card } from '../../components/ui';
 import T from '../../components/T';
 import { colors, radius } from '../../theme';
-import { driverShareOf, fareBreakdown, useDriverStore } from '../../store/DriverStore';
+import { fareBreakdown, useDriverStore } from '../../store/DriverStore';
 import { rupees } from '../../utils/format';
 
 export default function TripCompleteModal() {
@@ -28,8 +28,8 @@ export default function TripCompleteModal() {
   if (!req) return null;
 
   const totalFare = req.estimatedFare;
-  const driverShare = req.driverShare ?? driverShareOf(totalFare);
-  const parts = fareBreakdown(totalFare);
+  const driverShare = req.driverShare ?? totalFare;
+  const parts = fareBreakdown(totalFare, req.fareBreakdown);
   const sharePercent = req.commissionPercent != null ? 100 - req.commissionPercent : Math.round((driverShare / Math.max(1, totalFare)) * 100);
   const choose = (cash: boolean) => {
     setTouched(true);
@@ -86,7 +86,7 @@ export default function TripCompleteModal() {
               Transit Distance ({req.hospitalDistanceKm} km)
             </T>
             <T size={13} color={colors.ink}>
-              {rupees(parts.distance)}
+              {parts.distance ? rupees(parts.distance) : 'Included'}
             </T>
           </View>
           <View style={{ height: 1, backgroundColor: colors.lineStrong, marginVertical: 8 }} />

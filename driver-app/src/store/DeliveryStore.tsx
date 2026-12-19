@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { deliveryApi, type DeliveryJob, type DeliveryOffer } from '../api/delivery';
+import { deliveryApi, type DeliveryJob, type DeliveryOffer, type RiderNotice } from '../api/delivery';
 import { connectLive, disconnectLive, driverApi, setLocationSender, startLocation, stopLocation } from '../api/dispatch';
 import { ApiError } from '../api/client';
 
@@ -17,6 +17,8 @@ type DeliveryStoreValue = {
   offer: DeliveryOffer | null;
   job: DeliveryJob | null;
   history: DeliveryJob[];
+  notifications: RiderNotice[];
+  unreadCount: number;
   busy: boolean;
   sync: () => Promise<void>;
   toggleOnline: () => Promise<void>;
@@ -26,6 +28,8 @@ type DeliveryStoreValue = {
   /** Throws ApiError (fieldErrors.otp) when the code is wrong. */
   deliver: (otp: string, cashCollected: boolean) => Promise<void>;
   loadHistory: () => Promise<void>;
+  loadNotifications: () => Promise<void>;
+  markNotificationsRead: (ids?: string[]) => Promise<void>;
 };
 
 const Ctx = createContext<DeliveryStoreValue | null>(null);
@@ -37,6 +41,8 @@ export function DeliveryStoreProvider({ active, children }: { active: boolean; c
   const [offer, setOffer] = useState<DeliveryOffer | null>(null);
   const [job, setJob] = useState<DeliveryJob | null>(null);
   const [history, setHistory] = useState<DeliveryJob[]>([]);
+  const [notifications, setNotifications] = useState<RiderNotice[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const acting = useRef(false);
 
@@ -62,13 +68,40 @@ export function DeliveryStoreProvider({ active, children }: { active: boolean; c
     }
   }, []);
 
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await deliveryApi.notifications();
+      setNotifications(res.data || []);
+      setUnreadCount(res.meta?.unread ?? 0);
+    } catch {
+      // keep current notifications
+    }
+  }, []);
+
+  const markNotificationsRead = useCallback(async (ids?: string[]) => {
+    try {
+      await deliveryApi.markNotificationsRead(ids);
+      setNotifications((prev) => prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)));
+      if (!ids) setUnreadCount(0);
+      else setUnreadCount((c) => Math.max(0, c - ids.length));
+    } catch {
+      // ignore read failure
+    }
+  }, []);
+
   // Live connection while an approved rider is signed in: offers arrive instantly.
   useEffect(() => {
     if (!active) return;
     setLocationSender((loc) => deliveryApi.sendLocation(loc));
     connectLive({
-      connect: () => sync(),
-      'delivery:offer': (o: DeliveryOffer) => setOffer(o),
+      connect: () => {
+        sync();
+        loadNotifications();
+      },
+      'delivery:offer': (o: DeliveryOffer) => {
+        setOffer(o);
+        loadNotifications();
+      },
       'delivery:expired': (o: { id: string }) => setOffer((cur) => (cur?.id === String(o.id) ? null : cur)),
       'delivery:cancelled': (o: { id: string; code: string; reason?: string }) => {
         setOffer((cur) => (cur?.id === String(o.id) ? null : cur));
@@ -77,11 +110,16 @@ export function DeliveryStoreProvider({ active, children }: { active: boolean; c
           Alert.alert('Delivery called off', o.reason ? `${o.code}: ${o.reason}` : `${o.code} no longer needs you. You are free for the next one.`);
           return null;
         });
+        loadNotifications();
       },
-      notification: () => sync(),
+      notification: () => {
+        sync();
+        loadNotifications();
+      },
     });
     sync();
     loadHistory();
+    loadNotifications();
     return () => {
       disconnectLive();
       stopLocation();
@@ -90,8 +128,10 @@ export function DeliveryStoreProvider({ active, children }: { active: boolean; c
       setOffer(null);
       setJob(null);
       setHistory([]);
+      setNotifications([]);
+      setUnreadCount(0);
     };
-  }, [active, sync, loadHistory]);
+  }, [active, sync, loadHistory, loadNotifications]);
 
   // Safety-net polling while online or carrying something, in case a socket message is missed.
   useEffect(() => {
@@ -116,10 +156,7 @@ export function DeliveryStoreProvider({ active, children }: { active: boolean; c
   const toggleOnline = async () => {
     const goingOnline = !online;
     try {
-      if (goingOnline && !(await startLocation())) {
-        Alert.alert('Location needed', 'Allow location access so pharmacies near you can send you deliveries.');
-        return;
-      }
+      if (goingOnline && !(await startLocation())) return; // startLocation says what to turn on
       await run(() => deliveryApi.setOnline(goingOnline));
       setOnline(goingOnline);
       if (!goingOnline) {
@@ -169,7 +206,25 @@ export function DeliveryStoreProvider({ active, children }: { active: boolean; c
     loadHistory();
   };
 
-  const value: DeliveryStoreValue = { active, online, offer, job, history, busy, sync, toggleOnline, accept, decline, pickup, deliver, loadHistory };
+  const value: DeliveryStoreValue = {
+    active,
+    online,
+    offer,
+    job,
+    history,
+    notifications,
+    unreadCount,
+    busy,
+    sync,
+    toggleOnline,
+    accept,
+    decline,
+    pickup,
+    deliver,
+    loadHistory,
+    loadNotifications,
+    markNotificationsRead,
+  };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

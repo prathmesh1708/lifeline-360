@@ -1,6 +1,18 @@
 [
   {
     "role": "medicine_delivery",
+    "code": "photo",
+    "title": "Your photo",
+    "description": "A clear photo of your face. Customers see it while you are bringing their order",
+    "numberLabel": "",
+    "needsExpiry": false,
+    "photoOptional": false,
+    "required": true,
+    "active": true,
+    "sortOrder": 5
+  },
+  {
+    "role": "medicine_delivery",
     "code": "dl",
     "title": "Driving licence",
     "description": "A valid two-wheeler driving licence in your own name",

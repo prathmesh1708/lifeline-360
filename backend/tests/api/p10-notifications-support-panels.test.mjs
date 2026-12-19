@@ -95,7 +95,11 @@ r = await BB.call('POST', `/panel/blood/requests/${B1.id}/respond`, { decision: 
 r = await BB.call('GET', '/panel/blood/stock'); ok('stock reduced', r.b.data.stock['O+'] === before - 2)
 r = await BB.call('PUT', '/panel/blood/stock', { stock: { 'AB-': 4, 'O+': 40 } }); ok('bank updates stock', r.b.data?.stock?.['AB-'] === 4 && r.b.data.stock['O+'] === 40, r.b)
 r = await BB.call('PUT', '/panel/blood/stock', { stock: { 'O+': -3 } }); ok('negative stock refused', r.s === 422)
-r = await j('GET', '/public/catalog'); const pub = (r.b.data['blood-banks'] || r.b.data.bloodBanks).find((x) => x.id === 'b1' || x.code === 'b1'); ok('apps see the new stock', pub?.stock?.['AB-'] === 4, pub?.stock)
+r = await j('GET', '/public/catalog'); const pub = (r.b.data['blood-banks'] || r.b.data.bloodBanks).find((x) => x.id === 'b1' || x.code === 'b1')
+// Customers are told which groups a bank holds, never how many units: the
+// counts stay in this panel and the admin panel.
+ok('apps see the group the bank has just stocked', pub?.groups?.includes('AB-'), pub?.groups)
+ok('apps are not sent the unit counts', pub?.stock === undefined, Object.keys(pub || {}).join(','))
 r = await j('GET', '/me/notifications', null, T(cust)); ok('customer notified of reservation', r.b.data.some((x) => x.title === 'Blood units reserved'))
 r = await A.call('GET', '/panel/blood/requests'); ok('HQ admin without a bank can’t use the bank panel', r.s === 403)
 

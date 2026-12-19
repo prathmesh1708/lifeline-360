@@ -1,8 +1,7 @@
-import { PermissionsAndroid, Platform } from 'react-native';
-import Geolocation from '@react-native-community/geolocation';
 import { io, type Socket } from 'socket.io-client';
 import { api, loadSession } from './client';
 import { API_URL } from './config';
+import { getLocation } from './location';
 
 /**
  * Ambulance booking and live tracking for the User app (Phase 5),
@@ -141,21 +140,7 @@ export async function quickLocation(timeout = 2500): Promise<LatLng | null> {
 
 /** One location fix for the pickup point. Resolves null if refused or unavailable (booking still works). */
 export async function currentLocation(): Promise<LatLng | null> {
-  if (Platform.OS === 'android') {
-    const ok = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION, {
-      title: 'Use your location?',
-      message: 'So the nearest ambulance reaches you. Your location is shared only with the driver on this trip.',
-      buttonPositive: 'Allow',
-    });
-    if (ok !== PermissionsAndroid.RESULTS.GRANTED) return null;
-  }
-  return new Promise((resolve) => {
-    Geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
-  });
+  return (await getLocation({ precise: true })).point;
 }
 
 /** Rupees: "₹1,200". */

@@ -1,43 +1,50 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { Alert, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ambulance, Bike, Check } from 'lucide-react-native';
-import { AppBar, Button } from '../../components/ui';
+import { ArrowLeft } from 'lucide-react-native';
 import T from '../../components/T';
-import { colors, radius } from '../../theme';
+import { AmbulanceIllustration, MedicineDeliveryIllustration } from '../../components/role-select-art';
+import {
+  LifelineBrandHeader,
+  RoleBackdrop,
+  roleColors,
+  ServiceSelectionCard,
+  TrustedHealthcareFooter,
+  WelcomeDriverSection,
+} from '../../components/role-select-ui';
+import { colors } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
 import type { DriverRole } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { registrationStack } from '../../navigation/registration';
 
-const KINDS: { role: DriverRole; title: string; desc: string; Icon: typeof Ambulance }[] = [
-  { role: 'driver', title: 'Ambulance driver', desc: 'Emergency trips and patient transport in your ambulance.', Icon: Ambulance },
-  { role: 'medicine_delivery', title: 'Medicine delivery', desc: 'Pick up medicines from partner pharmacies and deliver them nearby.', Icon: Bike },
+const KINDS: { role: DriverRole; title: string; desc: string; Art: typeof AmbulanceIllustration }[] = [
+  { role: 'driver', title: 'Ambulance Driver', desc: 'Emergency trips and patient transport', Art: AmbulanceIllustration },
+  { role: 'medicine_delivery', title: 'Medicine Delivery', desc: 'Pick up medicines from partner pharmacies', Art: MedicineDeliveryIllustration },
 ];
+
+const clamp = (min: number, v: number, max: number) => Math.min(max, Math.max(min, v));
 
 /**
  * First sign-in of a new number: which kind of driver is this? Each kind has
  * its own account, so this is asked once — later sign-ins with the same
- * number go straight to the kind it registered as.
+ * number go straight to the kind it registered as. Choosing creates the
+ * account, so a tap is confirmed first.
  */
 export default function DriverKindScreen() {
-  const { bottom: safeBottom } = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const { verifyOtp } = useDriverStore();
   const phone: string = route.params?.phone;
   const code: string = route.params?.code;
-  const [role, setRole] = useState<DriverRole | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busyRole, setBusyRole] = useState<DriverRole | null>(null);
 
-  const handleContinue = async () => {
-    if (!role) {
-      setError('Choose how you will work with Lifeline 360');
-      return;
-    }
-    setBusy(true);
+  const continueAs = async (role: DriverRole) => {
+    setBusyRole(role);
     setError('');
     try {
       const status = await verifyOtp(phone, code, role);
@@ -51,67 +58,58 @@ export default function DriverKindScreen() {
       }
       setError(err.message);
     } finally {
-      setBusy(false);
+      setBusyRole(null);
     }
   };
 
+  const choose = (role: DriverRole, title: string) =>
+    Alert.alert(`Continue as ${title}?`, `This sets up your account for +91 ${phone}. You will sign in to the same place every time.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Continue', onPress: () => continueAs(role) },
+    ]);
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.white }}>
-      <AppBar title="Choose your work" />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: safeBottom + 24 }}>
-        <T w="extrabold" size={22} style={{ marginBottom: 6 }}>
-          How will you drive with us?
-        </T>
-        <T size={14} color={colors.muted} style={{ marginBottom: 24 }}>
-          This sets up your account for +91 {phone}. You will sign in to the same place every time.
-        </T>
+    <View style={{ flex: 1, backgroundColor: roleColors.mint }}>
+      <RoleBackdrop />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + clamp(16, height * 0.035, 36) }}>
+        <LifelineBrandHeader logoSize={clamp(72, height * 0.115, 100)} />
+        <WelcomeDriverSection gap={clamp(16, height * 0.032, 30)} />
 
-        {KINDS.map(({ role: r, title, desc, Icon }) => {
-          const active = role === r;
-          return (
-            <Pressable
-              key={r}
-              onPress={() => {
-                setRole(r);
-                setError('');
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 14,
-                padding: 16,
-                borderRadius: radius.md,
-                borderWidth: 1.5,
-                borderColor: active ? colors.teal : colors.lineStrong,
-                backgroundColor: active ? colors.tealTint : colors.surface2,
-                marginBottom: 12,
-              }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.white : colors.tealSoft }}>
-                <Icon size={22} color={colors.teal} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T w="bold" size={16} color={active ? colors.tealDark : colors.ink}>
-                  {title}
-                </T>
-                <T size={12} color={colors.muted} style={{ marginTop: 2 }}>
-                  {desc}
-                </T>
-              </View>
-              {active ? <Check size={20} color={colors.teal} /> : null}
-            </Pressable>
-          );
-        })}
+        <View style={{ gap: clamp(12, height * 0.02, 18), paddingHorizontal: clamp(14, width * 0.046, 20), width: '100%', maxWidth: 520, alignSelf: 'center' }}>
+          {KINDS.map(({ role, title, desc, Art }, i) => (
+            <ServiceSelectionCard
+              key={role}
+              title={title}
+              description={desc}
+              illustration={<Art width={clamp(82, width * 0.25, 112)} />}
+              minHeight={clamp(112, height * 0.16, 140)}
+              delay={180 + i * 90}
+              busy={busyRole === role}
+              disabled={busyRole !== null}
+              onPress={() => choose(role, title)}
+            />
+          ))}
+          {error ? (
+            <T size={13} center color={colors.redText} accessibilityRole="alert">
+              {error}
+            </T>
+          ) : null}
+        </View>
 
-        {error ? (
-          <T size={13} color={colors.redText} style={{ marginTop: 4 }}>
-            {error}
-          </T>
-        ) : null}
-        <View style={{ height: 16 }} />
-        <Button title="Continue" loading={busy} onPress={handleContinue} />
+        <TrustedHealthcareFooter cityHeight={clamp(96, height * 0.18, 176)} safeBottom={insets.bottom} />
       </ScrollView>
+
+      {nav.canGoBack() ? (
+        <Pressable
+          onPress={() => nav.canGoBack() && nav.goBack()}
+          disabled={busyRole !== null}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={8}
+          style={{ position: 'absolute', top: insets.top + 8, left: 12, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
+          <ArrowLeft size={20} color={roleColors.navy} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

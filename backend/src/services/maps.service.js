@@ -44,10 +44,18 @@ function lru(max, ttlMs) {
 const geoCache = lru(2000, 24 * 60 * 60 * 1000)
 /** Same trip asked again within minutes (estimate → book) reuses the route; keyed to ~11 m. */
 const routeCache = lru(500, 5 * 60 * 1000)
+/** Hospitals around a ~1 km square: they don't move, and everyone nearby shares the one paid lookup. */
+const hospitalCache = lru(500, 24 * 60 * 60 * 1000)
 
 /* ------------------------------------------------------------------ http */
 
+/** Google API host → when to try it again after it refused the key. */
+const refused = new Map()
+const REFUSED_PAUSE_MS = 5 * 60 * 1000
+
 async function call(url, { method = 'GET', body, fieldMask } = {}) {
+  const host = new URL(url).host
+  if (refused.get(host) > Date.now()) return null
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
   try {
@@ -62,6 +70,14 @@ async function call(url, { method = 'GET', body, fieldMask } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     })
     const data = await res.json().catch(() => null)
+    if (res.status === 403) {
+      // The key may not use this API: say so once and stop asking for a while, instead of slowing every booking.
+      refused.set(host, Date.now() + REFUSED_PAUSE_MS)
+      console.error(
+        `[maps] ${host} refused GOOGLE_MAPS_API_KEY (${data?.error?.message || 'forbidden'}). Enable this API for the key in Google Cloud Console; until then ${host.startsWith('routes') ? 'distances are straight-line estimates and no road route is drawn' : 'its results are empty'}.`
+      )
+      return null
+    }
     if (!res.ok) {
       console.warn(
         `[maps] ${method} ${url.split('?')[0]} → ${res.status} ${data?.error?.message || ''}`
@@ -140,7 +156,8 @@ export async function geocode(address) {
     address: q,
     components: `country:${REGION.toUpperCase()}`,
   })
-  geoCache.set(key, out)
+  // A failed lookup is not remembered: a moment's network trouble would hide the address for a day.
+  if (out) geoCache.set(key, out)
   return out
 }
 
@@ -202,6 +219,45 @@ export async function autocomplete(input, { sessionToken, near, kind } = {}) {
       secondary: p.structuredFormat?.secondaryText?.text || '',
       distanceKm: typeof p.distanceMeters === 'number' ? Math.round(p.distanceMeters / 100) / 10 : null,
     }))
+}
+
+/**
+ * Hospitals around a point on Google, nearest first, in the same shape as
+ * autocomplete suggestions. Only basic fields are asked for, which keeps it on
+ * Google's cheaper price.
+ */
+export async function nearbyHospitals(point, { radiusKm = 10 } = {}) {
+  if (!mapsEnabled() || !isPoint(point)) return []
+  const centre = { lat: round(point.lat, 2), lng: round(point.lng, 2) }
+  const key = `${centre.lat},${centre.lng}`
+  let places = hospitalCache.get(key)
+  if (!places) {
+    const data = await call('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      fieldMask: 'places.id,places.displayName,places.formattedAddress,places.location',
+      body: {
+        includedPrimaryTypes: ['hospital'],
+        maxResultCount: 20,
+        rankPreference: 'DISTANCE',
+        regionCode: REGION,
+        languageCode: LANGUAGE,
+        locationRestriction: {
+          circle: { center: { latitude: centre.lat, longitude: centre.lng }, radius: radiusKm * 1000 },
+        },
+      },
+    })
+    if (!data) return []
+    places = (data.places || []).map((p) => ({
+      placeId: p.id,
+      main: p.displayName?.text || '',
+      secondary: (p.formattedAddress || '').replace(/, India$/, ''),
+      location: { lat: p.location.latitude, lng: p.location.longitude },
+    }))
+    hospitalCache.set(key, places)
+  }
+  return places
+    .map((p) => ({ ...p, text: `${p.main}, ${p.secondary}`, distanceKm: round(distanceKm(point, p.location), 1) }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
 }
 
 /** Place id → address + coordinates (ends an autocomplete session). */

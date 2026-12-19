@@ -9,6 +9,7 @@ import ScrollToTop from './ScrollToTop'
 const AdminRoutes = lazy(() => import('@/modules/admin-panel'))
 const UserApp = lazy(() => import('@/modules/user-app'))
 const DriverApp = lazy(() => import('@/modules/driver-app'))
+const DriverRoleSelect = lazy(() => import('@/modules/driver-app/role-select'))
 const PartnerApp = lazy(() => import('@/modules/partner-app'))
 const BloodBankPanel = lazy(() => import('@/modules/bloodbank-panel'))
 const LabPanel = lazy(() => import('@/modules/lab-panel'))
@@ -69,11 +70,9 @@ export default function AppRoutes() {
         <Route
           path="/driver"
           element={
-            <LoginChooser
-              app="driver"
-              title="Lifeline 360 Driver"
-              subtitle="Which login are you signing in with?"
-            />
+            <Suspense fallback={<PageLoader />}>
+              <LoginChooser app="driver" Screen={DriverRoleSelect} />
+            </Suspense>
           }
         />
         <Route path="/driver/ambulance/*" element={<Login Component={DriverApp} role="driver" />} />

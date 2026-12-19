@@ -330,7 +330,7 @@ export function WeeklyBars({ data, height = 168 }: { data: { label: string; amou
 
 /** One transaction: same fields as the app's ledger row (title, ref, time, net, fee). */
 export function TxnRow({ e, now, last }: { e: LedgerEntry; now: number; last?: boolean }) {
-  const payout = e.kind === 'payout';
+  const payout = e.net < 0;
   const tint = payout ? TINT.indigo : e.kind === 'incentive' ? TINT.amber : TINT.green;
   const Icon = payout ? Landmark : e.kind === 'incentive' ? Star : FileText;
   return (
@@ -348,7 +348,7 @@ export function TxnRow({ e, now, last }: { e: LedgerEntry; now: number; last?: b
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <T w="bold" size={14} color={payout ? P.text : '#059669'}>
-          {payout ? rupees(e.net) : `+ ${rupees(e.net)}`}
+          {payout ? `− ${rupees(-e.net)}` : `+ ${rupees(e.net)}`}
         </T>
         {e.commission ? (
           <T size={11} color={P.faint}>

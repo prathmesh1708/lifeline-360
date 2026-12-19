@@ -56,7 +56,8 @@ function cleanValue(field, raw) {
       return raw
     case 'number': {
       const n = Number(raw)
-      if (!Number.isFinite(n)) fail('Enter a number')
+      if (raw === '' || raw === null || !Number.isFinite(n)) fail('Enter a number')
+      if (field.integer && !Number.isInteger(n)) fail('Whole rupees only')
       if (field.min !== undefined && n < field.min) fail(`Must be at least ${field.min}`)
       if (field.max !== undefined && n > field.max) fail(`Must be at most ${field.max}`)
       return n

@@ -12,6 +12,9 @@ import { safeEqual } from '../utils/crypto.js'
 
 const RZP = 'https://api.razorpay.com/v1'
 
+/** Rupees → whole paise. Rounded: 19.99 * 100 is 1998.9999… in floating point, which the gateway refuses. */
+const paise = (rupees) => Math.round(rupees * 100)
+
 export const providerName = () => env.payments.provider
 
 function assertUsable() {
@@ -42,9 +45,9 @@ async function rzp(method, path, body) {
 export async function createOrder({ amount, receipt, notes }) {
   assertUsable()
   if (env.payments.provider === 'mock') {
-    return { provider: 'mock', orderId: `mock_order_${crypto.randomBytes(8).toString('hex')}`, amountPaise: amount * 100, currency: 'INR', keyId: null }
+    return { provider: 'mock', orderId: `mock_order_${crypto.randomBytes(8).toString('hex')}`, amountPaise: paise(amount), currency: 'INR', keyId: null }
   }
-  const order = await rzp('POST', '/orders', { amount: amount * 100, currency: 'INR', receipt, notes })
+  const order = await rzp('POST', '/orders', { amount: paise(amount), currency: 'INR', receipt, notes })
   return { provider: 'razorpay', orderId: order.id, amountPaise: order.amount, currency: order.currency, keyId: env.payments.razorpay.keyId }
 }
 
@@ -67,6 +70,6 @@ export function verifyWebhook(rawBody, signature) {
 export async function refund({ provider, providerPaymentId, amount, notes }) {
   if (provider === 'mock') return { id: `mock_rfnd_${crypto.randomBytes(6).toString('hex')}` }
   if (provider !== 'razorpay') throw new ApiError(400, 'Cash payments are refunded outside the app', { code: 'CASH_REFUND' })
-  const r = await rzp('POST', `/payments/${providerPaymentId}/refund`, { amount: amount * 100, notes })
+  const r = await rzp('POST', `/payments/${providerPaymentId}/refund`, { amount: paise(amount), notes })
   return { id: r.id }
 }

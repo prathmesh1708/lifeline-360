@@ -147,6 +147,9 @@ r = await A('GET', '/bookings/ambulance?search=Block'); ok('admin bookings list 
 r = await A('GET', '/audit-logs?action=operations'); ok('dispatch actions audited', r.b.meta.total >= 2)
 
 // ---------- no drivers at all (BLS booking far away), then retry
+// The ALS crews stand down too: an ALS can cover a BLS job (see the upgrade
+// test at the end), so leaving them online here would answer this booking.
+for (const k of ['mid', 'far']) await j('POST', '/driver/status', { online: false }, T(D[k].token))
 await j('POST', '/driver/location', outside, T(D.bls.token))
 r = await j('POST', '/app/ambulance/bookings', { ambulanceType: 'bls', hospital: 'kalindi-care', pickup: { address: 'Block D, Connaught Place', location: PICKUP } }, CT)
 const b4 = r.b.data.id
@@ -154,6 +157,11 @@ const none = await custSock.waitFor('booking:update', (b) => b.id === b4 && b.st
 await j('POST', '/driver/location', near, T(D.bls.token))
 r = await j('POST', `/app/ambulance/bookings/${b4}/retry`, null, CT); ok('retry searches again', r.s === 200, r.b)
 await D.bls.sock.waitFor('offer:new', (o) => o.id === b4); ok('retry reaches the now-nearby driver', true)
+// Back on the road for the SOS round below (b4 already has its offer, so this disturbs nothing).
+for (const [k, loc] of [['mid', mid], ['far', far]]) {
+  await j('POST', '/driver/status', { online: true }, T(D[k].token))
+  await j('POST', '/driver/location', loc, T(D[k].token))
+}
 
 // ---------- emergency button (SOS): one tap, every free driver alerted at once
 r = await A('PATCH', '/settings', { values: { 'ops.sosBroadcastSeconds': 15, 'ops.sosRadiusKm': 25 } }); ok('SOS window set to 15 s', r.s === 200, r.b)
@@ -166,6 +174,16 @@ ok('SOS creates a booking with no form', r.s === 201 && sos?.status === 'searchi
 ok('SOS picks a hospital on its own', Boolean(sos?.hospital?.name) && sos.pickup?.address?.length > 3, sos?.hospital)
 r = await j('POST', '/app/ambulance/sos', { location: PICKUP }, CT)
 ok('tapping SOS again returns the same trip, not an error', r.s === 201 && r.b.data.id === sos.id, r.b)
+
+// An emergency is settled in cash with the driver: it is raised by holding one
+// button, often for somebody who cannot be asked to pay online mid-emergency.
+ok('an SOS trip is cash from the start', sos.paymentMethod === 'cash', sos.paymentMethod)
+r = await j('PATCH', `/app/ambulance/bookings/${sos.id}/payment-method`, { paymentMethod: 'online' }, CT)
+ok('and cannot be switched to paying online', r.s === 409 && r.b.code === 'EMERGENCY_CASH_ONLY', r.b)
+r = await j('GET', `/app/ambulance/bookings/${sos.id}`, null, CT)
+ok('the refused switch changed nothing', r.b.data?.paymentMethod === 'cash', r.b.data?.paymentMethod)
+r = await j('PATCH', `/app/ambulance/bookings/${sos.id}/payment-method`, { paymentMethod: 'cash' }, CT)
+ok('asking for cash again is harmless', r.s === 200, r.b)
 
 const alerted = []
 for (const k of ['mid', 'far', 'bls']) {
@@ -206,6 +224,29 @@ ok('nobody accepted → falls back to one-at-a-time offers', Boolean(fallback), 
 r = await A('GET', '/operations/emergency')
 ok('unanswered SOS stays on the emergency board', r.b.data?.some((b) => b.id === sos2.id), r.b.data?.length)
 await A('POST', `/bookings/ambulance/${sos2.id}/cancel`, { reason: 'SOS test finished' })
+
+// ---------- a better-equipped ambulance covers a booking when its own type is nobody's
+// Only the ALS crews are out; the customer asks for a BLS.
+r = await j('POST', '/driver/status', { online: false }, T(D.bls.token)); ok('the only BLS crew stands down', r.s === 200, r.b)
+r = await j('POST', '/app/ambulance/bookings', { ambulanceType: 'bls', hospital: 'kalindi-care', pickup: { address: 'Block E, Connaught Place', location: PICKUP } }, CT)
+const up = r.b.data
+ok('BLS booking still accepted with no BLS crew online', r.s === 201 && up?.status === 'searching', r.b)
+const upOffer = await Promise.any(['mid', 'far'].map((k) => D[k].sock.waitFor('offer:new', (x) => x.id === up.id, 12000))).catch(() => null)
+ok('an ALS crew is offered the BLS job', Boolean(upOffer), upOffer ? '' : 'no ALS driver was offered the BLS booking')
+ok('the job keeps the type and fare the customer booked', upOffer?.ambulanceType === 'bls' && upOffer?.fare?.estimate === up.fare.estimate, { type: upOffer?.ambulanceType, fare: upOffer?.fare?.estimate, booked: up.fare.estimate })
+
+// Never the other way round: a BLS crew is not sent to an ICU booking.
+await j('POST', `/app/ambulance/bookings/${up.id}/cancel`, { reason: 'Upgrade test finished' }, CT)
+await sleep(300)
+for (const k of ['mid', 'far']) await j('POST', '/driver/status', { online: false }, T(D[k].token))
+await j('POST', '/driver/status', { online: true }, T(D.bls.token))
+await j('POST', '/driver/location', near, T(D.bls.token))
+r = await j('POST', '/app/ambulance/bookings', { ambulanceType: 'icu', hospital: 'kalindi-care', pickup: { address: 'Block F, Connaught Place', location: PICKUP } }, CT)
+const down = r.b.data
+const downOffer = await D.bls.sock.waitFor('offer:new', (x) => x.id === down.id, 4000).catch(() => null)
+ok('a BLS crew is never sent to an ICU booking', !downOffer, downOffer ? 'BLS driver was offered the ICU job' : '')
+const stranded = await custSock.waitFor('booking:update', (b) => b.id === down.id && b.status === 'no_driver', 8000).catch(() => null)
+ok('ICU booking with no ICU crew → no_driver', Boolean(stranded), stranded ? '' : 'booking did not reach no_driver')
 
 for (const d of Object.values(D)) d.sock.s.close()
 custSock.s.close(); otherSock.s.close()

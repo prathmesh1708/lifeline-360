@@ -102,16 +102,20 @@ export const partnerApi = {
 const toPicked = (a?: Asset): PickedFile | null =>
   a?.uri ? { uri: a.uri, name: a.fileName || `document-${Date.now()}.jpg`, type: a.type || 'image/jpeg' } : null;
 
-/** Asks "Camera or Gallery?", then returns the photo (or null if cancelled). Photos are scaled down to stay well under 5 MB. */
-export function pickDocumentPhoto(): Promise<PickedFile | null> {
-  const options = { mediaType: 'photo' as const, quality: 0.8 as const, maxWidth: 2000, maxHeight: 2000, selectionLimit: 1 };
+/**
+ * Asks "Camera or Gallery?", then returns the photo (or null if cancelled).
+ * Photos are scaled down to stay well under 5 MB. `selfie` is a photo of the
+ * person rather than of a document.
+ */
+export function pickDocumentPhoto({ selfie = false } = {}): Promise<PickedFile | null> {
+  const options = { mediaType: 'photo' as const, quality: 0.8 as const, maxWidth: selfie ? 1000 : 2000, maxHeight: selfie ? 1000 : 2000, selectionLimit: 1 };
   return new Promise((resolve) => {
     const done = (res: { didCancel?: boolean; errorMessage?: string; assets?: Asset[] }) => {
       if (res.errorMessage) Alert.alert('Could not open', res.errorMessage);
       resolve(res.didCancel ? null : toPicked(res.assets?.[0]));
     };
-    Alert.alert('Add document photo', 'Make sure the whole document is in the frame and the text is readable.', [
-      { text: 'Take photo', onPress: () => launchCamera({ ...options, saveToPhotos: false }).then(done) },
+    Alert.alert(selfie ? 'Add your photo' : 'Add document photo', selfie ? 'Face the camera in good light, without a helmet, mask or sunglasses.' : 'Make sure the whole document is in the frame and the text is readable.', [
+      { text: 'Take photo', onPress: () => launchCamera({ ...options, saveToPhotos: false, ...(selfie ? { cameraType: 'front' as const } : {}) }).then(done) },
       { text: 'Choose from gallery', onPress: () => launchImageLibrary(options).then(done) },
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
     ]);

@@ -13,7 +13,7 @@ import {
   remainingAlongPathM,
   routeMatrix,
 } from '../../src/services/maps.service.js'
-import { estimateFare } from '../../src/services/dispatch.service.js'
+import { billedKm, estimateFare } from '../../src/services/dispatch.service.js'
 
 test('decodes Google’s documented example polyline', () => {
   const pts = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@')
@@ -45,6 +45,29 @@ test('road fares skip the ×1.3 straight-line factor', () => {
   const type = { baseFare: 500, perKm: 20, fareMin: 0, fareMax: 0 }
   assert.equal(estimateFare(type, 10).estimate, 760)
   assert.equal(estimateFare(type, 10, { byRoad: true }).estimate, 700)
+})
+
+test('fares follow the admin prices: minimum, maximum (0 = none) and a split that adds up', () => {
+  const fare = (type, km) => estimateFare(type, km, { byRoad: true })
+  // No maximum set: distance still counts (it used to stop at the minimum).
+  assert.equal(fare({ baseFare: 500, perKm: 20, fareMin: 600, fareMax: 0 }, 50).estimate, 1500)
+  assert.equal(fare({ baseFare: 500, perKm: 20, fareMin: 600, fareMax: 0 }, 1).estimate, 600)
+  assert.equal(fare({ baseFare: 500, perKm: 20, fareMin: 0, fareMax: 900 }, 50).estimate, 900)
+  // Distance unknown: the base fare, never ₹0.
+  assert.equal(fare({ baseFare: 500, perKm: 20, fareMin: 0, fareMax: 0 }, null).estimate, 500)
+  // Only a range filled in: a flat fare with no distance part.
+  assert.deepEqual(fare({ fareMin: 1200, fareMax: 1500 }, 12), { estimate: 1200, min: 1200, max: 1500, breakdown: { base: 1200, distance: 0 } })
+  for (const km of [null, 0, 3.3, 41.7]) {
+    const f = fare({ baseFare: 450, perKm: 17.5, fareMin: 600, fareMax: 1100 }, km)
+    assert.equal(f.breakdown.base + f.breakdown.distance, f.estimate)
+    assert.ok(Number.isInteger(f.estimate) && f.breakdown.distance >= 0)
+  }
+})
+
+test('the distance on the bill is the distance charged for', () => {
+  assert.equal(billedKm(null), null)
+  assert.equal(billedKm({ distanceMeters: 8300, source: 'google' }), 8.3)
+  assert.equal(billedKm({ distanceMeters: 8300, source: 'estimate' }), 10.8)
 })
 
 test('without a key every call degrades instead of failing', async () => {

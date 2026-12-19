@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAdminAuth } from '../../context/AuthContext'
 import { nursingBookingsApi } from '../../services/adminApi'
 import { Alert, Badge, Btn, Field, Modal, Spinner, formatDateTime } from '../common/ui'
+import CallHistory from './CallHistory'
 import { rupees } from './AmbulanceBookingDetail'
 
 export const NUR_STATUS = {
@@ -160,6 +161,8 @@ export default function NursingBookingDetail({ id, onClose, onChanged }) {
               <p className="text-ink-500">Nobody yet.</p>
             )}
           </section>
+
+          <CallHistory bookingIds={[id]} />
 
           <section>
             <h3 className="mb-2 font-semibold text-ink-900">Timeline</h3>

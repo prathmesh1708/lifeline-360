@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, ScrollView, StatusBar, View } from '@/modules/app-kit/rn';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
-import { Banknote, Check, CreditCard, Landmark, Mic, MicOff, PhoneOff, ShieldCheck, Smartphone, Tag, Volume2 } from 'lucide-react';
+import { Banknote, Check, CreditCard, Landmark, Phone, PhoneOff, ShieldCheck, Smartphone, Tag, X } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, Divider, InfoRow, RadioDot, Section, ServiceBadge } from '../components/ui';
 import { DuoIcon, ProductThumb } from '../components/brand';
@@ -9,6 +9,7 @@ import { colors, radius, service } from '../theme';
 import { caretakers, doctors } from '../data/catalog';
 import { Booking, newId, useStore } from '../store/AppStore';
 import { rupees } from '../utils/format';
+import { useBookingCall, type CallTarget } from '../api/calls';
 
 export type CheckoutParams = {
   draft: Omit<Booking, 'id' | 'createdAt'>;
@@ -240,25 +241,9 @@ export function SuccessScreen({ navigation, route }: any) {
 /* ------------------------------------------------------ Masked call screen */
 
 export function CallScreen({ navigation, route }: any) {
-  const { name, role, photo }: { name: string; role: string; photo?: any } = route.params;
+  const { name, role, photo, call: target }: { name: string; role: string; photo?: any; call?: CallTarget } = route.params;
   const insets = useSafeAreaInsets();
-  const [secs, setSecs] = useState(0);
-  const [connected, setConnected] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [speaker, setSpeaker] = useState(false);
-
-  useEffect(() => {
-    const c = setTimeout(() => setConnected(true), 2200);
-    return () => clearTimeout(c);
-  }, []);
-  useEffect(() => {
-    if (!connected) return;
-    const t = setInterval(() => setSecs((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, [connected]);
-
-  const mm = String(Math.floor(secs / 60)).padStart(2, '0');
-  const ss = String(secs % 60).padStart(2, '0');
+  const call = useBookingCall(target, name);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.tealDeep, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 40, alignItems: 'center' }}>
@@ -269,46 +254,50 @@ export function CallScreen({ navigation, route }: any) {
           Lifeline secure line · numbers hidden
         </T>
       </View>
-      <View style={{ marginTop: 48, alignItems: 'center', gap: 12 }}>
+      <View style={{ marginTop: 48, alignItems: 'center', gap: 12, paddingHorizontal: 32 }}>
         <View style={{ padding: 6, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.08)' }}>
           <Avatar source={photo} name={name} size={116} tint={{ bg: '#1A5A57', fg: colors.white }} />
         </View>
-        <T w="extrabold" size={24} color={colors.white}>
+        <T w="extrabold" size={24} color={colors.white} center>
           {name}
         </T>
         <T size={14} color="#AEE3DA">
           {role}
         </T>
-        <T w="semibold" size={15} color={colors.white} style={{ marginTop: 6 }}>
-          {connected ? `${mm}:${ss}` : 'Connecting…'}
+        <T w="semibold" size={15} color={colors.white} center style={{ marginTop: 6 }} lh={22}>
+          {call.status}
         </T>
       </View>
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', gap: 28, alignItems: 'center' }}>
-        <CallBtn label={muted ? 'Unmute' : 'Mute'} on={muted} onPress={() => setMuted((m) => !m)}>
-          {muted ? <MicOff size={24} color={colors.tealDeep} /> : <Mic size={24} color={colors.white} />}
-        </CallBtn>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="End call"
-          style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' }}>
-          <PhoneOff size={28} color={colors.white} />
-        </Pressable>
-        <CallBtn label="Speaker" on={speaker} onPress={() => setSpeaker((m) => !m)}>
-          <Volume2 size={24} color={speaker ? colors.tealDeep : colors.white} />
+        {call.canRetry ? (
+          <CallBtn label="Call again" bg={colors.green} onPress={call.start}>
+            <Phone size={28} color={colors.white} />
+          </CallBtn>
+        ) : null}
+        <CallBtn
+          label={call.live ? 'End call' : 'Close'}
+          bg={call.live ? colors.red : 'rgba(255,255,255,0.14)'}
+          disabled={call.busy}
+          onPress={async () => {
+            if (!call.live || (await call.end())) navigation.goBack();
+          }}>
+          {call.live ? <PhoneOff size={28} color={colors.white} /> : <X size={28} color={colors.white} />}
         </CallBtn>
       </View>
     </View>
   );
 }
 
-function CallBtn({ children, label, on, onPress }: { children: React.ReactNode; label: string; on: boolean; onPress: () => void }) {
+function CallBtn({ children, label, bg, disabled, onPress }: { children: React.ReactNode; label: string; bg: string; disabled?: boolean; onPress: () => void }) {
   return (
     <View style={{ alignItems: 'center', gap: 6 }}>
       <Pressable
         onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
         accessibilityLabel={label}
-        style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: on ? colors.white : 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+        style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: bg, opacity: disabled ? 0.5 : 1, alignItems: 'center', justifyContent: 'center' }}>
         {children}
       </Pressable>
       <T size={12} color="#AEE3DA">

@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, View } from '@/modules/app-kit/rn';
-import { BadgeCheck, BedDouble, Building2, Camera, CheckCircle2, ChevronRight, Clock, Hourglass, Image as ImageIcon, MapPin, Phone, ShieldAlert, Stethoscope } from 'lucide-react';
+import { BadgeCheck, BedDouble, Building2, Camera, CheckCircle2, ChevronRight, Clock, Hourglass, Image as ImageIcon, MapPin, Navigation, Phone, Search, ShieldAlert, Stethoscope } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, BottomBar, Button, Chip, EmptyState, Field, RadioDot, Section, StatusBadge, Timeline } from '../components/ui';
 import { colors, radius, service } from '../theme';
 import { newId, useStore } from '../store/AppStore';
+import { payForBooking } from '../api/payments';
 import {
   ayushmanApi,
   CARD_LABEL,
@@ -18,6 +19,10 @@ import {
   type HospitalRequest,
 } from '../api/hospital';
 import { ApiError } from '../api/client';
+import { useMyLocation } from '../api/location';
+import { directionsUrl, mapsApi, newSessionToken, placeUrl, type RoadRoute, type Suggestion } from '../api/maps';
+import { LiveMap } from '../components/LiveMap';
+import { LocationNotice } from '../components/LocationNotice';
 
 /**
  * Ayushman Bharat (PM-JAY) hospitals.
@@ -39,6 +44,15 @@ const CARD_TONE: Record<CardStatus, { bg: string; fg: string; icon: React.ReactN
 
 /* ------------------------------------------------------------------ list */
 
+/** Where "nearby" is measured from: the phone's position, or the chosen address while location is off. */
+function useNear(me: ReturnType<typeof useMyLocation>): { lat: number; lng: number; label: string } | null {
+  const { addresses, addressId } = useStore();
+  if (me.point) return { ...me.point, label: 'you' };
+  const a = addresses.find((x) => x.id === addressId) ?? addresses[0];
+  if (me.status === 'loading' || !a?.location) return null;
+  return { ...a.location, label: [a.area, a.city].filter(Boolean).join(', ') || a.label };
+}
+
 export function HospitalHomeScreen({ navigation }: any) {
   const [card, setCard] = useState<AyushmanCard | null>(null);
   const [list, setList] = useState<Hospital[] | null>(null);
@@ -46,26 +60,61 @@ export function HospitalHomeScreen({ navigation }: any) {
   const [speciality, setSpeciality] = useState('');
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [google, setGoogle] = useState<Suggestion[]>([]);
+  const me = useMyLocation();
+  const near = useNear(me);
+  const session = useRef(newSessionToken());
+  /** Only the latest request may fill the list: an older, slower answer is dropped. */
+  const latest = useRef(0);
+  const q = search.trim();
+  const { lat, lng } = near ?? {};
+  const locating = me.status === 'loading';
 
   const load = useCallback(async () => {
+    const mine = ++latest.current;
+    const at = lat != null && lng != null ? { lat, lng } : undefined;
+    ayushmanApi.card().then(setCard).catch(() => {});
+    // Nowhere to look around and nothing typed: ask for a location or a search instead of listing the whole country.
+    if (!at && !q) {
+      setList(locating ? null : []);
+      setGoogle([]);
+      return;
+    }
+    // Google's hospitals are extra: without them the list still works.
+    const extra = q.length >= 2 ? mapsApi.autocomplete(q, session.current, at, 'hospital') : at && !q ? mapsApi.hospitals(at) : Promise.resolve([]);
+    extra.catch(() => []).then((g) => mine === latest.current && setGoogle(g));
     try {
-      const [c, h] = await Promise.all([ayushmanApi.card(), hospitalApi.list({ speciality, search })]);
-      setCard(c);
+      const h = await hospitalApi.list({ speciality, search: q, ...at });
+      if (mine !== latest.current) return;
       setList(h);
       setError('');
     } catch (e) {
-      setError((e as Error).message);
+      if (mine === latest.current) setError((e as Error).message);
     }
-  }, [speciality, search]);
+  }, [speciality, q, lat, lng, locating]);
 
+  // Typing waits for a pause, so each keystroke isn't a request.
   useEffect(() => {
-    load();
-  }, [load]);
+    const t = setTimeout(load, q ? 350 : 0);
+    return () => clearTimeout(t);
+  }, [load, q]);
+
+  const more = useMemo(() => {
+    const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const listed = (list || []).map((h) => plain(h.name));
+    return google.filter((g) => !listed.some((n) => plain(g.main).startsWith(n) || n.startsWith(plain(g.main)))).slice(0, 10);
+  }, [google, list]);
 
   // Specialities the hospitals on the list actually offer, so no filter comes back empty.
   const specialities = useMemo(() => [...new Set((list || []).flatMap((h) => h.specialities))].slice(0, 12), [list]);
   const tone = CARD_TONE[card?.status || 'none'];
-  const label = CARD_LABEL[card?.status || 'none'];
+  const base = CARD_LABEL[card?.status || 'none'];
+  // Approved but unpaid is not "ready": say what is still owed, or the patient
+  // fills in an admission form and is refused at the end of it.
+  const feeDue = card?.status === 'verified' && card.fee?.status === 'due';
+  const label = feeDue
+    ? { title: 'One step left on your card', text: `Pay the ₹${(card?.fee?.amount || 0).toLocaleString('en-IN')} verification charge to start sending admission requests.` }
+    : base;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -77,7 +126,7 @@ export function HospitalHomeScreen({ navigation }: any) {
             refreshing={refreshing}
             onRefresh={async () => {
               setRefreshing(true);
-              await load();
+              await Promise.all([load(), me.refresh()]);
               setRefreshing(false);
             }}
           />
@@ -86,10 +135,10 @@ export function HospitalHomeScreen({ navigation }: any) {
           <Pressable
             onPress={() => navigation.navigate('AyushmanVerify')}
             accessibilityRole="button"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg, backgroundColor: tone.bg }}>
-            {tone.icon}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg, backgroundColor: feeDue ? '#FFF6DA' : tone.bg }}>
+            {feeDue ? <Hourglass size={22} color="#C99A12" /> : tone.icon}
             <View style={{ flex: 1 }}>
-              <T w="bold" size={14} color={tone.fg}>
+              <T w="bold" size={14} color={feeDue ? '#7A5A00' : tone.fg}>
                 {label.title}
               </T>
               <T size={12} color={colors.ink2} style={{ marginTop: 2 }}>
@@ -106,7 +155,14 @@ export function HospitalHomeScreen({ navigation }: any) {
         </Section>
 
         <Section title="Find a hospital">
-          <Field placeholder="Hospital name or area" value={search} onChangeText={setSearch} left={<MapPin size={16} color={colors.muted} />} />
+          {me.status !== 'ok' && me.status !== 'loading' ? (
+            <LocationNotice
+              text={near ? `Showing hospitals near ${near.label}. Turn it on for hospitals near you.` : 'Turn it on to see hospitals near you, or search below.'}
+              onEnable={me.enable}
+              style={{ marginBottom: 12 }}
+            />
+          ) : null}
+          <Field placeholder="Search any hospital, area or city" value={search} onChangeText={setSearch} autoCorrect={false} left={<Search size={16} color={colors.muted} />} />
           {specialities.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 12 }}>
               <Chip label="All" active={!speciality} onPress={() => setSpeciality('')} />
@@ -117,7 +173,7 @@ export function HospitalHomeScreen({ navigation }: any) {
           ) : null}
         </Section>
 
-        <Section title={list ? `${list.length} empanelled hospital${list.length === 1 ? '' : 's'}` : 'Hospitals'}>
+        <Section title={list && (q || near) ? `${list.length} hospital${list.length === 1 ? '' : 's'} ${q ? 'found' : 'nearby'}` : 'Hospitals'}>
           {!list ? (
             error ? (
               <T color={colors.redText}>{error}</T>
@@ -131,9 +187,32 @@ export function HospitalHomeScreen({ navigation }: any) {
               ))}
             </View>
           ) : (
-            <EmptyState icon={<Building2 size={28} color={colors.muted} />} title="No hospitals here yet" text="We’re adding Ayushman hospitals city by city. Try a different search." />
+            <EmptyState icon={<Building2 size={28} color={colors.muted} />} title={q || near ? 'No hospitals here yet' : 'Where are you?'} text={q || near ? 'We’re adding hospitals city by city. Try a different search.' : 'Turn on your location or search for a hospital, area or city.'} />
           )}
         </Section>
+        {more.length && !speciality ? (
+          <Section title={q ? 'More from Google Maps' : 'More hospitals near you'}>
+            <T size={12} color={colors.muted} style={{ marginBottom: 10 }}>
+              These are from Google Maps. Ask the hospital whether it accepts the Ayushman card.
+            </T>
+            <View style={{ gap: 10 }}>
+              {more.map((g) => (
+                <Pressable
+                  key={g.placeId}
+                  onPress={() => Linking.openURL(placeUrl(g))}
+                  accessibilityRole="button"
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14 }}>
+                  <MapPin size={18} color={S.fg} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <T w="bold" size={14}>{g.main}</T>
+                    <T size={12} color={colors.muted} numberOfLines={2}>{[g.secondary, g.distanceKm != null ? `${g.distanceKm} km` : ''].filter(Boolean).join(' · ')}</T>
+                  </View>
+                  <Navigation size={18} color={colors.teal} />
+                </Pressable>
+              ))}
+            </View>
+          </Section>
+        ) : null}
         <T size={12} color={colors.muted} center style={{ marginTop: 4, paddingHorizontal: 24 }}>
           Ayushman Bharat (PM-JAY) is a Government of India scheme. Lifeline 360 helps you reach empanelled hospitals; the hospital decides and admits.
         </T>
@@ -171,6 +250,8 @@ function HospitalCard({ h, onPress }: { h: Hospital; onPress: () => void }) {
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {/* Whether the card works here at all comes first — it decides everything else. */}
+        <Tag text={h.ayushman ? 'Ayushman accepted' : 'Ayushman not accepted'} tone={h.ayushman ? 'good' : 'warn'} />
         {h.registered ? (
           <Tag
             text={h.accepting ? (h.beds.available > 0 ? `${h.beds.available} bed${h.beds.available === 1 ? '' : 's'} free` : 'No free beds listed') : 'Not taking requests'}
@@ -182,6 +263,13 @@ function HospitalCard({ h, onPress }: { h: Hospital; onPress: () => void }) {
         {h.emergency24x7 ? <Tag text="24×7 emergency" tone="plain" /> : null}
         {h.bloodBank ? <Tag text="Blood bank" tone="plain" /> : null}
       </View>
+      {h.ayushmanAdmissions > 0 ? (
+        <T size={12} color={colors.muted}>
+          {h.ayushmanAdmissions === 1
+            ? '1 patient admitted here on an Ayushman card through Lifeline 360'
+            : `${h.ayushmanAdmissions.toLocaleString('en-IN')} patients admitted here on an Ayushman card through Lifeline 360`}
+        </T>
+      ) : null}
     </Pressable>
   );
 }
@@ -201,6 +289,18 @@ function Tag({ text, tone }: { text: string; tone: 'good' | 'warn' | 'plain' }) 
 
 export function HospitalDetailScreen({ navigation, route }: any) {
   const [h, setH] = useState<Hospital | null>(null);
+  const [road, setRoad] = useState<RoadRoute | null>(null);
+  const me = useMyLocation();
+  const near = useNear(me);
+  const { lat, lng } = near ?? {};
+  useEffect(() => {
+    if (!h?.location || lat == null || lng == null) return;
+    let live = true;
+    mapsApi.route({ lat, lng }, h.location).then((r) => live && setRoad(r)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [h, lat, lng]);
   const [card, setCard] = useState<AyushmanCard | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -220,7 +320,11 @@ export function HospitalDetailScreen({ navigation, route }: any) {
     );
   }
   const verified = card?.status === 'verified';
-  const canRequest = h.registered && h.accepting;
+  // Approved but unpaid: the request would be refused, so send them to the card
+  // screen to settle it rather than into a form that cannot be submitted.
+  const feeDue = card?.fee?.status === 'due';
+  const cardReady = verified && !feeDue;
+  const canRequest = h.ayushman && h.registered && h.accepting;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -228,7 +332,7 @@ export function HospitalDetailScreen({ navigation, route }: any) {
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
         <Section>
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
-            <Tag text="Ayushman empanelled" tone="good" />
+            <Tag text={h.ayushman ? 'Ayushman empanelled' : 'Ayushman not accepted'} tone={h.ayushman ? 'good' : 'warn'} />
             {h.category ? <Tag text={h.category} tone="plain" /> : null}
             {h.accreditation ? <Tag text={h.accreditation} tone="plain" /> : null}
           </View>
@@ -237,6 +341,13 @@ export function HospitalDetailScreen({ navigation, route }: any) {
               {h.about}
             </T>
           ) : null}
+          <T size={12} color={colors.muted} style={{ marginTop: 10 }}>
+            {!h.ayushman
+              ? 'This hospital is not PM-JAY empanelled, so your Ayushman card cannot be used here. You can still call them.'
+              : h.ayushmanAdmissions > 0
+                ? `${h.ayushmanAdmissions.toLocaleString('en-IN')} patient${h.ayushmanAdmissions === 1 ? ' has' : 's have'} been admitted here on an Ayushman card through Lifeline 360.`
+                : 'No Lifeline 360 patient has been admitted here on the card yet.'}
+          </T>
         </Section>
 
         <Section title="Beds">
@@ -269,6 +380,17 @@ export function HospitalDetailScreen({ navigation, route }: any) {
         ) : null}
 
         <Section title="Getting there">
+          {h.location ? (
+            <View style={{ marginBottom: 12, gap: 10 }}>
+              <LiveMap height={200} style={{ borderRadius: radius.lg }} me={near} destination={h.location} destinationLabel={h.name} route={road?.polyline} edgePadding={{ top: 60, right: 40, bottom: 30, left: 40 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <T w="bold" size={13} style={{ flex: 1 }}>
+                  {road ? `${road.source === 'estimate' ? 'About ' : ''}${(road.distanceMeters / 1000).toFixed(1)} km${road.source === 'google' ? ` · ${Math.max(1, Math.round(road.durationSec / 60))} min drive` : ' in a straight line'}` : near ? 'Finding the route…' : 'Turn on your location to see the route'}
+                </T>
+                <Button title="Directions" size="sm" variant="outline" icon={<Navigation size={14} color={S.fg} />} onPress={() => Linking.openURL(directionsUrl(h.location!))} />
+              </View>
+            </View>
+          ) : null}
           <View style={{ gap: 10 }}>
             <IconLine icon={<MapPin size={16} color={colors.muted} />} text={[h.address, h.area, h.city, h.state, h.pincode].filter(Boolean).join(', ')} />
             <IconLine icon={<Clock size={16} color={colors.muted} />} text={h.emergency24x7 ? 'Casualty open 24 hours' : 'Casualty hours vary — call first'} />
@@ -283,11 +405,11 @@ export function HospitalDetailScreen({ navigation, route }: any) {
         ) : null}
         {canRequest ? (
           <Button
-            title={verified ? 'Request admission' : 'Verify card to request'}
+            title={cardReady ? 'Request admission' : feeDue ? `Pay ₹${(card?.fee?.amount || 0).toLocaleString('en-IN')} to request` : 'Verify card to request'}
             style={{ flex: 1.4 }}
-            onPress={() => (verified ? navigation.navigate('HospitalRequest', { id: h.id, name: h.name, specialities: h.specialities }) : navigation.navigate('AyushmanVerify'))}
+            onPress={() => (cardReady ? navigation.navigate('HospitalRequest', { id: h.id, name: h.name, specialities: h.specialities }) : navigation.navigate('AyushmanVerify'))}
           />
-        ) : h.registered ? (
+        ) : !h.ayushman ? null : h.registered ? (
           <Button title="Not taking requests" disabled style={{ flex: 1.4 }} onPress={() => {}} />
         ) : null}
       </BottomBar>
@@ -324,7 +446,22 @@ function IconLine({ icon, text }: { icon: React.ReactNode; text: string }) {
 export function AyushmanVerifyScreen({ navigation }: any) {
   const [card, setCard] = useState<AyushmanCard | null>(null);
   const [error, setError] = useState('');
+  const [paying, setPaying] = useState(false);
   const load = useCallback(() => ayushmanApi.card().then(setCard).catch((e) => setError(e.message)), []);
+
+  /** Settles the one-off verification charge, then re-reads the card. */
+  const payFee = async () => {
+    if (!card) return;
+    setPaying(true);
+    setError('');
+    try {
+      if (await payForBooking('ayushman', card.customerId)) await load();
+    } catch (e: any) {
+      setError(e.message || 'That payment did not go through. Please try again.');
+    } finally {
+      setPaying(false);
+    }
+  };
   useEffect(() => {
     load();
   }, [load]);
@@ -358,6 +495,35 @@ export function AyushmanVerifyScreen({ navigation }: any) {
           </View>
         </Section>
 
+        {/* The verification charge. It exists only after an admin approves the
+            card, so nobody is asked to pay for one that was turned down. */}
+        {card.fee?.required && card.fee.status !== 'none' ? (
+          <Section title="Verification charge">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <T w="bold" size={15}>
+                  ₹{(card.fee.amount || 0).toLocaleString('en-IN')}
+                </T>
+                <T size={12} color={colors.muted} style={{ marginTop: 2 }}>
+                  {card.fee.status === 'paid'
+                    ? 'Paid — your card is ready to use at any empanelled hospital.'
+                    : 'A one-off charge for verifying your card. Pay it to start sending admission requests.'}
+                </T>
+              </View>
+              {card.fee.status === 'paid' ? (
+                <Tag text="Paid" tone="good" />
+              ) : (
+                <Button title={paying ? 'Paying…' : 'Pay now'} disabled={paying} onPress={payFee} />
+              )}
+            </View>
+            {error ? (
+              <T size={12} color={colors.redText} style={{ marginTop: 8 }}>
+                {error}
+              </T>
+            ) : null}
+          </Section>
+        ) : null}
+
         {card.documents.map((doc) => (
           <DocumentSection key={doc.type} doc={doc} onSaved={setCard} />
         ))}
@@ -370,7 +536,11 @@ export function AyushmanVerifyScreen({ navigation }: any) {
       </ScrollView>
       {card.status === 'verified' ? (
         <BottomBar>
-          <Button title="Find a hospital" style={{ flex: 1 }} onPress={() => navigation.navigate('HospitalHome')} />
+          {card.fee?.status === 'due' ? (
+            <Button title={paying ? 'Paying…' : `Pay ₹${(card.fee.amount || 0).toLocaleString('en-IN')} to finish`} disabled={paying} style={{ flex: 1 }} onPress={payFee} />
+          ) : (
+            <Button title="Find a hospital" style={{ flex: 1 }} onPress={() => navigation.navigate('HospitalHome')} />
+          )}
         </BottomBar>
       ) : null}
     </View>

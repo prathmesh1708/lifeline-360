@@ -35,7 +35,7 @@ import { errorText, partnerApi } from '../../api/partner';
 import { currentLocation } from '../../api/caretaker';
 import { useKyc } from '../../store/useKyc';
 import { ReasonSheet, RxPaper } from '../../components/partner';
-import { COMMISSION, REJECT_REASONS } from '../../data/seed';
+import { REJECT_REASONS } from '../../data/seed';
 import { vendorEarning } from '../../api/vendor';
 import { P } from '../../theme/pharmacyTheme';
 import {
@@ -192,10 +192,7 @@ function StoreLocationBanner() {
     setBusy(true);
     try {
       const here = await currentLocation();
-      if (!here) {
-        Alert.alert('Location needed', 'Allow location access, then try again from inside your shop.');
-        return;
-      }
+      if (!here) return; // currentLocation has already offered to turn it on
       apply(await partnerApi.setLocation(here));
       Alert.alert('Location saved', 'Nearby customers’ orders will now reach your store.');
     } catch (e) {
@@ -520,7 +517,7 @@ export function OrderDetailScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const now = useNow();
-  const { orders, dispatch, run } = usePartnerStore();
+  const { orders, commissionPercent, dispatch, run } = usePartnerStore();
   const order = orders.find((o) => o.id === route.params?.id);
   const [rejecting, setRejecting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -528,9 +525,10 @@ export function OrderDetailScreen() {
 
   const accepted = !['new', 'rejected'].includes(order.status);
   const total = orderTotal(order);
-  const commission = order.serverCommission ?? Math.round(total * COMMISSION.vendor);
-  const commissionPct = order.serverCommissionPercent ?? COMMISSION.vendor * 100;
-  const call = (name: string, label: string) => nav.navigate('MaskedCall', { name, label });
+  const commission = order.serverCommission ?? 0;
+  const commissionPct = order.serverCommissionPercent ?? commissionPercent ?? 0;
+  const call = (name: string, label: string, service: 'medicine_order' | 'medicine_pickup') =>
+    nav.navigate('MaskedCall', { name, label, call: { service, bookingId: order.id } });
   const { steps, current } = timelineFor(order, now);
 
   return (
@@ -594,7 +592,7 @@ export function OrderDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Call customer"
-                onPress={() => call(order.customerName, 'Customer')}
+                onPress={() => call(order.customerName, 'Customer', 'medicine_order')}
                 style={({ pressed }: { pressed: boolean }) => ({
                   width: 42,
                   height: 42,
@@ -718,7 +716,7 @@ export function OrderDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Call rider"
-                onPress={() => call(order.rider!.name, 'Lifeline rider')}
+                onPress={() => call(order.rider!.name, 'Lifeline rider', 'medicine_pickup')}
                 style={({ pressed }: { pressed: boolean }) => ({
                   width: 42,
                   height: 42,

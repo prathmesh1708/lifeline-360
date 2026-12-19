@@ -58,8 +58,16 @@ const medicineDeliverySchema = new Schema(
     customer: { type: Schema.Types.ObjectId, ref: 'CustomerAccount', required: true },
     vendor: { type: Schema.Types.ObjectId, ref: 'VendorAccount', required: true },
     rider: { type: Schema.Types.ObjectId, ref: 'MedicineDeliveryAccount', default: null },
-    /** Shown to the customer while the delivery is live. Never carries a phone number. */
-    riderSnapshot: { name: String, vehicle: String, plate: String },
+    /**
+     * Shown to the customer while the delivery is live. Never carries a phone
+     * number. `photo` is the PrivateFile an admin approved, sent as a signed link.
+     */
+    riderSnapshot: {
+      name: String,
+      vehicle: String,
+      plate: String,
+      photo: { type: Schema.Types.ObjectId, ref: 'PrivateFile' },
+    },
     status: { type: String, enum: DELIVERY_STATUSES, default: 'searching' },
     /** The pharmacy. The rider needs its phone; the customer never sees it. */
     pickup: { name: String, area: String, line: String, phone: String, location: point },

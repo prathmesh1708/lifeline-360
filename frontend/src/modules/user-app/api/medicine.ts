@@ -28,7 +28,7 @@ export type MedicineOrder = {
   deliveryOtp?: string;
   address?: { label?: string; line: string; area?: string; city?: string; pincode?: string; location?: LatLng };
   /** The Lifeline delivery partner carrying it, once one has taken it. Never a phone number. Null while the pharmacy delivers it itself. */
-  rider?: { name: string; vehicle?: string; plate?: string } | null;
+  rider?: { name: string; vehicle?: string; plate?: string; /** Their approved photo, only while they are on the way. */ photoUrl?: string | null } | null;
   /** The delivery to follow on the map (followDelivery). */
   deliveryId?: string | null;
   cancelReason?: string;
@@ -148,3 +148,7 @@ export function followDelivery(deliveryId: string, onRider: (p: RiderPosition) =
     s.off('rider:location', onRider);
   };
 }
+
+/** The rider's photo as an image source (undefined shows their initials). */
+export const riderPhoto = (rider?: MedicineOrder['rider']) =>
+  rider?.photoUrl ? { uri: `${API_URL.replace(/\/api\/v1$/, '')}${rider.photoUrl}` } : undefined;

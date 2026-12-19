@@ -102,6 +102,8 @@ const medicineOrderSchema = new Schema(
     paymentMethod: { type: String, enum: ['cod', 'online'], default: 'cod' },
     /** 4-digit code the customer gives the delivery person; the pharmacy enters it to mark delivered. */
     deliveryOtp: String,
+    /** Delivery charge and free-delivery limit when the order was placed; later admin changes don't touch it. */
+    deliveryTerms: { fee: Number, freeAbove: Number },
     totals: {
       items: Number, // sum of available items
       deliveryFee: Number,

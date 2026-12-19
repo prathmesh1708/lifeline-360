@@ -41,6 +41,16 @@ export type DeliveryState = {
   job: DeliveryJob | null;
 };
 
+export type RiderNotice = {
+  id: string;
+  title: string;
+  body: string;
+  service?: string;
+  ref?: { id?: string; code?: string };
+  read: boolean;
+  createdAt: string;
+};
+
 export const deliveryApi = {
   state: () => api<{ data: DeliveryState }>('GET', '/delivery/state').then((r) => r.data),
   setOnline: (online: boolean) => api('POST', '/delivery/status', { online }),
@@ -52,6 +62,8 @@ export const deliveryApi = {
   delivered: (id: string, body: { otp: string; cashCollected?: boolean }) =>
     api<{ data: DeliveryJob }>('POST', `/delivery/jobs/${id}/delivered`, body).then((r) => r.data),
   jobs: () => api<{ data: DeliveryJob[] }>('GET', '/delivery/jobs').then((r) => r.data),
+  notifications: () => api<{ data: RiderNotice[]; meta: { unread: number } }>('GET', '/me/notifications'),
+  markNotificationsRead: (ids?: string[]) => api('POST', '/me/notifications/read', ids ? { ids } : {}),
 };
 
 /** "bike" → "Bike", for the vehicle line on the rider's profile. */
