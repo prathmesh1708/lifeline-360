@@ -90,7 +90,6 @@ export function HomeScreen({ navigation }: any) {
   const readyReport = bookings.find((b) => b.service === 'lab' && b.status === 'Report ready');
 
   const builtInBanners: HomeBanner[] = [
-    { key: 'hero', img: images.heroCare, tint: '#D4EFE9', tint2: '#ECF8F5', title: 'Care made', accent: 'simple', text: 'Doctors, medicines and lab tests, right at your doorstep.', cta: 'Explore services', go: () => navigation.navigate('FindDoctor', {}) },
     { key: 'member', img: images.bannerFamily, tint: '#FFEFC2', tint2: '#FFF8E4', title: 'One membership,', accent: 'whole family', text: 'Consultation and lab benefits together.', cta: 'View plans', go: () => navigation.navigate('MembershipPlans') },
     { key: 'lab', img: images.bannerLab, tint: '#D9E6FB', tint2: '#EEF4FD', title: 'Lab tests', accent: 'at home', text: 'Sample pickup from home, digital reports in the app.', cta: 'Book a test', go: () => navigation.navigate('LabHome') },
   ];
