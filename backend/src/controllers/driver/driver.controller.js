@@ -1,6 +1,6 @@
 import AmbulanceBooking from '../../models/bookings/AmbulanceBooking.js'
 import DriverPresence from '../../models/partners/DriverPresence.js'
-import { acceptOffer, advanceTrip, bookingOut, endOffer, setOnline, setTripHospital, updateLocation } from '../../services/dispatch.service.js'
+import { acceptOffer, advanceTrip, bookingOut, driverTerms, endOffer, setOnline, setTripHospital, updateLocation } from '../../services/dispatch.service.js'
 import { distanceKm, etaMinutes } from '../../services/geo.js'
 import { ApiError } from '../../utils/ApiError.js'
 
@@ -21,8 +21,9 @@ export async function state(req, res) {
       offer = { ...bookingOut(b, 'driver'), offer: { expiresAt: b.offer.expiresAt, seconds: Math.max(0, Math.round((b.offer.expiresAt - Date.now()) / 1000)), distanceToPickupKm: km == null ? null : Math.round(km * 10) / 10, etaMinutes: eta } }
     } else if (b && String(b.driver) === String(req.user._id) && ['accepted', 'arrived', 'on_board', 'reached'].includes(b.status)) {
       trip = bookingOut(b, 'driver')
-    } else {
+    } else if (Date.now() - new Date(presence.updatedAt || 0) > 3000) {
       // Recover from any orphaned busyWith lock so the driver can receive offers again.
+      // A fresh one is a reservation whose offer is being written right now: dropping it would hide that offer.
       await DriverPresence.updateOne({ _id: presence._id, busyWith: presence.busyWith }, { busyWith: null })
     }
   }
@@ -36,8 +37,10 @@ export async function state(req, res) {
     })
     if (sos) {
       const mine = (sos.broadcast.drivers || []).find((d) => String(d.driver) === String(req.user._id))
+      const out = bookingOut(sos, 'driver')
       offer = {
-        ...bookingOut(sos, 'driver'),
+        ...out,
+        fare: { ...out.fare, ...(await driverTerms(sos.fare, req.user._id)) },
         offer: {
           expiresAt: sos.broadcast.expiresAt,
           seconds: Math.max(0, Math.round((sos.broadcast.expiresAt - Date.now()) / 1000)),

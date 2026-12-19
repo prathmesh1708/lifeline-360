@@ -86,7 +86,7 @@ export const CATALOG_CONFIG = {
     columns: [
       thumb('imageUrl'),
       { key: 'name', header: 'Medicine', render: nameCell('name', (r) => [r.maker, r.pack, r.addedByName && `Added by ${r.addedByName}`].filter(Boolean).join(' · ')) },
-      { key: 'price', header: 'Price / MRP', render: (r) => `${rupees(r.price)} / ${rupees(r.mrp)}` },
+      { key: 'price', header: 'Price / MRP', render: (r) => (<div><p>{`${rupees(r.price)} / ${rupees(r.mrp)}`}</p>{r.addedBy && !r.adminPrice ? <p className="text-xs text-ink-500">Pharmacy’s price</p> : null}</div>) },
       { key: 'rx', header: 'Rx', render: (r) => (r.rx ? <Badge tone="amber">Rx</Badge> : null) },
       // Customers can only get a medicine some approved pharmacy has in stock: 0 means orders for it fail.
       {

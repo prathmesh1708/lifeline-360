@@ -386,6 +386,16 @@ export const SETTINGS_GROUPS = [
         apps: ['user', 'web'],
       },
       {
+        key: 'medicine.riderPayWhenFree',
+        label: 'Rider pay when delivery is free (₹)',
+        type: 'number',
+        integer: true,
+        default: 30,
+        min: 0,
+        max: 500,
+        help: 'The customer pays nothing, so Lifeline pays the rider this much. When there is a delivery fee, the rider earns from the fee instead. The rider’s commission rate applies to both.',
+      },
+      {
         key: 'medicine.minOrder',
         label: 'Minimum order (₹)',
         type: 'number',
@@ -486,6 +496,15 @@ export const SETTINGS_GROUPS = [
         max: 100,
         public: true,
         apps: ['user', 'web'],
+      },
+      {
+        key: 'membership.labDiscountLabShare',
+        label: 'Lab’s part of the member discount (%)',
+        type: 'number',
+        default: 50,
+        min: 0,
+        max: 100,
+        help: 'Who pays for the member discount on tests of registered labs. 50 = half the lab, half Lifeline; 100 = all the lab; 0 = all Lifeline.',
       },
       {
         key: 'membership.consultDiscountPercent',

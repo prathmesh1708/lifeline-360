@@ -9,10 +9,12 @@ import { Alert, Btn, Card, Field, Spinner } from '../../components/common/ui'
 const CHARGES = [
   'medicine.deliveryFee',
   'medicine.freeDeliveryAbove',
+  'medicine.riderPayWhenFree',
   'medicine.minOrder',
   'lab.collectionFee',
   'ayushman.verificationFee',
   'membership.labDiscountPercent',
+  'membership.labDiscountLabShare',
   'membership.consultDiscountPercent',
 ]
 

@@ -15,7 +15,7 @@ export const BOOKING_STATUS = {
 }
 export const STEPS = ['Booked', 'Collector', 'Collected', 'Processing', 'Report']
 
-export const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`
+export const rupees = (n) => `${Number(n) < 0 ? '−' : ''}₹${Math.abs(Number(n || 0)).toLocaleString('en-IN')}`
 export const formatDay = (iso) => (iso ? new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00`)) : '—')
 export const todayIso = (offset = 0) => {
   const d = new Date()

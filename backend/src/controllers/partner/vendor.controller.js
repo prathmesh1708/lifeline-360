@@ -68,8 +68,19 @@ export async function setStore(req, res) {
 /** Live catalogue medicines, plus the ones this pharmacy added that are still waiting for approval. */
 const visibleTo = (userId) => ({ $or: [{ active: true }, { addedBy: userId }] })
 
+/**
+ * Whether this pharmacy sets what customers pay for a medicine: it added it and
+ * no admin has changed the price since. Everything else sells at the admin's
+ * price. (If its saved price no longer matches the catalogue, an admin changed
+ * it before `adminPrice` was recorded.)
+ */
+const setsPrice = (m, v, userId) =>
+  String(m.addedBy || '') === String(userId) &&
+  !m.adminPrice &&
+  (!v || v.price === m.price)
+
 /** One catalogue row with this pharmacy's price and stock. `pending` = hidden from customers until an admin approves it. */
-const itemOut = (m, v) => ({
+const itemOut = (m, v, userId) => ({
   id: m.code,
   name: m.name,
   maker: m.maker,
@@ -77,7 +88,9 @@ const itemOut = (m, v) => ({
   pack: m.pack,
   mrp: m.mrp,
   rx: m.rx,
-  price: v?.price ?? m.price,
+  price: m.price,
+  /** The price is the admin's; the pharmacy can only change its stock. */
+  priceLocked: !setsPrice(m, v, userId),
   stock: v?.stock ?? 0,
   lowStockAt: v?.lowStockAt ?? 5,
   inStock: Boolean(v?.inStock && v.stock > 0),
@@ -107,7 +120,7 @@ export async function catalogue(req, res) {
     success: true,
     data: {
       categories: cats.map((c) => ({ id: c.code, label: c.label })),
-      items: meds.map((m) => itemOut(m, byCode.get(m.code))),
+      items: meds.map((m) => itemOut(m, byCode.get(m.code), req.user._id)),
     },
   })
 }
@@ -160,7 +173,7 @@ export async function addMedicine(req, res) {
     lowStockAt,
     inStock,
   })
-  res.status(201).json({ success: true, data: itemOut(med, item) })
+  res.status(201).json({ success: true, data: itemOut(med, item, req.user._id) })
 }
 
 /** PUT /api/v1/partner/vendor/catalogue/:code  { price, stock, lowStockAt, inStock, ...details while waiting for approval } */
@@ -184,16 +197,16 @@ export async function updateItem(req, res) {
   }
   if (price > med.mrp)
     throw invalid({ price: `Can’t be more than the MRP (₹${med.mrp})` })
-  if (!med.active) {
-    med.price = price
-    await med.save()
-  }
+  const current = await VendorItem.findOne({ vendor: req.user._id, medicine: med.code }).lean()
+  if (setsPrice(med, current, req.user._id)) med.price = price
+  else if (String(med.addedBy || '') === String(req.user._id)) med.adminPrice = true
+  if (med.isModified()) await med.save()
   const item = await VendorItem.findOneAndUpdate(
     { vendor: req.user._id, medicine: med.code },
-    { price, stock, lowStockAt, inStock, vendor: req.user._id, medicine: med.code },
+    { price: med.price, stock, lowStockAt, inStock, vendor: req.user._id, medicine: med.code },
     { upsert: true, returnDocument: 'after' }
   )
-  res.json({ success: true, data: itemOut(med, item) })
+  res.json({ success: true, data: itemOut(med, item, req.user._id) })
 }
 
 /** GET /api/v1/partner/vendor/orders — waiting offers, active orders and the last 50 closed ones. */

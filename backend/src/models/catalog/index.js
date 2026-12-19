@@ -75,6 +75,8 @@ export const Medicine = model(
     // and customers see it once an admin switches it on in Catalogue → Medicines.
     addedBy: { type: Schema.Types.ObjectId, ref: 'VendorAccount', default: null },
     addedByName: { type: String, default: '' }, // the pharmacy's name, for the admin list
+    // The pharmacy that added it sets its price until an admin changes that price; from then on the admin's applies.
+    adminPrice: { type: Boolean, default: false },
   },
   (s) => s.index({ name: 'text', maker: 'text' })
 )

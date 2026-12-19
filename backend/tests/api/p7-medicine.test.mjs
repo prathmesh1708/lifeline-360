@@ -87,7 +87,8 @@ r = await j('GET', `/app/medicine/orders/${o2.id}`, null, T(cust)); ok('order sh
 // order 3: quote declined → cancelled; order 4: no one has it → no_vendor; retry
 r = await j('POST', '/app/medicine/orders', { items: [{ medicine: 'm2', qty: 1 }, { medicine: 'm1', qty: 1 }], address: ADDR }, T(cust)); const o3 = r.b.data
 await waitOffer(v1, o3.id); r = await j('POST', `/partner/vendor/orders/${o3.id}/accept`, { items: [{ medicine: 'm2', unavailable: true }, { medicine: 'm4', qty: 2 }] }, T(v1))
-ok('pharmacy can add a catalogue medicine to the quote', r.b.data?.items?.some((i) => i.medicine === 'm4' && i.qty === 2 && i.price === 30), r.b)
+const m4Price = (await j('GET', '/public/catalog/medicines')).b.data.find((x) => x.id === 'm4').price
+ok('pharmacy can add a catalogue medicine to the quote, at the catalogue price', r.b.data?.items?.some((i) => i.medicine === 'm4' && i.qty === 2 && i.price === m4Price), r.b)
 r = await j('POST', `/app/medicine/orders/${o3.id}/quote`, { accept: false }, T(cust)); ok('declined quote → cancelled', r.b.data?.status === 'cancelled', r.b)
 // Availability: only codes a reachable open store stocks; never counts.
 r = await j('POST', '/app/medicine/availability', { address: { city: ADDR.city, pincode: ADDR.pincode, location: ADDR.location } }, T(cust))

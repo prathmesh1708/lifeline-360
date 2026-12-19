@@ -46,7 +46,8 @@ export async function state(req, res) {
     }
   } else if (live) {
     job = deliveryOut(live, 'rider')
-  } else if (presence?.busyWith) {
+  } else if (presence?.busyWith && Date.now() - new Date(presence.updatedAt || 0) > 3000) {
+    // (A lock newer than that is an offer being written right now; leave it.)
     // Recover from an orphaned lock so the rider can be offered work again.
     await DeliveryRiderPresence.updateOne(
       { _id: presence._id, busyWith: presence.busyWith },

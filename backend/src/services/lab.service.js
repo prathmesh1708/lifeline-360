@@ -4,7 +4,7 @@ import { Partner } from '../models/partners/index.js'
 import { getSetting } from './settings.service.js'
 import { addressLocation } from './maps.service.js'
 import { memberDiscount } from './membership.service.js'
-import { commissionPercent, recordJobEarning } from './ledger.service.js'
+import { commissionPercent, recordJobEarning, split } from './ledger.service.js'
 import { emitToOps, emitToUser } from '../sockets/index.js'
 import { ApiError } from '../utils/ApiError.js'
 import { bookingEvent, notify as notifyTemplate } from './notify.service.js'
@@ -128,6 +128,7 @@ export async function createBooking(customerId, input) {
     address: { ...input.address, location: await addressLocation(input.address) },
     paymentMethod: input.paymentMethod,
     totals,
+    discountLabShare: Number((await getSetting('membership.labDiscountLabShare')) ?? 50),
     // Nothing to collect (e.g. a 100% member discount): settled already, so no step waits for a payment.
     payment: totals.total > 0 ? undefined : { status: 'paid', amount: 0 },
     labPartner: lab?.id ?? null,
@@ -188,6 +189,18 @@ export async function advance(id, action, extra = {}, note, { by = 'admin', labP
 }
 
 /**
+ * Lifeline's cut of a lab booking with a member discount. Commission is taken on
+ * the full price, then Lifeline's part of the discount comes off it; the lab
+ * bears the rest. Below zero means Lifeline tops the lab up. Bookings from
+ * before the split was stored keep the old rule: commission on what was paid.
+ */
+export function labCommission({ gross, discount = 0, labShare, percent }) {
+  if (!discount || labShare == null) return split(gross, percent).commission
+  const labPart = Math.round((discount * labShare) / 100)
+  return Math.min(split(gross + discount, percent).commission - (discount - labPart), gross)
+}
+
+/**
  * Once a registered lab's report is ready, its share goes into the ledger
  * (Payments & payouts). Cash the lab's collector took counts against it.
  * Safe to call again (a replaced report doesn't earn twice).
@@ -195,14 +208,16 @@ export async function advance(id, action, extra = {}, note, { by = 'admin', labP
 export async function recordLabEarning(b) {
   if (!b.labUser) return null
   const percent = await commissionPercent('lab', b.labUser)
+  const gross = b.totals?.total || 0
   return recordJobEarning({
     user: b.labUser,
     role: 'lab',
     service: 'lab',
     bookingId: b._id,
     bookingCode: b.code,
-    gross: b.totals?.total || 0,
+    gross,
     percent,
+    commission: labCommission({ gross, discount: b.totals?.memberDiscount, labShare: b.discountLabShare, percent }),
     cashCollected: b.payment?.status === 'paid' && b.payment?.method === 'cash',
   })
 }

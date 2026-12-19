@@ -8,6 +8,7 @@ import { getOrCreatePartner, sendPrivateFile, storePrivateFile } from '../../ser
 import { advance, bookingOut, cancelBooking, recordLabEarning, reschedule as rescheduleBooking, slotsFor } from '../../services/lab.service.js'
 import { recordCashPayment } from '../../services/payments.service.js'
 import { balanceOf, commissionPercent } from '../../services/ledger.service.js'
+import { getSetting } from '../../services/settings.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { escapeRegex, listMeta, parseListQuery } from '../../utils/pagination.js'
 
@@ -476,6 +477,8 @@ export async function transactions(req, res) {
     success: true,
     data: {
       commissionPercent: percent,
+      /** This lab's part of member discounts on new bookings (Admin → Pricing & commission). */
+      discountLabShare: Number((await getSetting('membership.labDiscountLabShare')) ?? 50),
       balance,
       summary: {
         gross: k.earning?.gross || 0,

@@ -21,10 +21,12 @@ await j('POST', '/driver/status', { online: true }, T(drv)); await j('POST', '/d
 r = await A('POST', '/commission-rules', { service: 'ambulance', partner: drvId, percent: 10, note: 'Launch partner' }); ok('per-driver commission override', r.s === 201, r.b)
 r = await A('POST', '/commission-rules', { service: 'ambulance', percent: 150 }); ok('commission > 100% rejected', r.s === 422)
 
+let offered
 /** Books, accepts and completes a trip; returns the booking. */
 async function trip(cust, cash) {
   const b = (await j('POST', '/app/ambulance/bookings', { ambulanceType: 'als', hospital: 'kalindi-care', pickup: { address: 'Phase 6 test, Connaught Place', location: PICKUP } }, T(cust))).b.data
   for (let i = 0; i < 20 && !(await j('GET', '/driver/state', null, T(drv))).b.data.offer; i++) await sleep(200)
+  offered = (await j('GET', '/driver/state', null, T(drv))).b.data.offer
   await j('POST', `/driver/offers/${b.id}/accept`, null, T(drv))
   for (let i = 0; i < 3; i++) await j('POST', `/driver/trips/${b.id}/advance`, {}, T(drv))
   return (await j('POST', `/driver/trips/${b.id}/advance`, { paymentCollected: cash }, T(drv))).b.data
@@ -34,6 +36,7 @@ async function trip(cust, cash) {
 const cust = await signIn('9855555555', 'user')
 const t1 = await trip(cust, false)
 const fare = t1.fare.final
+ok('the offer already shows the driver’s own 10% rate', offered?.fare?.commissionPercent === 10 && offered.fare.driverShare === t1.fare.driverShare, offered?.fare)
 ok('completed trip uses the 10% override', t1.fare.driverShare === fare - Math.floor(fare * 0.1), t1.fare)
 r = await j('GET', '/driver/earnings', null, T(drv)); ok('driver ledger: earning = share', r.b.data.balance === t1.fare.driverShare && r.b.data.entries[0].kind === 'earning' && r.b.data.today === t1.fare.driverShare, r.b.data)
 r = await j('GET', `/app/ambulance/bookings/${t1.id}`, null, T(cust)); ok('booking shows payment due', r.b.data.payment?.status === 'due', r.b.data.payment)

@@ -103,7 +103,9 @@ export const create = (req, res) => req.catalog.ctrl.create(req, res)
 
 export async function update(req, res) {
   const { Model, key } = req.catalog
-  const current = await Model.findById(req.params.id).select('code')
+  const current = await Model.findById(req.params.id).select('code price')
+  // A price an admin types wins from now on, also over the pharmacy that added the medicine.
+  if (key === 'medicines' && current && req.body.price !== current.price) req.body.adminPrice = true
   if (current && current.code !== req.body.code) {
     for (const { other, field } of referencedBy(key)) {
       if (await CATALOG[other].Model.exists({ [field]: current.code })) {

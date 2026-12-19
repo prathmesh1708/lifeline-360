@@ -75,7 +75,11 @@ const medicineDeliverySchema = new Schema(
     paymentMethod: { type: String, enum: ['cod', 'online'], default: 'cod' },
     /** What the rider collects at the door: 0 when the order is already paid. */
     collectAmount: { type: Number, default: 0 },
-    /** The order's delivery fee — what the rider's earning is worked out from. */
+    /**
+     * What the rider's earning is worked out from: the order's delivery fee, or
+     * the admin's `medicine.riderPayWhenFree` when delivery was free. Fixed when
+     * the job is created.
+     */
     deliveryFee: { type: Number, default: 0 },
     /**
      * Lifeline's cut of the delivery fee, from Admin → Pricing & commission

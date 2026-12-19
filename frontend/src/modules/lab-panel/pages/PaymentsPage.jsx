@@ -48,7 +48,7 @@ export default function PaymentsPage() {
       </div>
       <Card className="mt-3 flex gap-2.5 p-3.5 text-sm text-ink-600">
         <Info className="mt-0.5 size-4 shrink-0 text-aqua-600" />
-        <p>Each booking earns once its report is delivered. Online payments come to Lifeline 360 and your share is paid out to your bank; cash your collectors take is yours already, so its commission is deducted from your next payout. Paid out so far: {rupees(s.paidOut)}.</p>
+        <p>Each booking earns once its report is delivered. Online payments come to Lifeline 360 and your share is paid out to your bank; cash your collectors take is yours already, so its commission is deducted from your next payout. {d.discountLabShare != null ? `Member discounts are shared: your lab bears ${d.discountLabShare}% of the discount and Lifeline 360 the rest. ` : ''}Paid out so far: {rupees(s.paidOut)}.</p>
       </Card>
 
       <Segmented

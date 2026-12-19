@@ -2,7 +2,7 @@ import { CATALOG, CATALOG_KEYS } from '../../config/catalogRegistry.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { Partner } from '../../models/partners/index.js'
 
-const HIDDEN = new Set(['_id', '__v', 'createdAt', 'updatedAt', 'active', 'sortOrder', 'partner'])
+const HIDDEN = new Set(['_id', '__v', 'createdAt', 'updatedAt', 'active', 'sortOrder', 'partner', 'addedBy', 'addedByName', 'adminPrice'])
 
 /**
  * A blood bank's per-group unit counts are the bank's own business: a patient

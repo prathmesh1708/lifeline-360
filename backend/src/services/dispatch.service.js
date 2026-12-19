@@ -334,6 +334,7 @@ export async function broadcastSos(bookingId) {
   for (const d of drivers) {
     emitToUser(String(d.driver), 'offer:new', {
       ...trip,
+      fare: { ...trip.fare, ...(await driverTerms(updated.fare, d.driver)) },
       offer: { expiresAt, seconds, sos: true, distanceToPickupKm: d.distanceKm ?? null, etaMinutes: d.etaMinutes ?? null },
     })
     push(
@@ -461,6 +462,7 @@ export async function dispatchNext(bookingId) {
 
   for (const { presence, km, etaMin } of await candidates(booking, wide)) {
     const eta = etaMin ?? etaMinutes(km)
+    const terms = termsUpdate(await driverTerms(booking.fare, presence.user))
     // Reserve the driver so they can't get two offers at once.
     const reserved = await DriverPresence.findOneAndUpdate({ _id: presence._id, online: true, busyWith: null }, { busyWith: booking._id })
     if (!reserved) continue
@@ -470,6 +472,7 @@ export async function dispatchNext(bookingId) {
       { _id: booking._id, status: 'searching' },
       {
         offer: { driver: presence.user, expiresAt },
+        ...terms,
         $push: { offers: { driver: presence.user, distanceKm: km == null ? undefined : Math.round(km * 10) / 10, etaMinutes: eta ?? undefined, offeredAt: new Date() } },
       },
       { returnDocument: 'after' }
@@ -497,6 +500,13 @@ export async function dispatchNext(bookingId) {
   if (none) notifyAll(none)
 }
 
+/** What a driver keeps of a booked fare, at their own commission rate when the admin has set one. */
+export async function driverTerms(fare, driverId) {
+  const percent = await commissionPercent('ambulance', driverId)
+  return { commissionPercent: percent, driverShare: split(fare?.estimate ?? 0, percent).share }
+}
+const termsUpdate = (terms) => ({ 'fare.commissionPercent': terms.commissionPercent, 'fare.driverShare': terms.driverShare })
+
 /** Close the current offer (declined / timed out / driver went offline) and move on. */
 export async function endOffer(bookingId, driverId, response, reason = '') {
   const booking = await AmbulanceBooking.findOneAndUpdate(
@@ -519,15 +529,17 @@ export async function endOffer(bookingId, driverId, response, reason = '') {
 }
 
 async function assignDriver(bookingId, driverId, filter, by) {
-  const [partner, user] = await Promise.all([
+  const [partner, user, current] = await Promise.all([
     Partner.findOne({ user: driverId, role: 'driver', status: 'approved' }).lean(),
     DriverAccount.findById(driverId).select('phone name').lean(),
+    AmbulanceBooking.findById(bookingId).select('fare').lean(),
   ])
   if (!partner) throw new ApiError(403, 'Driver is not approved', { code: 'NOT_APPROVED' })
   const booking = await AmbulanceBooking.findOneAndUpdate(
     { _id: bookingId, ...filter },
     {
       status: 'accepted',
+      ...termsUpdate(await driverTerms(current?.fare, driverId)),
       driver: driverId,
       driverPartner: partner._id,
       driverSnapshot: { name: partner.displayName, phone: user?.phone, plate: partner.details?.vehicle?.plate, vehicleModel: partner.details?.vehicle?.model },

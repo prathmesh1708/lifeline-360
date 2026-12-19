@@ -115,6 +115,9 @@ export async function startDelivery(order) {
   // The rate riders are shown while the job is on offer; re-read when one accepts.
   const { commissionPercent } = await import('./ledger.service.js')
   const basePercent = await commissionPercent('medicine_delivery', null)
+  // Free for the customer is not free for the rider: Lifeline pays the amount set by the admin.
+  const charged = order.totals?.deliveryFee ?? 0
+  const riderFee = charged || Number(await getSetting('medicine.riderPayWhenFree')) || 0
   const delivery = await MedicineDelivery.create({
     code: await newDeliveryCode(),
     order: order._id,
@@ -131,7 +134,7 @@ export async function startDelivery(order) {
     },
     paymentMethod: order.paymentMethod,
     collectAmount: prepaid ? 0 : (order.totals?.total ?? 0),
-    deliveryFee: order.totals?.deliveryFee ?? 0,
+    deliveryFee: riderFee,
     commissionPercent: basePercent,
     timeline: [{ status: 'searching', by: 'system' }],
   })

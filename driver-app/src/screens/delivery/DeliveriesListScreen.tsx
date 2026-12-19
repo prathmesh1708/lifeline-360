@@ -529,7 +529,7 @@ export default function DeliveriesListScreen() {
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <T size={12.5} color={R.textSecondary}>
-                      Delivery Fee
+                      Delivery Pay
                     </T>
                     <T w="semibold" size={13} color={R.text}>
                       {rupees(selected.deliveryFee)}

@@ -84,6 +84,8 @@ export interface Medicine {
   inStock: boolean;
   /** Added by this pharmacy; customers see it once Lifeline 360 approves it. */
   pending?: boolean;
+  /** Lifeline (the admin) sets this price; the pharmacy only manages stock. */
+  priceLocked?: boolean;
 }
 
 export interface OrderItem {

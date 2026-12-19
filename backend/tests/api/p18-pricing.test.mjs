@@ -52,6 +52,7 @@ await edit('ambulance-types', 'als', { baseFare: 500, perKm: 100.5, fareMin: 0, 
 await edit('ambulance-types', 'als', { baseFare: 500, perKm: 100, fareMin: 0, fareMax: 0 })
 
 // a trip already booked keeps its fare when the price changes mid-trip; commission follows the admin's rate
+for (const x of (await A('GET', '/commission-rules?limit=100')).b.data.filter((y) => y.service === 'ambulance' && y.partner)) await A('DELETE', `/commission-rules/${x.id}`) // rates other suites gave this driver
 await commission('ambulance', 25)
 const drv = await signIn('9800000001', 'driver')
 await j('POST', '/driver/status', { online: true }, T(drv)); await j('POST', '/driver/location', { lat: 28.633, lng: 77.219 }, T(drv))
@@ -131,5 +132,90 @@ r = (await j('POST', '/app/lab/price', { items: ['l2'] }, T(cust))).b.data.total
 r = await appoint('video', '10:30'); const free = r.b.data
 ok('free consultation needs no payment', free?.total === 0 && free.payment?.status === 'paid', r.b)
 r = await j('POST', '/app/payments/start', { service: 'doctor', bookingId: free.id }, T(cust)); ok('nothing is sent to the gateway for ₹0', r.s === 409, r.b)
+
+// ---------- whose medicine price: the pharmacy's own until an admin sets one, then the admin's
+await settings({ 'medicine.deliveryFee': 30, 'medicine.freeDeliveryAbove': 100 })
+const stockRow = async (id) => (await j('GET', '/partner/vendor/catalogue', null, T(shop))).b.data.items.find((x) => x.id === id)
+const restock = (id, price) => j('PUT', `/partner/vendor/catalogue/${id}`, { price, stock: 50, lowStockAt: 5, inStock: true }, T(shop))
+const cat = (await j('GET', '/partner/vendor/catalogue', null, T(shop))).b.data.categories[0].id
+r = await j('POST', '/partner/vendor/catalogue', { name: 'Pricing Test Syrup', maker: 'Test Labs', pack: '100 ml', category: cat, mrp: 200, price: 150, stock: 50, lowStockAt: 5, inStock: true, rx: false }, T(shop)); const own = r.b.data
+ok('pharmacy sets the price of a medicine it adds', r.s === 201 && own.price === 150 && own.priceLocked === false, r.b)
+await edit('medicines', own.id, { active: true })
+ok('approving it at that price leaves the price with the pharmacy', (await stockRow(own.id)).priceLocked === false)
+r = await restock(own.id, 140); ok('pharmacy changes its price', r.s === 200 && r.b.data.price === 140, r.b)
+const pub = await listed('medicines', own.id)
+ok('customers pay the new pharmacy price', pub.price === 140)
+ok('who set the price stays internal', !('adminPrice' in pub) && !('addedBy' in pub), pub)
+await edit('medicines', own.id, { price: 120 })
+r = await stockRow(own.id); ok('admin sets a price: pharmacy sees it, locked', r.price === 120 && r.priceLocked === true, r)
+r = await restock(own.id, 180); ok('pharmacy can still save stock, not the price', r.s === 200 && r.b.data.price === 120 && r.b.data.stock === 50, r.b)
+ok('customers pay the admin price', (await listed('medicines', own.id)).price === 120)
+await edit('medicines', own.id, { price: 130 }); ok('a later admin change applies too', (await listed('medicines', own.id)).price === 130 && (await stockRow(own.id)).price === 130)
+ok('catalogue medicines are admin-priced', (await stockRow('m1')).priceLocked === true)
+r = await restock('m1', 45); ok('a pharmacy can’t change them', r.b.data.price === 40 && (await listed('medicines', 'm1')).price === 40, r.b)
+const buy = async (items) => { const x = (await j('POST', '/app/medicine/orders', { items, address: ADDR, paymentMethod: 'cod' }, T(cust))).b.data; await poll(async () => ((await j('GET', '/partner/vendor/orders', null, T(shop))).b.data || []).find((y) => y.id === x?.id && y.status === 'new')); return x }
+const q = await buy([{ medicine: own.id, qty: 1 }])
+r = await j('POST', `/partner/vendor/orders/${q.id}/accept`, { items: [{ medicine: own.id, price: 190, qty: 1 }, { medicine: 'm1', price: 50, qty: 1 }] }, T(shop))
+ok('a quote can’t go above the set prices', r.b.data?.totals.items === 170, r.b)
+await j('POST', `/app/medicine/orders/${q.id}/cancel`, { reason: 'test' }, T(cust))
+
+// ---------- riders are paid when delivery is free, at the admin's amount
+await commission('medicine_delivery', 10)
+const riders = []; for (const n of [1, 2, 3]) riders.push(await signIn(`980500000${n}`, 'driver'))
+for (const x of riders) await j('POST', '/delivery/status', { online: false }, T(x))
+// An earlier suite may have left one of them in the middle of a job.
+let rider; for (const x of riders) if (!(await j('GET', '/delivery/state', null, T(x))).b.data.job) { rider = x; break }
+await j('POST', '/delivery/status', { online: true }, T(rider)); await j('POST', '/delivery/location', { lat: 28.633, lng: 77.218 }, T(rider))
+// Going online can bring orders earlier suites left waiting; a rider busy with one isn't offered ours.
+for (let i = 0, quiet = 0; i < 40 && quiet < 5; i++) { const x = (await j('GET', '/delivery/state', null, T(rider))).b.data?.offer; quiet = x ? 0 : quiet + 1; if (x) await j('POST', `/delivery/offers/${x.id}/decline`, { reason: 'clearing' }, T(rider)); await sleep(200) }
+const offered = (code) => poll(async () => { const x = (await j('GET', '/delivery/state', null, T(rider))).b.data?.offer; if (x && x.orderCode !== code) await j('POST', `/delivery/offers/${x.id}/decline`, { reason: 'Not this one' }, T(rider)); return x?.orderCode === code ? x : null })
+const carry = async (items, between) => {
+  const x = await buy(items)
+  await j('POST', `/partner/vendor/orders/${x.id}/accept`, {}, T(shop)); await j('POST', `/partner/vendor/orders/${x.id}/ready`, null, T(shop))
+  const of = await offered(x.code); await between?.()
+  await j('POST', `/delivery/offers/${of?.id}/accept`, {}, T(rider)); await j('POST', `/delivery/jobs/${of?.id}/pickup`, null, T(rider))
+  const code = (await j('GET', `/app/medicine/orders/${x.id}`, null, T(cust))).b.data.deliveryOtp
+  const done = await j('POST', `/delivery/jobs/${of?.id}/delivered`, { otp: code, cashCollected: true }, T(rider))
+  const led = (await j('GET', '/partner/earnings', null, T(rider))).b.data.entries.filter((e) => e.bookingCode === x.code)
+  return { x, of, done, earned: led.find((e) => e.kind === 'earning')?.amount, cash: led.find((e) => e.kind === 'cash_collected')?.amount }
+}
+await settings({ 'medicine.riderPayWhenFree': 50 })
+let c = await carry([{ medicine: own.id, qty: 1 }], () => settings({ 'medicine.riderPayWhenFree': 80 }))
+ok('delivery is free for the customer', c.x.totals.deliveryFee === 0 && c.x.totals.total === 130, c.x.totals)
+ok('rider is offered the admin’s amount less commission', c.of?.earning === 45, c.of)
+ok('a job already offered keeps its amount', c.earned === 45, c)
+ok('rider hands over only what the customer paid', c.cash === -130, c.cash)
+c = await carry([{ medicine: own.id, qty: 1 }]); ok('the next job pays the new amount', c.earned === 72, c)
+c = await carry([{ medicine: 'm1', qty: 1 }]); ok('with a delivery fee the rider earns from the fee', c.x.totals.deliveryFee === 30 && c.earned === 27, c)
+await j('POST', '/delivery/status', { online: false }, T(rider))
+
+// ---------- the lab and Lifeline share the member discount, at the admin's split
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+const upload = async (path, fields = {}) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'doc.png'); return fetch(B + path, { method: 'POST', headers: T(lab), body: fd }) }
+const lab = await signIn('9722200091', 'lab')
+await j('PUT', '/partner/profile', { displayName: 'Split Diagnostics', city: 'New Delhi', area: 'Connaught Place', details: { ownerName: 'Dr Meera Kapoor', pathologist: 'Dr Arjun Rao, MD', registrationNo: 'DL-CEA-2299', accreditation: 'NABL MC-5529', gstin: '', phone: '01123456780', email: 'split@example.com', address: '15 Janpath, Connaught Place', pincode: '110001', homeCollection: true, collectionRadiusKm: 12, slotCapacity: 5 } }, T(lab))
+for (const [type, x] of [['cea', { number: 'DL-CEA-2299', expiryDate: day(400) }], ['pathologist', { number: 'DMC-88239' }], ['owner_id', { number: 'ABCDE1239F' }], ['lab_photo', {}]]) await upload(`/partner/documents/${type}`, x)
+const labId = (await j('POST', '/partner/submit', {}, T(lab))).b.data?.partner.id
+for (const t of ['cea', 'pathologist', 'owner_id', 'lab_photo']) await A('POST', `/partners/${labId}/documents/${t}/review`, { decision: 'approve' })
+r = await A('POST', `/partners/${labId}/review`, { decision: 'approve' }); ok('lab approved', r.s === 200, r.b)
+const exam = (await j('POST', '/lab/tests', { name: 'Split test', category: 'diabetes', price: 1000, mrp: 1200, sample: 'Blood' }, T(lab))).b.data
+const helper = (await j('POST', '/lab/collectors', { name: 'Ravi', phone: '9811122291' }, T(lab))).b.data
+await commission('lab', 20); await settings({ 'membership.labDiscountPercent': 25, 'membership.labDiscountLabShare': 40 })
+const bookLab = async () => (await j('POST', '/app/lab/bookings', { items: [exam.code], slotDate: day(1), slot: 's1', patient: PATIENT, address: ADDR, paymentMethod: 'cash' }, T(cust))).b.data
+const finishLab = async (b) => {
+  await j('POST', `/lab/bookings/${b.id}/assign`, { collectorId: helper.id }, T(lab))
+  for (const step of ['collected', 'processing', 'cash']) await j('POST', `/lab/bookings/${b.id}/${step}`, {}, T(lab))
+  await upload(`/lab/bookings/${b.id}/report`, { note: 'ok' })
+  return (await j('GET', '/lab/transactions', null, T(lab))).b.data.ledger.find((e) => e.kind === 'earning' && e.bookingCode === b.code)
+}
+const b1 = await bookLab(); ok('member pays 25% less', b1?.totals.memberDiscount === 250 && b1.totals.total === 1000 - 250 + (b1.totals.collectionFee || 0), b1)
+const full = Math.floor((b1.totals.total + 250) * 0.2)
+await settings({ 'membership.labDiscountLabShare': 100 })
+r = (await j('GET', '/lab/transactions', null, T(lab))).b.data; ok('lab panel is told the split', r.discountLabShare === 100, r.discountLabShare)
+let e = await finishLab(b1); ok('lab bears 40% of the discount, Lifeline 60%, as booked', e?.commission === full - 150 && e.amount === b1.totals.total - e.commission, e)
+e = await finishLab(await bookLab()); ok('new booking: the lab bears it all', e?.commission === full, e)
+await settings({ 'membership.labDiscountLabShare': 0 })
+e = await finishLab(await bookLab()); ok('0%: Lifeline bears it all, topping the lab up', e?.commission === full - 250 && e.amount === b1.totals.total + 250 - full, e)
+r = await settings({ 'membership.labDiscountLabShare': 101 }); ok('more than 100% refused', r.s === 422, r.b)
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0)

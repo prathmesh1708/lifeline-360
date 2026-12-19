@@ -23,6 +23,8 @@ const labBookingSchema = new Schema(
     address: { label: String, line: { type: String, required: true }, area: String, city: String, pincode: String, location: { lat: Number, lng: Number } },
     paymentMethod: { type: String, enum: ['online', 'cash'], default: 'online' },
     totals: { items: Number, mrp: Number, memberDiscount: Number, collectionFee: Number, total: Number },
+    /** Lab's part (%) of the member discount when booked; a later admin change doesn't touch it. */
+    discountLabShare: Number,
     agent: { name: String, phone: String, assignedAt: Date },
     collectedAt: Date,
     /** The registered lab whose tests were booked (Laboratory panel); it runs collection, testing and the report. Null = Lifeline operations run it. */

@@ -414,6 +414,7 @@ export function MedicineFormScreen() {
         rx,
         inStock: inStock && s > 0,
         pending: existing?.pending,
+        priceLocked: existing?.priceLocked,
       },
     });
     nav.goBack();
@@ -489,8 +490,13 @@ export function MedicineFormScreen() {
           <SectionHeading title="Pricing" />
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Field label="MRP (₹)" value={mrp} onChangeText={digits(setMrp)} keyboardType="number-pad" style={{ flex: 1 }} />
-            <Field label="Selling price (₹)" value={price} onChangeText={digits(setPrice)} keyboardType="number-pad" style={{ flex: 1 }} error={priceError} />
+            <Field label="Selling price (₹)" value={price} onChangeText={digits(setPrice)} keyboardType="number-pad" editable={!existing?.priceLocked} style={{ flex: 1 }} error={priceError} />
           </View>
+          {existing?.priceLocked ? (
+            <T size={12} color={P.textSecondary} lh={17}>
+              Lifeline 360 sets the price of this medicine. You can change your stock.
+            </T>
+          ) : null}
           {nMrp > 0 && nPrice > 0 && !priceError ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4 }}>
               <CheckCircle2 size={14} color={P.successText} strokeWidth={2.2} />

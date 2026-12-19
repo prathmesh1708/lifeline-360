@@ -596,15 +596,16 @@ async function vendorOrder(vendorId, orderId, statuses) {
 /**
  * Applies a pharmacy's changes to the items: mark missing (with an optional
  * substitute suggestion), lower the price or quantity, or add a catalogue
- * medicine (e.g. read off a prescription) at the pharmacy's own price.
+ * medicine (e.g. read off a prescription) at its catalogue price. A pharmacy can
+ * give a lower price, never a higher one.
  */
-async function applyEdits(o, edits = [], vendorId) {
+async function applyEdits(o, edits = []) {
   let changed = false
   const items = o.items.map((it) => {
     const e = edits?.find((x) => x.medicine === it.medicine)
     if (!e) return it.toObject()
     const price =
-      e.price != null ? Math.min(Number(e.price), it.mrp ?? Infinity) : it.price
+      e.price != null ? Math.min(Number(e.price), it.price) : it.price
     const qty = e.qty != null ? Number(e.qty) : it.qty
     if (
       Boolean(e.unavailable) !== it.unavailable ||
@@ -625,20 +626,16 @@ async function applyEdits(o, edits = [], vendorId) {
     (e) => !e.unavailable && !o.items.some((it) => it.medicine === e.medicine)
   )
   if (added.length) {
-    const [meds, mine] = await Promise.all([
-      Medicine.find({ code: { $in: added.map((e) => e.medicine) }, active: true }).lean(),
-      VendorItem.find({
-        vendor: vendorId,
-        medicine: { $in: added.map((e) => e.medicine) },
-      }).lean(),
-    ])
+    const meds = await Medicine.find({
+      code: { $in: added.map((e) => e.medicine) },
+      active: true,
+    }).lean()
     for (const e of added) {
       const m = meds.find((x) => x.code === e.medicine)
       if (!m)
         throw ApiError.validation('Please correct the highlighted fields.', {
           items: `${e.medicine} isn’t in the catalogue`,
         })
-      const own = mine.find((v) => v.medicine === m.code)?.price ?? m.price
       items.push({
         medicine: m.code,
         name: m.name,
@@ -646,7 +643,7 @@ async function applyEdits(o, edits = [], vendorId) {
         rx: m.rx,
         qty: Number(e.qty) || 1,
         mrp: m.mrp,
-        price: Math.min(e.price ?? own, m.mrp),
+        price: Math.min(e.price ?? m.price, m.price),
         unavailable: false,
         substitute: '',
       })
@@ -666,7 +663,7 @@ async function applyEdits(o, edits = [], vendorId) {
  */
 export async function requoteOrder(vendorId, orderId, { items: edits } = {}) {
   const o = await vendorOrder(vendorId, orderId, ['packing'])
-  const { items, changed } = await applyEdits(o, edits, vendorId)
+  const { items, changed } = await applyEdits(o, edits)
   if (!changed) return o
   const updated = await MedicineOrder.findOneAndUpdate(
     { _id: orderId, vendor: vendorId, status: 'packing' },
@@ -699,7 +696,7 @@ export async function acceptOrder(vendorId, orderId, { items: edits } = {}) {
   const partner = await Partner.findOne({ user: vendorId, role: 'vendor' }).lean()
   const user = await VendorAccount.findById(vendorId).select('phone').lean()
 
-  const { items, changed } = await applyEdits(o, edits, vendorId)
+  const { items, changed } = await applyEdits(o, edits)
   const quote = changed || o.needsPrescription
   const totals = computeTotals(items, await termsOf(o))
 
