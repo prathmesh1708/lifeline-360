@@ -1,0 +1,271 @@
+/* Partner role selection (/partner). Everything is scoped under .prs-screen. */
+
+.prs-screen {
+  --prs-teal: #009f87;
+  --prs-navy: #101b4c;
+  --prs-muted: #687795;
+  --prs-mint: #ddf8f0;
+
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  background:
+    radial-gradient(circle at 0% 30%, rgb(221 248 240 / 0.7) 0 64px, transparent 65px),
+    linear-gradient(180deg, #e8fbf7 0%, #ffffff 34%, #f7fafa 70%, #e8fbf7 100%);
+  color: var(--prs-navy);
+  font-family: Poppins, 'PlusJakartaSans-Regular', system-ui, sans-serif;
+}
+/* Keep every block at its natural height; short screens scroll instead. */
+.prs-screen > * {
+  flex-shrink: 0;
+}
+.prs-screen p,
+.prs-screen h1 {
+  margin: 0;
+}
+
+/* ---- Brand ---- */
+
+.prs-brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2.8vw, 12px);
+  padding: calc(env(safe-area-inset-top) + clamp(20px, 4.4dvh, 44px)) 20px 0
+    clamp(14px, 4.6vw, 20px);
+  animation: prs-fade 0.5s ease-out both;
+}
+.prs-brand > :not(.prs-decor) {
+  position: relative;
+}
+.prs-logo {
+  flex: none;
+  width: clamp(60px, 18vw, 78px);
+  height: auto;
+  animation: prs-pop 0.55s ease-out both;
+}
+.prs-name {
+  font-size: clamp(23px, 6.9vw, 29px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.prs-name span {
+  color: var(--prs-teal);
+}
+.prs-tagline {
+  color: var(--prs-muted);
+  font-size: clamp(11.5px, 3.3vw, 13.5px);
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.prs-decor {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(104px, 33vw, 146px);
+  height: auto;
+  pointer-events: none;
+}
+
+/* ---- Welcome ---- */
+
+.prs-welcome {
+  padding: clamp(24px, 5dvh, 46px) 20px clamp(16px, 3dvh, 28px);
+  text-align: center;
+  animation: prs-fade 0.5s 0.1s ease-out both;
+}
+/* The website's global h1 style sets its own font and colour. */
+.prs-welcome h1 {
+  color: inherit;
+  font-family: inherit;
+  font-size: clamp(26px, 7.8vw, 33px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.prs-welcome p {
+  margin-top: 6px;
+  color: var(--prs-muted);
+  font-size: clamp(13.5px, 3.8vw, 15.5px);
+  line-height: 1.5;
+}
+
+/* ---- Cards ---- */
+
+.prs-cards {
+  display: grid;
+  gap: clamp(14px, 2.2dvh, 20px);
+  padding: 0 clamp(14px, 4.6vw, 20px);
+}
+.prs-card {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: clamp(120px, 17.5dvh, 150px);
+  padding: 12px;
+  border: 1px solid #c9ebe4;
+  border-radius: 24px;
+  background: linear-gradient(120deg, #ffffff 55%, #f3fcfa 100%);
+  box-shadow: 0 8px 24px rgb(16 27 76 / 0.07);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+  animation: prs-rise 0.5s 0.18s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.prs-card + .prs-card {
+  animation-delay: 0.27s;
+}
+.prs-card-art {
+  flex: none;
+  width: clamp(84px, 26vw, 114px);
+}
+.prs-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.prs-card-text {
+  flex: 1;
+  min-width: 0;
+  margin-left: clamp(8px, 2.6vw, 12px);
+  padding: 8px 6px 8px clamp(10px, 3vw, 14px);
+  border-left: 1.5px solid #a5e0d4;
+}
+.prs-card-title,
+.prs-card-desc {
+  display: block;
+}
+.prs-card-title {
+  font-size: clamp(14.5px, 4.1vw, 17px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.prs-card-desc {
+  margin-top: 4px;
+  color: var(--prs-muted);
+  font-size: clamp(12px, 3.3vw, 13px);
+  line-height: 1.5;
+}
+.prs-card-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--prs-mint);
+  color: #00705f;
+  font-size: 11px;
+  font-weight: 500;
+}
+.prs-card-arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(34px, 10vw, 42px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--prs-mint);
+  color: var(--prs-teal);
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+@media (hover: hover) {
+  .prs-card:hover {
+    border-color: var(--prs-teal);
+    box-shadow: 0 12px 30px rgb(0 159 135 / 0.16);
+  }
+  .prs-card:hover .prs-card-arrow {
+    transform: translateX(3px);
+  }
+}
+.prs-card:focus-visible {
+  outline: 3px solid var(--prs-teal);
+  outline-offset: 3px;
+}
+.prs-card:active {
+  transform: scale(0.98);
+  border-color: var(--prs-teal);
+}
+.prs-card:active .prs-card-arrow {
+  transform: translateX(3px);
+  background: var(--prs-teal);
+  color: #fff;
+}
+
+/* ---- Footer ---- */
+
+.prs-footer {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  animation: prs-fade 0.6s 0.35s ease-out both;
+}
+.prs-trust {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: clamp(18px, 3dvh, 28px) 20px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.prs-trust svg {
+  flex: none;
+  color: var(--prs-teal);
+}
+.prs-trust::before,
+.prs-trust::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #9fdccf);
+}
+.prs-trust::after {
+  transform: scaleX(-1);
+}
+.prs-city {
+  display: block;
+  width: 100%;
+  height: clamp(100px, 20dvh, 190px);
+}
+
+@keyframes prs-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes prs-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+@keyframes prs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prs-screen * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

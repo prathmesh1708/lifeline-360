@@ -11,6 +11,7 @@ const UserApp = lazy(() => import('@/modules/user-app'))
 const DriverApp = lazy(() => import('@/modules/driver-app'))
 const DriverRoleSelect = lazy(() => import('@/modules/driver-app/role-select'))
 const PartnerApp = lazy(() => import('@/modules/partner-app'))
+const PartnerRoleSelect = lazy(() => import('@/modules/partner-app/role-select'))
 const BloodBankPanel = lazy(() => import('@/modules/bloodbank-panel'))
 const LabPanel = lazy(() => import('@/modules/lab-panel'))
 const HospitalPanel = lazy(() => import('@/modules/hospital-panel'))
@@ -81,11 +82,9 @@ export default function AppRoutes() {
         <Route
           path="/partner"
           element={
-            <LoginChooser
-              app="partner"
-              title="Lifeline 360 Partner"
-              subtitle="Which login are you signing in with?"
-            />
+            <Suspense fallback={<PageLoader />}>
+              <LoginChooser app="partner" Screen={PartnerRoleSelect} />
+            </Suspense>
           }
         />
         <Route path="/partner/pharmacy/*" element={<Login Component={PartnerApp} role="vendor" />} />
