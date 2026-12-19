@@ -26,7 +26,7 @@ export default function FeatureGrid({
     >
       {features.map((feature) => (
         <StaggerItem
-          key={feature.title}
+          key={feature.id ?? feature.title}
           variant="rise"
           className="group rounded-3xl bg-white p-6 ring-1 ring-ink-200/70 transition-[box-shadow,translate] duration-500 ring-inset hover:-translate-y-1 hover:shadow-card-hover sm:p-7"
         >

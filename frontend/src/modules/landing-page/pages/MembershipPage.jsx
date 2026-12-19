@@ -1,49 +1,43 @@
-import { useFaqs, useMembership } from '@/context/SiteDataContext'
+import {
+  useContent,
+  useFaqs,
+  useMembership,
+  useServices,
+} from '@/context/SiteDataContext'
 import Reveal from '@/components/motion/Reveal'
 import StaggerGroup from '@/components/motion/StaggerGroup'
 import StaggerItem from '@/components/motion/StaggerItem'
 import Seo from '@/components/seo/Seo'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
+import ContentHeading from '@/components/ui/ContentHeading'
 import Icon from '@/components/ui/Icon'
 import Photo from '@/components/ui/Photo'
-import SectionHeading from '@/components/ui/SectionHeading'
 import { cn } from '@/lib/cn'
-import seniorCouple from '../assets/images/senior-couple.webp'
+import ContentHero from '../components/common/ContentHero'
 import CtaBand from '../components/common/CtaBand'
 import FaqAccordion from '../components/common/FaqAccordion'
 import FeatureGrid from '../components/common/FeatureGrid'
 import JourneyTimeline from '../components/common/JourneyTimeline'
-import PageHero from '../components/common/PageHero'
 import MembershipCard from '../components/mockups/MembershipCard'
-import { formatPlanPrice, membershipIncludes } from '../data/membership'
-import { membershipTile } from '../data/services'
-
-const NOTIFY_LINK = '/contact?topic=membership'
+import { formatPlanPrice } from '../data/membership'
 
 export default function MembershipPage() {
+  const c = useContent()
   const { getFaqItems } = useFaqs()
+  const service = useServices().find((item) => item.slug === 'membership')
   const { membershipPlans, membershipBenefits } = useMembership()
   return (
     <>
-      <Seo
-        title="Membership"
-        description="Monthly and annual Lifeline 360 membership plans with a digital membership card, renewal reminders and benefits across services."
-      />
+      <Seo page="membership" />
 
-      <PageHero
+      <ContentHero
+        name="web.membership"
         breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Membership' }]}
-        eyebrow="Lifeline 360 Membership"
-        title="One membership for every kind of care"
-        description="Choose a monthly or annual plan, pay online and carry your digital membership card in the app. Benefits apply across Lifeline 360 services."
         actions={
           <>
-            <Button to={NOTIFY_LINK} size="lg" icon="arrowRight">
-              Get notified at launch
-            </Button>
-            <Button to="#plans" size="lg" variant="outline">
-              Compare plans
-            </Button>
+            <ContentButton name="web.membership.button" size="lg" icon="arrowRight" />
+            <ContentButton name="web.membership.button2" size="lg" variant="outline" />
           </>
         }
         visual={
@@ -54,7 +48,7 @@ export default function MembershipPage() {
             />
             <MembershipCard className="relative" />
             <p className="relative mt-5 text-center text-xs text-ink-400">
-              Sample card. Move your pointer over it.
+              {c('web.membership.cardNote')}
             </p>
           </div>
         }
@@ -62,12 +56,7 @@ export default function MembershipPage() {
 
       <section id="plans" className="scroll-mt-24 py-20 sm:py-28">
         <Container width="wide" className="flex flex-col gap-12">
-          <SectionHeading
-            align="center"
-            eyebrow="Plans"
-            title="Monthly or annual, your choice"
-            description="Pricing and the final benefit list will be announced when membership launches."
-          />
+          <ContentHeading name="web.membership.plans" align="center" />
 
           <StaggerGroup className="mx-auto grid w-full max-w-4xl gap-6 md:grid-cols-2">
             {membershipPlans.map((plan) => {
@@ -100,9 +89,9 @@ export default function MembershipPage() {
                     >
                       {plan.name}
                     </p>
-                    {featured ? (
+                    {featured && c('web.membership.plans.highlight') ? (
                       <span className="rounded-full bg-aqua-400/15 px-3 py-1 text-xs font-semibold text-aqua-200 ring-1 ring-aqua-300/30 ring-inset">
-                        One payment a year
+                        {c('web.membership.plans.highlight')}
                       </span>
                     ) : null}
                   </div>
@@ -124,7 +113,7 @@ export default function MembershipPage() {
                           featured ? 'text-aqua-200' : 'text-brand-700'
                         )}
                       >
-                        Price announced at launch
+                        {c('web.membership.plans.noPrice')}
                       </p>
                     )}
                     <p
@@ -156,14 +145,12 @@ export default function MembershipPage() {
                     ))}
                   </ul>
 
-                  <Button
-                    to={NOTIFY_LINK}
+                  <ContentButton
+                    name="web.membership.plans.button"
                     variant={featured ? 'light' : 'outline'}
                     icon="arrowRight"
                     className="relative mt-auto self-start"
-                  >
-                    Get notified
-                  </Button>
+                  />
                 </StaggerItem>
               )
             })}
@@ -173,11 +160,8 @@ export default function MembershipPage() {
 
       <section className="bg-ink-50/70 py-20 sm:py-28">
         <Container width="wide" className="flex flex-col gap-12">
-          <SectionHeading
-            eyebrow="Included with every plan"
-            title="Your membership, always in your pocket"
-          />
-          <FeatureGrid features={membershipIncludes} columns={4} />
+          <ContentHeading name="web.membership.includes" />
+          <FeatureGrid features={c('web.membership.includes.items')} columns={4} />
         </Container>
       </section>
 
@@ -185,19 +169,15 @@ export default function MembershipPage() {
         <Container width="wide" className="grid items-center gap-14 lg:grid-cols-2">
           <Reveal variant="left" className="relative order-2 lg:order-1">
             <Photo
-              src={seniorCouple}
-              alt="A smiling senior couple standing together outdoors, one holding a rose"
+              src={c('web.membership.benefits.photo')}
+              alt={c('web.membership.benefits.photoAlt')}
               position="50% 30%"
               className="aspect-[4/3] rounded-5xl shadow-float"
             />
           </Reveal>
 
           <div className="order-1 flex flex-col gap-8 lg:order-2">
-            <SectionHeading
-              eyebrow="Benefits being planned"
-              title="More care for members"
-              description="These are the benefits planned for membership. The final list will be confirmed at launch."
-            />
+            <ContentHeading name="web.membership.benefits" />
             <StaggerGroup as="ul" className="flex flex-col gap-4">
               {membershipBenefits.map((benefit) => (
                 <StaggerItem
@@ -224,15 +204,11 @@ export default function MembershipPage() {
       <section className="bg-ink-50/70 py-20 sm:py-28">
         <Container width="wide" className="grid items-start gap-12 lg:grid-cols-12">
           <div className="flex flex-col gap-6 lg:col-span-5">
-            <SectionHeading
-              eyebrow="How it works"
-              title="From plan to benefits in four steps"
-              description="Buy and manage membership entirely in the app."
-            />
+            <ContentHeading name="web.membership.steps" />
           </div>
           <Reveal delay={0.1} className="lg:col-span-7">
             <div className="rounded-4xl bg-white p-6 shadow-card ring-1 ring-ink-200/70 sm:p-9">
-              <JourneyTimeline steps={membershipTile.journey} tone="brand" />
+              <JourneyTimeline steps={service.steps} tone="brand" />
             </div>
           </Reveal>
         </Container>
@@ -241,7 +217,7 @@ export default function MembershipPage() {
       <section className="py-20 sm:py-24">
         <Container width="wide" className="grid gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-4">
-            <SectionHeading eyebrow="FAQs" title="Membership questions" />
+            <ContentHeading name="web.membership.faq" />
           </div>
           <Reveal delay={0.1} className="lg:col-span-8">
             <FaqAccordion items={getFaqItems('membership')} />

@@ -7,13 +7,16 @@
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DriverStoreProvider } from './src/store/DriverStore';
+import AppGate from './src/components/AppGate';
 import RootNavigator from './src/navigation/RootNavigator';
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <DriverStoreProvider>
-        <RootNavigator />
+        <AppGate>
+          <RootNavigator />
+        </AppGate>
       </DriverStoreProvider>
     </SafeAreaProvider>
   );

@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, View } from '
 import { CheckCircle2, Clock, FileText, MapPin, Minus, PartyPopper, Pencil, Phone, Plus, Search, ShieldCheck, X, XCircle } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, BottomBar, Button, Chip, Field, InfoRow, RadioDot, SearchBox, Section, StatusBadge, Timeline } from '../components/ui';
+import BannerCarousel from '../components/BannerCarousel';
 import { colors, radius, service } from '../theme';
 import { bloodBanks, bloodComponents, bloodGroups, hospitals } from '../data/catalog';
 import { newId, useStore } from '../store/AppStore';
@@ -146,6 +147,7 @@ export function BloodRequestScreen({ navigation }: any) {
       <AppBar title="Find blood" subtitle="Choose a blood bank near you" />
       <FlowSteps current={0} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }} keyboardShouldPersistTaps="handled">
+        <BannerCarousel placement="blood" navigation={navigation} style={{ marginHorizontal: -16 }} />
         <SearchBox placeholder="Search blood bank or area" value={q} onChangeText={setQ} />
         {!live ? <T size={12} color={colors.amberText}>You seem to be offline. We’ll check availability before you request.</T> : null}
         {!banks ? <ActivityIndicator color={S.fg} style={{ marginTop: 24 }} /> : null}

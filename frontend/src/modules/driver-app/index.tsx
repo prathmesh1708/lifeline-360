@@ -18,6 +18,7 @@ import { applyLoginScope, loginForRole, type DriverLoginRole } from '@/modules/a
 import { DriverStoreProvider } from './store/DriverStore';
 import { setLoginRole } from './api/client';
 import { authApi } from './api/auth';
+import AppGate from './components/AppGate';
 import RootNavigator from './navigation/RootNavigator';
 
 /**
@@ -60,7 +61,9 @@ export default function DriverApp({ role = 'driver' }: { role?: DriverLoginRole 
       <SafeAreaProvider>
         <DriverStoreProvider>
           <RoleGuard role={role} />
-          <RootNavigator basePath={basePath} />
+          <AppGate>
+            <RootNavigator basePath={basePath} />
+          </AppGate>
         </DriverStoreProvider>
       </SafeAreaProvider>
     </AppFrame>

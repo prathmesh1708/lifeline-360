@@ -23,6 +23,9 @@ import { colors, radius, shadow } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
 import { rupees } from '../../utils/format';
 import DeliveryHomeScreen from './DeliveryHomeScreen';
+import BannerCarousel from '../../components/BannerCarousel';
+import { useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
 
 /** Medicine delivery riders get their own home; ambulance drivers this one. */
 export default function HomeScreen() {
@@ -31,6 +34,7 @@ export default function HomeScreen() {
 }
 
 function AmbulanceHomeScreen() {
+  useAppConfig();
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const {
@@ -136,6 +140,8 @@ function AmbulanceHomeScreen() {
         {/* Online / Offline status toggle */}
         <OnlineToggle isOnline={isOnline} onToggle={toggleOnline} />
 
+        <BannerCarousel login="driver" style={{ marginTop: 16 }} />
+
         {/* Map View showing current position */}
         <View
           style={{
@@ -222,7 +228,7 @@ function AmbulanceHomeScreen() {
               {activeTrip.stage !== 'IDLE' ? 'On an emergency trip' : isOnline ? 'Waiting for emergency requests' : 'You are offline'}
             </T>
             <T size={11} color={colors.muted}>
-              Emergencies near you arrive here while you are online.
+              {content('driver.ambulance.waiting')}
             </T>
           </View>
         </View>

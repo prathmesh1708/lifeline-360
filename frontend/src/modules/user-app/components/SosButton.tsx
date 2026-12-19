@@ -2,6 +2,9 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Linking, Platform, Pressable, Vibration, View } from '@/modules/app-kit/rn';
 import { Phone, Siren } from 'lucide-react';
 import T from './T';
+import { emergencyNumber } from '../api/catalog';
+import { content } from '../api/content';
+import { telLink } from '../api/help';
 import { colors, shadow } from '../theme';
 import { ambulanceApi, quickLocation } from '../api/ambulance';
 import { ApiError } from '../api/client';
@@ -53,9 +56,9 @@ export function SosButton({ navigation }: { navigation: any }) {
       navigation.navigate('AmbulanceSearching', { id: b.code });
     } catch (e) {
       const err = e as ApiError;
-      Alert.alert('Could not send the SOS', `${err.message}\n\nCall 112 now if this is life-threatening.`, [
+      Alert.alert('Could not send the SOS', `${err.message}\n\nCall ${emergencyNumber()} now if this is life-threatening.`, [
         { text: 'Close', style: 'cancel' },
-        { text: 'Call 112', onPress: () => Linking.openURL('tel:112') },
+        { text: `Call ${emergencyNumber()}`, onPress: () => Linking.openURL(telLink(emergencyNumber())) },
       ]);
     } finally {
       setBusy(false);
@@ -102,16 +105,16 @@ export function SosButton({ navigation }: { navigation: any }) {
         </View>
         <View style={{ flex: 1 }}>
           <T w="extrabold" size={15} color={colors.redText}>
-            {busy ? 'Sending SOS…' : 'Emergency ambulance'}
+            {busy ? 'Sending SOS…' : content('user.sos.title')}
           </T>
           <T size={12} color={colors.redText} style={{ marginTop: 2 }} lh={16}>
-            {busy ? 'Alerting ambulances near you' : holding ? 'Keep holding…' : 'Hold to alert every free ambulance near you'}
+            {busy ? 'Alerting ambulances near you' : holding ? 'Keep holding…' : content('user.sos.text')}
           </T>
         </View>
         <Pressable
-          onPress={() => Linking.openURL('tel:112')}
+          onPress={() => Linking.openURL(telLink(emergencyNumber()))}
           hitSlop={8}
-          accessibilityLabel="Call 112"
+          accessibilityLabel={`Call ${emergencyNumber()}`}
           style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#F3C9CB' }}
         >
           <Phone size={18} color={colors.redText} />

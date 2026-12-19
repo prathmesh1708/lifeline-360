@@ -9,6 +9,9 @@ import { useDriverStore } from '../../store/DriverStore';
 import { rupees } from '../../utils/format';
 import { AvailabilityCard, D, MiniStat, ShiftCard, StandbyZoneCard } from './DashboardParts';
 import DeliveryHomeScreen from './DeliveryHomeScreen';
+import BannerCarousel from '../../components/BannerCarousel';
+import { useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
 
 /**
  * Driver dashboard (web). Enhanced layout over the same data and actions as the
@@ -21,6 +24,7 @@ export default function HomeScreen() {
 }
 
 function AmbulanceHomeScreen() {
+  useAppConfig();
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { profile, isOnline, toggleOnline, todayStats, activeTrip, kyc } = useDriverStore();
@@ -136,6 +140,8 @@ function AmbulanceHomeScreen() {
         {/* Online / offline */}
         <AvailabilityCard isOnline={isOnline} busy={toggling} onToggle={onToggle} />
 
+        <BannerCarousel login="driver" style={{ marginTop: 16 }} />
+
         {/* Current standby zone */}
         <StandbyZoneCard isOnline={isOnline} zone={zone} />
 
@@ -180,7 +186,7 @@ function AmbulanceHomeScreen() {
               {activeTrip.stage !== 'IDLE' ? 'On an emergency trip' : isOnline ? 'Waiting for emergency requests' : 'You are offline'}
             </T>
             <T size={11.5} color={D.muted} style={{ marginTop: 1 }}>
-              Emergencies near you arrive here while you are online.
+              {content('driver.ambulance.waiting')}
             </T>
           </View>
         </View>

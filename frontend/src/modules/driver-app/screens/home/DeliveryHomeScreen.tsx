@@ -19,6 +19,9 @@ import { useDriverStore } from '../../store/DriverStore';
 import { useDeliveryStore } from '../../store/DeliveryStore';
 import { R } from '../../theme/deliveryTheme';
 import { greeting, rupees } from '../../utils/format';
+import BannerCarousel from '../../components/BannerCarousel';
+import { useAppConfig } from '../../api/appConfig';
+import { emptyScreen } from '../../api/content';
 
 const isToday = (iso: string | null) =>
   Boolean(iso) && new Date(iso as string).toDateString() === new Date().toDateString();
@@ -31,6 +34,8 @@ export default function DeliveryHomeScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { profile, kyc } = useDriverStore();
+  useAppConfig();
+  const empty = emptyScreen('driver.rider.empty', 'home');
   const {
     online,
     toggleOnline,
@@ -201,14 +206,17 @@ export default function DeliveryHomeScreen() {
               <ActiveDeliveryCard job={job} onPress={() => nav.navigate('ActiveDelivery')} />
             ) : (
               <EmptyState
-                title="No active deliveries right now."
-                subtitle="Stay online to receive new pharmacy orders."
+                image={empty.image}
+                title={empty.title}
+                subtitle={empty.text}
                 actionLabel={online ? undefined : 'Go Online'}
                 onAction={online ? undefined : toggleOnline}
               />
             )}
           </View>
         </RiderFadeIn>
+
+        <BannerCarousel login="medicine_delivery" style={{ marginBottom: 18 }} />
 
         {/* Today's Delivery Progress */}
         <RiderFadeIn delay={0.18}>

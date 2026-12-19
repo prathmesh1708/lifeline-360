@@ -3,67 +3,78 @@ import Reveal from '@/components/motion/Reveal'
 import StaggerGroup from '@/components/motion/StaggerGroup'
 import StaggerItem from '@/components/motion/StaggerItem'
 import Seo from '@/components/seo/Seo'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
 import Icon from '@/components/ui/Icon'
-import { useSiteConfig } from '@/context/SiteDataContext'
-import supportAgent from '../assets/images/support-agent.webp'
-import PageHero from '../components/common/PageHero'
+import { useContent, useSiteConfig } from '@/context/SiteDataContext'
+import { cn } from '@/lib/cn'
+import ContentHero from '../components/common/ContentHero'
 import ContactForm from '../components/forms/ContactForm'
 
 export default function ContactPage() {
+  const c = useContent()
   const siteConfig = useSiteConfig()
   const [searchParams] = useSearchParams()
   const topic = searchParams.get('topic') ?? ''
-  const { phone, phoneHref, email, emailHref, partnerEmail, partnerEmailHref, address } =
-    siteConfig.contact
+  const contact = siteConfig.contact
+  const emergencyTitle = c('web.contact.emergency.title')
+  const faqTitle = c('web.contact.faq.title')
 
   const channels = [
     {
       icon: 'phoneCall',
       title: 'Call us',
-      value: phone,
-      href: phoneHref,
-      note: 'Services, bookings and support',
+      value: contact.phone,
+      href: contact.phoneHref,
+      note: c('web.contact.phoneNote'),
+    },
+    {
+      icon: 'message',
+      title: 'WhatsApp',
+      value: contact.whatsapp,
+      href: contact.whatsappHref,
+      note: c('web.contact.whatsappNote'),
     },
     {
       icon: 'mail',
       title: 'Email us',
-      value: email,
-      href: emailHref,
-      note: 'Questions and feedback',
+      value: contact.email,
+      href: contact.emailHref,
+      note: c('web.contact.emailNote'),
     },
     {
       icon: 'heartHandshake',
       title: 'Partner enquiries',
-      value: partnerEmail,
-      href: partnerEmailHref,
-      note: 'Pharmacies, carers, drivers, labs, blood banks',
+      value: contact.partnerEmail,
+      href: contact.partnerEmailHref,
+      note: c('web.contact.partnerNote'),
     },
-    { icon: 'mapPin', title: 'Office', value: address, note: 'Corporate office' },
-  ]
+    {
+      icon: 'mapPin',
+      title: 'Office',
+      value: contact.address,
+      href: contact.mapHref,
+      note: c('web.contact.officeNote'),
+    },
+  ].filter((channel) => channel.value)
 
   return (
     <>
-      <Seo
-        title="Contact us"
-        description="Contact the Lifeline 360 team about our healthcare services, membership or partnering with us."
-      />
+      <Seo page="contact" />
 
-      <PageHero
+      <ContentHero
+        name="web.contact"
         breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Contact' }]}
-        eyebrow="Contact"
-        title="Talk to the Lifeline 360 team"
-        description="Questions about a service, membership or partnering with us? Send a message or reach us directly. We’re glad to help."
-        image={supportAgent}
-        imageAlt="A smiling support agent wearing a headset"
-        imagePosition="50% 35%"
+        photoPosition="50% 35%"
       />
 
       <section className="pt-4 pb-6">
         <Container width="wide">
           <StaggerGroup
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className={cn(
+              'grid gap-4 sm:grid-cols-2',
+              channels.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+            )}
             stagger={0.06}
           >
             {channels.map((channel) => {
@@ -87,6 +98,9 @@ export default function ContactPage() {
                   {channel.href ? (
                     <a
                       href={channel.href}
+                      {...(/^https?:/.test(channel.href)
+                        ? { target: '_blank', rel: 'noopener noreferrer' }
+                        : {})}
                       className="group flex h-full flex-col gap-4 rounded-3xl bg-white p-6 ring-1 ring-ink-200/70 transition-[box-shadow,translate] duration-500 ring-inset hover:-translate-y-1 hover:shadow-card-hover"
                     >
                       {content}
@@ -106,58 +120,61 @@ export default function ContactPage() {
       <section className="py-16 sm:py-20">
         <Container width="wide" className="grid gap-8 lg:grid-cols-12">
           <Reveal className="rounded-4xl bg-white p-6 shadow-card ring-1 ring-ink-200/70 sm:p-10 lg:col-span-7">
-            <h2 className="text-display-xs sm:text-display-sm">Send us a message</h2>
+            <h2 className="text-display-xs sm:text-display-sm">
+              {c('web.contact.form.title')}
+            </h2>
             <p className="mt-3 mb-8 text-base leading-relaxed text-ink-500">
-              Share a few details and the right person on our team will get back to you.
+              {c('web.contact.form.text')}
             </p>
             {/* Keyed on topic so ?topic=… links preselect it even when already on the page. */}
             <ContactForm key={topic} defaultTopic={topic} />
           </Reveal>
 
           <div className="flex flex-col gap-6 lg:col-span-5">
-            <Reveal
-              delay={0.1}
-              className="relative overflow-hidden rounded-4xl bg-linear-to-br from-emergency-700 to-emergency-500 p-8 text-white"
-            >
-              <div
-                aria-hidden="true"
-                className="absolute -top-12 -right-12 h-44 w-44 rounded-full bg-white/10 blur-2xl"
-              />
-              <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
-                <Icon name="ambulance" size={24} />
-              </span>
-              <p className="relative mt-5 font-display text-xl font-bold">
-                Need an ambulance now?
-              </p>
-              <p className="relative mt-2 text-[0.9375rem] leading-relaxed text-white/85">
-                Book from the Lifeline 360 app and follow it live. In a life-threatening
-                emergency, call {siteConfig.emergencyNumber}.
-              </p>
-              <Button
-                to="/services/ambulance"
-                variant="light"
-                icon="arrowRight"
-                className="relative mt-6"
+            {emergencyTitle ? (
+              <Reveal
+                delay={0.1}
+                className="relative overflow-hidden rounded-4xl bg-linear-to-br from-emergency-700 to-emergency-500 p-8 text-white"
               >
-                How ambulance booking works
-              </Button>
-            </Reveal>
+                <div
+                  aria-hidden="true"
+                  className="absolute -top-12 -right-12 h-44 w-44 rounded-full bg-white/10 blur-2xl"
+                />
+                <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
+                  <Icon name="ambulance" size={24} />
+                </span>
+                <p className="relative mt-5 font-display text-xl font-bold">
+                  {emergencyTitle}
+                </p>
+                <p className="relative mt-2 text-[0.9375rem] leading-relaxed text-white/85">
+                  {c('web.contact.emergency.text')}
+                </p>
+                <ContentButton
+                  name="web.contact.emergency.button"
+                  variant="light"
+                  icon="arrowRight"
+                  className="relative mt-6"
+                />
+              </Reveal>
+            ) : null}
 
-            <Reveal
-              delay={0.15}
-              className="rounded-4xl bg-ink-50 p-8 ring-1 ring-ink-100 ring-inset"
-            >
-              <p className="font-display text-xl font-bold text-ink-900">
-                Looking for a quick answer?
-              </p>
-              <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-500">
-                Most questions about services, membership and partnering are answered in
-                our FAQs.
-              </p>
-              <Button to="/faqs" variant="outline" icon="arrowRight" className="mt-6">
-                Browse FAQs
-              </Button>
-            </Reveal>
+            {faqTitle ? (
+              <Reveal
+                delay={0.15}
+                className="rounded-4xl bg-ink-50 p-8 ring-1 ring-ink-100 ring-inset"
+              >
+                <p className="font-display text-xl font-bold text-ink-900">{faqTitle}</p>
+                <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-500">
+                  {c('web.contact.faq.text')}
+                </p>
+                <ContentButton
+                  name="web.contact.faq.button"
+                  variant="outline"
+                  icon="arrowRight"
+                  className="mt-6"
+                />
+              </Reveal>
+            ) : null}
           </div>
         </Container>
       </section>

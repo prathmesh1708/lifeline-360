@@ -5,6 +5,9 @@ import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, InfoRow, RadioDot, Rating, Section, StatusBadge, Timeline } from '../components/ui';
 import { AddressSummary, PatientPicker } from '../components/pickers';
 import { Fade } from '../components/brand';
+import BannerCarousel from '../components/BannerCarousel';
+import { content } from '../api/content';
+import { pictureSource } from '../api/pictures';
 import { colors, radius, service } from '../theme';
 import { caretakers, images, nextDays, nursingServices } from '../data/catalog';
 import { rupees } from '../utils/format';
@@ -25,15 +28,15 @@ export function NursingHomeScreen({ navigation }: any) {
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
         <View style={{ backgroundColor: colors.white, padding: 16 }}>
           <View style={{ height: 150, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: S.bg }}>
-            <Image source={images.bannerNurse} style={{ position: 'absolute', right: 0, width: '62%', height: '100%' }} resizeMode="cover" />
+            <Image source={pictureSource(content('user.nursing.image'))} style={{ position: 'absolute', right: 0, width: '62%', height: '100%' }} resizeMode="cover" />
             <Fade color={S.bg} stops={[0.4, 0.75]} />
             <View style={{ position: 'absolute', left: 16, top: 16, width: 180, gap: 6 }}>
-              <T w="extrabold" size={20} color={S.text} lh={24}>Trusted care at home</T>
-              <T size={12} color={S.text} lh={17}>Verified nurses and caretakers, background-checked and trained.</T>
+              <T w="extrabold" size={20} color={S.text} lh={24}>{content('user.nursing.title')}</T>
+              <T size={12} color={S.text} lh={17}>{content('user.nursing.text')}</T>
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 16, marginTop: 14 }}>
-            {['ID & police verified', 'Trained staff', 'Replacement on request'].map((t) => (
+            {content('user.nursing.points').map((t) => (
               <View key={t} style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                 <ShieldCheck size={15} color={S.fg} />
                 <T w="semibold" size={11} color={colors.ink2} style={{ flex: 1 }}>{t}</T>
@@ -41,6 +44,7 @@ export function NursingHomeScreen({ navigation }: any) {
             ))}
           </View>
         </View>
+        <BannerCarousel placement="nursing" navigation={navigation} style={{ marginVertical: 8 }} />
         <Section title="Choose a service">
           {nursingServices.map((s, i) => (
             <Pressable key={s.id} onPress={() => navigation.navigate('NursingService', { id: s.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: i === nursingServices.length - 1 ? 0 : 1, borderBottomColor: '#EEF0EF' }}>

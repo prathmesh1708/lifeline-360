@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import PageLoader from '@/components/ui/PageLoader'
+import contentDefaults from '@/config/content-defaults.json'
 import { env } from '@/config/env'
 import { siteConfig as fallbackConfig } from '@/config/site'
 import { faqCategories as fallbackFaqs } from '@/modules/landing-page/data/faqs'
@@ -7,16 +9,25 @@ import {
   membershipBenefits as fallbackBenefits,
   membershipPlans as fallbackPlans,
 } from '@/modules/landing-page/data/membership'
+import { toService } from '@/modules/landing-page/data/services'
 
 /**
- * Website content managed in the admin panel: contact details, social links,
- * service on/off switches, notices, FAQs and membership plans (loaded once),
- * plus the Ayushman hospital directory (loaded by the page that needs it).
+ * Everything the admin panel can change on the website: texts, photos, links,
+ * sections and animations (Admin → Web settings), contact details, social and
+ * app links, service on/off switches, banners, notices, FAQs and membership
+ * plans, plus the Ayushman hospital directory (loaded by the page that needs it).
  *
- * The built-in values (config/site.js, data/faqs.js) render first and stay as
- * the fallback, so the site is never blank — before the API answers, during
- * pre-rendering, or if the backend is down.
+ * The built-in values (config/content-defaults.json, config/site.js,
+ * data/faqs.js) are always complete, so the site works during pre-rendering and
+ * when the backend is down. The last answer is kept in this browser and shown
+ * straight away next time; a first-time visitor waits for the server a moment
+ * (FIRST_VISIT_WAIT_MS at most) so old photos never flash up before new ones.
  */
+
+const CACHE_KEY = 'lifeline360.website.v1'
+const FIRST_VISIT_WAIT_MS = 1000
+/** Coming back to the tab asks the server again, at most this often. */
+const REFRESH_MS = 60_000
 
 const SERVICE_KEY_BY_SLUG = {
   ambulance: 'ambulance',
@@ -38,8 +49,27 @@ const SOCIAL_NETWORKS = [
 
 const telHref = (phone) => `tel:${phone.replace(/[^\d+]/g, '')}`
 
+function whatsAppHref(phone) {
+  const digits = phone.replace(/\D/g, '').replace(/^0+/, '')
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`
+}
+
+/** Puts {emergency}, {name} and {phone} into every text of a content value. */
+function fill(value, tokens) {
+  if (typeof value === 'string')
+    return value.includes('{')
+      ? value.replace(/\{(\w+)\}/g, (all, token) => tokens[token] ?? all)
+      : value
+  if (Array.isArray(value)) return value.map((item) => fill(item, tokens))
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, fill(item, tokens)])
+    )
+  return value
+}
+
 /** Turns bootstrap settings into the siteConfig shape the components already use. */
-function toSiteConfig(s) {
+function toSiteConfig(s, content) {
   const pick = (key, fallback) => (s[key] ? s[key] : fallback)
   const phone = pick('contact.phone', fallbackConfig.contact.phone)
   const email = pick('contact.email', fallbackConfig.contact.email)
@@ -47,7 +77,7 @@ function toSiteConfig(s) {
   return {
     ...fallbackConfig,
     name: pick('brand.name', fallbackConfig.name),
-    tagline: pick('brand.tagline', fallbackConfig.tagline),
+    description: content['web.brand.description'] || fallbackConfig.description,
     contact: {
       phone,
       phoneHref: telHref(phone),
@@ -55,8 +85,17 @@ function toSiteConfig(s) {
       emailHref: `mailto:${email}`,
       partnerEmail,
       partnerEmailHref: `mailto:${partnerEmail}`,
+      whatsapp: s['contact.whatsapp'] || '',
+      whatsappHref: s['contact.whatsapp'] ? whatsAppHref(s['contact.whatsapp']) : '',
       address: pick('contact.address', fallbackConfig.contact.address),
+      mapHref: content['web.contact.mapLink'] || '',
     },
+    appLinks: Object.fromEntries(
+      ['user', 'driver', 'partner'].map((app) => [
+        app,
+        { android: s[`app.${app}.androidUrl`] || '', ios: s[`app.${app}.iosUrl`] || '' },
+      ])
+    ),
     emergencyNumber: pick('emergency.number', fallbackConfig.emergencyNumber),
     socials: SOCIAL_NETWORKS.filter((n) => s[`social.${n.id}`]).map((n) => ({
       ...n,
@@ -65,13 +104,38 @@ function toSiteConfig(s) {
   }
 }
 
+/** What the pages read, from the server's answer (or from nothing at all). */
+function fromBootstrap({
+  settings = {},
+  content: changed = {},
+  services = {},
+  banners = [],
+}) {
+  const merged = { ...contentDefaults, ...changed }
+  const siteConfig = toSiteConfig(settings, merged)
+  const content = fill(merged, {
+    emergency: siteConfig.emergencyNumber,
+    name: siteConfig.name,
+    phone: siteConfig.contact.phone,
+  })
+  return {
+    siteConfig: { ...siteConfig, description: content['web.brand.description'] },
+    content,
+    serviceTiles: content['web.services'].map(toService),
+    services,
+    banners,
+    flags: {
+      sampleDirectory: settings['web.ayushmanSample'] !== false,
+      legalDraft: settings['web.legalDraftNotice'] !== false,
+    },
+  }
+}
+
 const DEFAULT = {
-  siteConfig: fallbackConfig,
-  services: {},
+  ...fromBootstrap({}),
   faqCategories: fallbackFaqs,
   membershipPlans: fallbackPlans,
   membershipBenefits: fallbackBenefits,
-  flags: { sampleDirectory: fallbackDirectory.isSampleDirectory, legalDraft: true },
 }
 
 const SiteDataContext = createContext(DEFAULT)
@@ -84,50 +148,120 @@ async function getJson(path) {
   return (await res.json()).data
 }
 
+/** The last answer kept in this browser, if there is one. */
+function cachedBootstrap() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEY))
+  } catch {
+    return null
+  }
+}
+
+function remember(boot) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(boot))
+  } catch {
+    // Private browsing or a full disk: the site simply asks the server next time.
+  }
+}
+
+/** Every answer the website needs, as the pieces of state they change. */
+async function loadSiteData() {
+  const [boot, faqs, plans, benefits] = await Promise.allSettled([
+    getJson('/public/bootstrap?app=web'),
+    getJson('/public/faqs?app=web'),
+    getJson('/public/catalog/membership-plans'),
+    getJson('/public/catalog/membership-benefits'),
+  ])
+  const next = {}
+  if (boot.status === 'fulfilled') {
+    const { settings, content, services, banners } = boot.value
+    next.boot = { settings, content, services, banners }
+  }
+  if (faqs.status === 'fulfilled' && faqs.value.categories.length)
+    next.faqCategories = faqs.value.categories
+  if (plans.status === 'fulfilled' && plans.value.length)
+    next.membershipPlans = plans.value
+  if (benefits.status === 'fulfilled' && benefits.value.length)
+    next.membershipBenefits = benefits.value
+  return next
+}
+
 export function SiteDataProvider({ children }) {
-  const [state, setState] = useState(DEFAULT)
+  const [cached] = useState(cachedBootstrap)
+  const [state, setState] = useState(() =>
+    cached ? { ...DEFAULT, ...fromBootstrap(cached) } : DEFAULT
+  )
+  const [ready, setReady] = useState(Boolean(cached))
+  const shown = useRef('')
 
   useEffect(() => {
     let active = true
-    Promise.allSettled([
-      getJson('/public/bootstrap?app=web'),
-      getJson('/public/faqs?app=web'),
-      getJson('/public/catalog/membership-plans'),
-      getJson('/public/catalog/membership-benefits'),
-    ]).then(([boot, faqs, plans, benefits]) => {
+    let asked = 0
+
+    const refresh = async () => {
+      asked = Date.now()
+      const next = await loadSiteData()
       if (!active) return
-      setState((prev) => ({
-        ...prev,
-        ...(boot.status === 'fulfilled'
-          ? {
-              siteConfig: toSiteConfig(boot.value.settings),
-              services: boot.value.services,
-              flags: {
-                sampleDirectory: boot.value.settings['web.ayushmanSample'] !== false,
-                legalDraft: boot.value.settings['web.legalDraftNotice'] !== false,
-              },
-            }
-          : {}),
-        ...(faqs.status === 'fulfilled' && faqs.value.categories.length
-          ? { faqCategories: faqs.value.categories }
-          : {}),
-        ...(plans.status === 'fulfilled' && plans.value.length
-          ? { membershipPlans: plans.value }
-          : {}),
-        ...(benefits.status === 'fulfilled' && benefits.value.length
-          ? { membershipBenefits: benefits.value }
-          : {}),
-      }))
-    })
+      // Nothing changed: leave the page alone.
+      const answer = JSON.stringify(next)
+      if (answer !== shown.current) {
+        shown.current = answer
+        const { boot, ...rest } = next
+        if (boot) remember(boot)
+        setState((prev) => ({ ...prev, ...(boot ? fromBootstrap(boot) : {}), ...rest }))
+      }
+      setReady(true)
+    }
+    const onReturn = () => {
+      if (document.visibilityState === 'visible' && Date.now() - asked > REFRESH_MS)
+        refresh()
+    }
+
+    refresh()
+    const limit = setTimeout(() => active && setReady(true), FIRST_VISIT_WAIT_MS)
+    document.addEventListener('visibilitychange', onReturn)
     return () => {
       active = false
+      clearTimeout(limit)
+      document.removeEventListener('visibilitychange', onReturn)
     }
   }, [])
 
-  return <SiteDataContext.Provider value={state}>{children}</SiteDataContext.Provider>
+  return (
+    <SiteDataContext.Provider value={state}>
+      {ready ? children : <PageLoader />}
+    </SiteDataContext.Provider>
+  )
+}
+
+/**
+ * Reads the website's editable content: const c = useContent(); c('web.home.hero.title')
+ * Keys and their built-in values are in config/content-defaults.json.
+ */
+export function useContent() {
+  const { content } = useContext(SiteDataContext)
+  return (key) => content[key]
+}
+
+/** Every service (and membership) in the order the site lists them. */
+export const useServices = () => useContext(SiteDataContext).serviceTiles
+
+/** Banners the admin placed in one spot of the website. */
+export function useBanners(placement) {
+  const { banners, services } = useContext(SiteDataContext)
+  return banners.filter(
+    (banner) =>
+      (banner.placement || 'home') === placement &&
+      !(banner.linkType === 'service' && services[banner.linkValue] === false)
+  )
 }
 
 export const useSiteConfig = () => useContext(SiteDataContext).siteConfig
+
+/** The website slug of a service key used by the apps and the admin panel, e.g. 'lab' → 'laboratory'. */
+export const slugOfService = (key) =>
+  Object.keys(SERVICE_KEY_BY_SLUG).find((slug) => SERVICE_KEY_BY_SLUG[slug] === key)
 
 /** True unless the admin switched this service off. Takes a website slug, e.g. 'nursing-caretaker'. */
 export function useServiceEnabled(slug) {
@@ -173,7 +307,7 @@ export function useLegalPage(slug, fallback) {
   return doc
 }
 
-/** Website notices switched in Admin → Settings → Website. */
+/** Website notices switched in Admin → Web settings → Website notices. */
 export const useWebsiteFlags = () => useContext(SiteDataContext).flags
 
 /** Membership plans and benefits from Admin → Membership. */

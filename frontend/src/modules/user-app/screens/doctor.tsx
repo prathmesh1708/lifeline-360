@@ -5,6 +5,7 @@ import { ArrowUpDown, BadgeCheck, Calendar, Clock, Heart, MapPin, MessageSquare,
 import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, Chip, ChipRow, EmptyState, IconButton, InfoRow, RadioDot, Rating, Section, StatusBadge } from '../components/ui';
 import { PatientPicker } from '../components/pickers';
+import BannerCarousel from '../components/BannerCarousel';
 import { colors, radius, shadow } from '../theme';
 import { doctors, nextDays, slotsFor, specialties } from '../data/catalog';
 import { useStore } from '../store/AppStore';
@@ -65,6 +66,7 @@ export function FindDoctorScreen({ navigation, route }: any) {
         </ChipRow>
       </View>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: 28 }}>
+        <BannerCarousel placement="doctor" navigation={navigation} style={{ marginHorizontal: -16 }} />
         {list.length === 0 ? (
           <EmptyState icon={<Stethoscope size={30} color={colors.teal} />} title="No doctors match these filters" text="Try turning off “Available today”." />
         ) : null}

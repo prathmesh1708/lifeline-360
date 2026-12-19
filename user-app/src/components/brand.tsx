@@ -1,14 +1,18 @@
 import React from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
+import { Image, StyleProp, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import T from './T';
 import { colors } from '../theme';
+import { content } from '../api/content';
+import { pictureSource } from '../api/pictures';
 
 const PETAL = 'M57 55C46 58 22 56 16 40C10 24 24 10 40 13C54 16 60 34 57 55Z';
 const CROSS = 'M49 33H71V49H87V71H71V87H49V71H33V49H49Z';
 
-/** Vector redraw of the Lifeline 360 mark: four gradient petals and a cream cross. */
+/** The admin's logo, or the drawn Lifeline 360 mark: four gradient petals and a cream cross. */
 export function LifelineMark({ size = 32 }: { size?: number }) {
+  const logo = pictureSource(content('user.brand.logo'));
+  if (logo) return <Image source={logo} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={content('user.brand.name')} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120" accessibilityLabel="Lifeline 360">
       <Defs>
@@ -42,10 +46,13 @@ export function LifelineMark({ size = 32 }: { size?: number }) {
   );
 }
 
+/** The brand name; its last word is coloured. */
 export function Wordmark({ size = 17, light }: { size?: number; light?: boolean }) {
+  const words = content('user.brand.name').split(' ');
+  const last = words.length > 1 ? words.pop() : '';
   return (
     <T w="extrabold" size={size} color={light ? colors.white : colors.ink}>
-      Lifeline <T w="extrabold" size={size} color={light ? '#7FD3C7' : colors.teal}>360</T>
+      {words.join(' ')} {last ? <T w="extrabold" size={size} color={light ? '#7FD3C7' : colors.teal}>{last}</T> : null}
     </T>
   );
 }
@@ -130,8 +137,9 @@ export function DuoIcon({ name, size = 32 }: { name: 'ambulance' | 'blood' | 're
   );
 }
 
-/** Medicine pack thumbnail: a tinted tile with a blister strip, coloured per category. */
-export function ProductThumb({ tint, size = 64 }: { tint: { bg: string; fg: string }; size?: number }) {
+/** Medicine pack thumbnail: its photo from the catalogue, or a tinted tile with a blister strip, coloured per category. */
+export function ProductThumb({ tint, image, size = 64 }: { tint: { bg: string; fg: string }; image?: string; size?: number }) {
+  if (image) return <Image source={{ uri: image }} style={{ width: size, height: size, borderRadius: 12, backgroundColor: colors.white }} resizeMode="contain" />;
   return (
     <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: tint.bg, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size * 0.66} height={size * 0.66} viewBox="0 0 40 40">

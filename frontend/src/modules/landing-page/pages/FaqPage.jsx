@@ -4,15 +4,18 @@ import Reveal from '@/components/motion/Reveal'
 import Seo from '@/components/seo/Seo'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
 import Icon from '@/components/ui/Icon'
 import { cn } from '@/lib/cn'
 import FaqAccordion from '../components/common/FaqAccordion'
-import PageHero from '../components/common/PageHero'
-import { useFaqs } from '@/context/SiteDataContext'
+import ContentHero from '../components/common/ContentHero'
+import { useContent, useFaqs } from '@/context/SiteDataContext'
 
 const ALL = 'all'
 
 export default function FaqPage() {
+  const c = useContent()
+  const moreTitle = c('web.faqPage.more.title')
   const { faqCategories } = useFaqs()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState(ALL)
@@ -40,16 +43,11 @@ export default function FaqPage() {
 
   return (
     <>
-      <Seo
-        title="FAQs"
-        description="Answers to common questions about Lifeline 360 services, ambulance booking, membership, partnering, payments and privacy."
-      />
+      <Seo page="faqs" />
 
-      <PageHero
+      <ContentHero
+        name="web.faqPage"
         breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'FAQs' }]}
-        eyebrow="Help centre"
-        title="Frequently asked questions"
-        description="Answers about our services, ambulance booking, membership, partnering and privacy."
       >
         <label htmlFor="faq-search" className="sr-only">
           Search the FAQs
@@ -69,7 +67,7 @@ export default function FaqPage() {
             className="h-14 w-full rounded-full border border-ink-200 bg-white pr-5 pl-13 text-base text-ink-900 shadow-card transition-shadow placeholder:text-ink-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/12 focus:outline-none"
           />
         </div>
-      </PageHero>
+      </ContentHero>
 
       <section className="pb-20 sm:pb-28">
         <Container width="wide" className="grid grid-cols-1 gap-10 lg:grid-cols-12">
@@ -145,24 +143,20 @@ export default function FaqPage() {
               </div>
             )}
 
-            <Reveal className="flex flex-col items-start justify-between gap-6 rounded-4xl bg-brand-600 p-8 text-white sm:flex-row sm:items-center sm:p-10">
-              <div>
-                <p className="font-display text-2xl font-bold">
-                  Didn’t find your answer?
-                </p>
-                <p className="mt-1 text-white/80">
-                  Our team is happy to help with anything else.
-                </p>
-              </div>
-              <Button
-                to="/contact"
-                variant="light"
-                icon="arrowRight"
-                className="shrink-0"
-              >
-                Contact us
-              </Button>
-            </Reveal>
+            {moreTitle ? (
+              <Reveal className="flex flex-col items-start justify-between gap-6 rounded-4xl bg-brand-600 p-8 text-white sm:flex-row sm:items-center sm:p-10">
+                <div>
+                  <p className="font-display text-2xl font-bold">{moreTitle}</p>
+                  <p className="mt-1 text-white/80">{c('web.faqPage.more.text')}</p>
+                </div>
+                <ContentButton
+                  name="web.faqPage.more.button"
+                  variant="light"
+                  icon="arrowRight"
+                  className="shrink-0"
+                />
+              </Reveal>
+            ) : null}
           </div>
         </Container>
       </section>

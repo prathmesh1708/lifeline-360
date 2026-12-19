@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import Logo from '@/components/brand/Logo'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
 import Icon from '@/components/ui/Icon'
+import SmartLink from '@/components/ui/SmartLink'
 import { menuPanel } from '@/components/motion/variants'
+import { useContent } from '@/context/SiteDataContext'
 import { useScrolled } from '@/hooks/useScrolled'
 import { cn } from '@/lib/cn'
-import { primaryNav } from '../data/navigation'
+import MenuLink, { isServicesMenu } from './MenuLink'
 import MobileNav from './MobileNav'
 import ServicesMenu from './ServicesMenu'
 
@@ -23,6 +25,9 @@ const CLOSE_DELAY_MS = 140
  * every service. Below `lg` everything moves into the slide-in MobileNav.
  */
 export default function SiteHeader() {
+  const c = useContent()
+  const ambulance = c('web.menu.ambulance')
+  const ambulanceLink = c('web.menu.ambulanceLink')
   const scrolled = useScrolled(12)
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -95,7 +100,7 @@ export default function SiteHeader() {
                 className="flex items-center gap-1"
                 onMouseLeave={() => setHovered(null)}
               >
-                {primaryNav.map((item) => {
+                {c('web.menu.items').map((item) => {
                   const pill =
                     hovered === item.id ? (
                       <motion.span
@@ -105,7 +110,7 @@ export default function SiteHeader() {
                       />
                     ) : null
 
-                  if (item.menu) {
+                  if (isServicesMenu(item)) {
                     return (
                       <li
                         key={item.id}
@@ -159,8 +164,8 @@ export default function SiteHeader() {
 
                   return (
                     <li key={item.id} onMouseEnter={() => setHovered(item.id)}>
-                      <NavLink
-                        to={item.to}
+                      <MenuLink
+                        link={item.link}
                         className={({ isActive }) =>
                           cn(
                             'relative z-0 block rounded-full px-4 py-2 text-[0.9375rem] font-semibold transition-colors',
@@ -172,7 +177,7 @@ export default function SiteHeader() {
                       >
                         {pill}
                         {item.label}
-                      </NavLink>
+                      </MenuLink>
                     </li>
                   )
                 })}
@@ -180,38 +185,43 @@ export default function SiteHeader() {
             </nav>
 
             <div className="flex items-center gap-2.5">
-              <Link
-                to="/services/ambulance"
-                className="group hidden items-center gap-2 rounded-full bg-emergency-50 py-2 pr-4 pl-2.5 text-sm font-semibold text-emergency-700 ring-1 ring-emergency-100 transition-colors ring-inset hover:bg-emergency-100 sm:flex"
-              >
-                <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-emergency-600 text-white">
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 animate-ping-soft rounded-full bg-emergency-500"
-                  />
-                  <Icon name="ambulance" size={14} strokeWidth={2} className="relative" />
-                </span>
-                Ambulance
-              </Link>
+              {ambulance && ambulanceLink ? (
+                <SmartLink
+                  link={ambulanceLink}
+                  className="group hidden items-center gap-2 rounded-full bg-emergency-50 py-2 pr-4 pl-2.5 text-sm font-semibold text-emergency-700 ring-1 ring-emergency-100 transition-colors ring-inset hover:bg-emergency-100 sm:flex"
+                >
+                  <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-emergency-600 text-white">
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 animate-ping-soft rounded-full bg-emergency-500"
+                    />
+                    <Icon
+                      name="ambulance"
+                      size={14}
+                      strokeWidth={2}
+                      className="relative"
+                    />
+                  </span>
+                  {ambulance}
+                </SmartLink>
+              ) : null}
 
               {/* Hidden via a wrapper: Button sets its own display, which would
                 override a `hidden` class passed to it. */}
               <div className="hidden gap-2 xl:flex">
-                <Button to="/app" size="sm" variant="outline">
-                  Log in
-                </Button>
-                <Button to="/#download" size="sm">
-                  Get the app
-                </Button>
+                <ContentButton name="web.menu.login" size="sm" variant="outline" />
+                <ContentButton name="web.menu.app" size="sm" />
               </div>
 
-              <Link
-                to="/services/ambulance"
-                aria-label="Book an ambulance"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-emergency-600 text-white shadow-glow-emergency sm:hidden"
-              >
-                <Icon name="ambulance" size={19} />
-              </Link>
+              {ambulance && ambulanceLink ? (
+                <SmartLink
+                  link={ambulanceLink}
+                  aria-label={ambulance}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-emergency-600 text-white shadow-glow-emergency sm:hidden"
+                >
+                  <Icon name="ambulance" size={19} />
+                </SmartLink>
+              ) : null}
 
               <button
                 type="button"

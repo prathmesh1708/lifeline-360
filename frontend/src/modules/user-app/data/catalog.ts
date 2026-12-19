@@ -162,7 +162,7 @@ export const medCategories = [
   { id: 'devices', label: 'Devices', tint: { bg: '#F2F4F3', fg: '#4A5170' } },
 ];
 
-export type Medicine = { id: string; name: string; pack: string; mrp: number; price: number; rx: boolean; category: string; maker: string; about: string };
+export type Medicine = { id: string; name: string; pack: string; mrp: number; price: number; rx: boolean; category: string; maker: string; about: string; image?: string };
 
 export const medicines: Medicine[] = [
   { id: 'm1', name: 'Dolo 650 Tablet', pack: 'Strip of 15 tablets', mrp: 34, price: 31, rx: false, category: 'fever', maker: 'Micro Labs', about: 'Paracetamol for fever and mild to moderate pain.' },

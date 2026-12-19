@@ -7,6 +7,9 @@ import { Check, FlaskConical, Plus, Stethoscope } from 'lucide-react-native';
 import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, ListRow, RadioDot, Section, Toggle } from '../components/ui';
 import { Fade, LifelineMark } from '../components/brand';
+import BannerCarousel from '../components/BannerCarousel';
+import { content } from '../api/content';
+import { pictureSource } from '../api/pictures';
 import { colors, radius } from '../theme';
 import { images, membershipBenefits, membershipPlans } from '../data/catalog';
 import { useStore, type Membership as LocalMembership } from '../store/AppStore';
@@ -81,13 +84,14 @@ export function MembershipScreen({ navigation }: any) {
         <StatusBar barStyle="dark-content" />
         <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
           <View style={{ height: 300 + insets.top, backgroundColor: '#FFF0C7' }}>
-            <Image source={images.bannerFamily} style={{ position: 'absolute', right: 0, top: 0, width: '100%', height: '100%' }} resizeMode="cover" />
+            <Image source={pictureSource(content('user.membership.image'))} style={{ position: 'absolute', right: 0, top: 0, width: '100%', height: '100%' }} resizeMode="cover" />
             <Fade color="#FFF6DA" direction="vertical" fromOpacity={0} toOpacity={1} stops={[0.35, 0.95]} />
             <View style={{ position: 'absolute', left: 18, right: 18, bottom: 18, gap: 6 }}>
-              <T w="extrabold" size={26} color={colors.tealDeep} lh={31}>One membership for the whole family</T>
-              <T size={14} color={colors.ink2} lh={20}>Consultation benefits and lab discounts across Lifeline 360.</T>
+              <T w="extrabold" size={26} color={colors.tealDeep} lh={31}>{content('user.membership.title')}</T>
+              <T size={14} color={colors.ink2} lh={20}>{content('user.membership.text')}</T>
             </View>
           </View>
+          <BannerCarousel placement="membership" navigation={navigation} style={{ marginTop: 14 }} />
           <Section title="What you get">
             {membershipBenefits.map((b, i) => (
               <ListRow key={b.id} icon={benefitIcon(b.id).icon} iconBg={benefitIcon(b.id).bg} title={b.title} subtitle={b.text} last={i === membershipBenefits.length - 1} right={<Check size={18} color={colors.green} />} />
@@ -96,7 +100,7 @@ export function MembershipScreen({ navigation }: any) {
           </Section>
           <View style={{ padding: 16 }}>
             <Button title="See plans" onPress={() => navigation.navigate('MembershipPlans')} />
-            <T size={12} color={colors.muted} center style={{ marginTop: 10 }}>Final benefit list and prices are announced at launch.</T>
+            <T size={12} color={colors.muted} center style={{ marginTop: 10 }}>{content('user.membership.note')}</T>
           </View>
         </ScrollView>
       </View>
@@ -120,7 +124,7 @@ export function MembershipScreen({ navigation }: any) {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <LifelineMark size={26} />
-                <T w="bold" size={14} color={colors.white}>Lifeline 360</T>
+                <T w="bold" size={14} color={colors.white}>{content('user.brand.name')}</T>
               </View>
               <T w="bold" size={12} color="#F5CB4E">{membership.plan === 'annual' ? 'ANNUAL PLAN' : 'MONTHLY PLAN'}</T>
             </View>

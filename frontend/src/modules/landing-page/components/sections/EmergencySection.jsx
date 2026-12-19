@@ -1,42 +1,23 @@
 import Reveal from '@/components/motion/Reveal'
 import StaggerGroup from '@/components/motion/StaggerGroup'
 import StaggerItem from '@/components/motion/StaggerItem'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
+import ContentHeading from '@/components/ui/ContentHeading'
 import Icon from '@/components/ui/Icon'
 import Photo from '@/components/ui/Photo'
-import SectionHeading from '@/components/ui/SectionHeading'
-import { useSiteConfig } from '@/context/SiteDataContext'
-import ambulanceImage from '../../assets/images/ambulance-pune.webp'
+import { useContent } from '@/context/SiteDataContext'
+import { cn } from '@/lib/cn'
+import { isAmbulanceLink } from '@/lib/links'
 import PulseLine from '../common/PulseLine'
 import LiveTrackingCard from '../mockups/LiveTrackingCard'
 import { MaskedCallCard } from '../mockups/StatusCards'
 
-const POINTS = [
-  {
-    icon: 'siren',
-    title: 'Request with pickup and hospital',
-    text: 'Your location and destination hospital go straight to the driver.',
-  },
-  {
-    icon: 'userCheck',
-    title: 'A verified driver accepts',
-    text: 'You are notified the moment a driver is assigned.',
-  },
-  {
-    icon: 'locate',
-    title: 'Live GPS and trip status',
-    text: 'Watch the ambulance approach on the map.',
-  },
-  {
-    icon: 'lock',
-    title: 'Private, masked calls',
-    text: 'Talk to the driver without sharing numbers.',
-  },
-]
-
 export default function EmergencySection() {
-  const siteConfig = useSiteConfig()
+  const c = useContent()
+  const floating = c('web.anim.heroCards')
+  const note = c('web.home.emergency.note')
+
   return (
     <section className="relative overflow-hidden bg-ink-950 py-20 text-white sm:py-28">
       <div aria-hidden="true" className="absolute inset-0 bg-dots-dark" />
@@ -55,16 +36,11 @@ export default function EmergencySection() {
         className="relative grid items-center gap-16 lg:grid-cols-12 lg:gap-12"
       >
         <div className="flex flex-col gap-8 lg:col-span-5">
-          <SectionHeading
-            tone="dark"
-            eyebrow="Emergency ambulance"
-            title="When every minute counts, watch help arrive"
-            description="Request an ambulance from the app, see a verified driver accept and follow the ambulance on a live map all the way to your door."
-          />
+          <ContentHeading name="web.home.emergency" tone="dark" />
 
           <StaggerGroup as="ul" className="grid gap-5 sm:grid-cols-2">
-            {POINTS.map((point) => (
-              <StaggerItem as="li" key={point.title} className="flex gap-3.5">
+            {c('web.home.emergency.points').map((point) => (
+              <StaggerItem as="li" key={point.id} className="flex gap-3.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/8 text-aqua-300 ring-1 ring-white/10 ring-inset">
                   <Icon name={point.icon} size={19} />
                 </span>
@@ -81,25 +57,32 @@ export default function EmergencySection() {
           </StaggerGroup>
 
           <Reveal className="flex flex-col gap-4">
-            <Button
-              to="/services/ambulance"
-              variant="emergency"
+            <ContentButton
+              name="web.home.emergency.button"
+              variant={
+                isAmbulanceLink(c('web.home.emergency.buttonLink'))
+                  ? 'emergency'
+                  : 'primary'
+              }
               icon="arrowRight"
               className="self-start"
-            >
-              How ambulance booking works
-            </Button>
-            <p className="flex items-center gap-2 text-sm text-white/60">
-              <Icon name="info" size={16} className="text-emergency-400" />
-              In a life-threatening emergency, also call {siteConfig.emergencyNumber}.
-            </p>
+            />
+            {note ? (
+              <p className="flex items-center gap-2 text-sm text-white/60">
+                <Icon name="info" size={16} className="text-emergency-400" />
+                {note}
+              </p>
+            ) : null}
           </Reveal>
         </div>
 
-        <Reveal variant="right" className="relative pb-24 lg:col-span-7 lg:pb-0">
+        <Reveal
+          variant="right"
+          className={cn('relative lg:col-span-7 lg:pb-0', floating && 'pb-24')}
+        >
           <Photo
-            src={ambulanceImage}
-            alt="An advanced life support ambulance driving along a hillside road near Pune"
+            src={c('web.home.emergency.photo')}
+            alt={c('web.home.emergency.photoAlt')}
             className="aspect-[16/11] rounded-5xl ring-1 ring-white/10"
           />
           <div
@@ -107,15 +90,19 @@ export default function EmergencySection() {
             className="absolute inset-0 rounded-5xl bg-linear-to-tr from-ink-950/50 via-transparent to-transparent lg:bottom-0"
           />
 
-          <div className="absolute bottom-0 left-3 w-[min(19rem,calc(100%-1.5rem))] sm:left-6 lg:-bottom-12 lg:-left-10">
-            <div className="animate-float-slow">
-              <LiveTrackingCard />
-            </div>
-          </div>
+          {floating ? (
+            <>
+              <div className="absolute bottom-0 left-3 w-[min(19rem,calc(100%-1.5rem))] sm:left-6 lg:-bottom-12 lg:-left-10">
+                <div className="animate-float-slow">
+                  <LiveTrackingCard />
+                </div>
+              </div>
 
-          <div className="absolute top-5 right-5 hidden sm:block">
-            <MaskedCallCard />
-          </div>
+              <div className="absolute top-5 right-5 hidden sm:block">
+                <MaskedCallCard />
+              </div>
+            </>
+          ) : null}
         </Reveal>
       </Container>
     </section>

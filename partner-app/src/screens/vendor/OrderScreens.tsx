@@ -37,6 +37,9 @@ import { useKyc } from '../../store/useKyc';
 import { ReasonSheet, RxPaper } from '../../components/partner';
 import { REJECT_REASONS } from '../../data/seed';
 import { vendorEarning } from '../../api/vendor';
+import BannerCarousel from '../../components/BannerCarousel';
+import { useAppConfig } from '../../api/appConfig';
+import { emptyScreen } from '../../api/content';
 import { P } from '../../theme/pharmacyTheme';
 import {
   InventoryAlertCard,
@@ -230,6 +233,8 @@ function StoreLocationBanner() {
 
 export function VendorOrdersScreen() {
   const nav = useNavigation<any>();
+  useAppConfig();
+  const empty = emptyScreen('partner.vendor.empty', 'orders');
   const now = useNow();
   const { vendorProfile, isStoreOpen, orders, catalogue, ledger, hydrated, dispatch } = usePartnerStore();
   const unread = useUnreadCount();
@@ -290,6 +295,8 @@ export function VendorOrdersScreen() {
           </View>
         </PharmFadeIn>
 
+        <BannerCarousel login="vendor" />
+
         {lowStock.length || outOfStock.length ? (
           <PharmFadeIn delay={0.05}>
             <InventoryAlertCard
@@ -324,12 +331,13 @@ export function VendorOrdersScreen() {
             </View>
           ) : (
             <PharmacyEmptyState
+              image={tab === 'new' && isStoreOpen ? empty.image : undefined}
               illustration={<MedicalBagIllustration size={96} />}
-              title={tab === 'new' ? (isStoreOpen ? 'Waiting for orders' : 'Store is closed') : 'Nothing here'}
+              title={tab === 'new' ? (isStoreOpen ? empty.title : 'Store is closed') : 'Nothing here'}
               text={
                 tab === 'new'
                   ? isStoreOpen
-                    ? 'New orders appear here with a sound and an accept timer.'
+                    ? empty.text
                     : 'Switch the store on to start receiving orders.'
                   : 'Orders move here as you work on them.'
               }
@@ -813,6 +821,7 @@ export function OrderDetailScreen() {
 /* ------------------------------------------------------------- Order history */
 
 export function OrderHistoryScreen() {
+  const noOrders = emptyScreen('partner.vendor.empty', 'history');
   const nav = useNavigation<any>();
   const now = useNow(30000);
   const { orders } = usePartnerStore();
@@ -855,8 +864,9 @@ export function OrderHistoryScreen() {
         ) : (
           <PharmacyEmptyState
             illustration={<History size={40} color={P.teal} strokeWidth={1.6} />}
-            title="No orders found"
-            text="Try another search or filter."
+            image={noOrders.image}
+            title={noOrders.title}
+            text={noOrders.text}
           />
         )}
       </ScrollView>

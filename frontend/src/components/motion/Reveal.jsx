@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
+import { useContent } from '@/context/SiteDataContext'
 import { motionComponent } from './motionComponent'
-import { REVEAL_VARIANTS, VIEWPORT, withDelay } from './variants'
+import { revealVariant, VIEWPORT, withDelay } from './variants'
 
 /**
  * Scroll-reveal wrapper. Fades/slides its children into view once,
@@ -22,9 +23,10 @@ export default function Reveal({
   ...rest
 }) {
   const Component = motionComponent(as)
+  const entrance = useContent()('web.anim.entrance')
   const variants = useMemo(
-    () => withDelay(REVEAL_VARIANTS[variant] ?? REVEAL_VARIANTS.up, delay),
-    [variant, delay]
+    () => withDelay(revealVariant(entrance, variant), entrance === 'none' ? 0 : delay),
+    [entrance, variant, delay]
   )
 
   return (

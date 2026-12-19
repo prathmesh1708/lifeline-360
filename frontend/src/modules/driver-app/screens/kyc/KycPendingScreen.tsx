@@ -7,6 +7,7 @@ import { AppBar, Button, Card } from '../../components/ui';
 import T from '../../components/T';
 import { colors } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
+import { driverHelpline, telLink } from '../../api/help';
 
 /** How often to re-check while waiting for the admin's decision. */
 const POLL_MS = 30000;
@@ -88,7 +89,7 @@ export default function KycPendingScreen() {
           title="Call Dispatch Support"
           variant="outline"
           icon={<PhoneCall size={18} color={colors.teal} />}
-          onPress={() => Linking.openURL('tel:1800360911').catch(() => {})}
+          onPress={() => Linking.openURL(telLink(driverHelpline())).catch(() => {})}
           style={{ width: '100%' }}
         />
       </ScrollView>

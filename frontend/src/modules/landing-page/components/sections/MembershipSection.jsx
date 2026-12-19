@@ -1,15 +1,16 @@
-import { useMembership } from '@/context/SiteDataContext'
+import { useContent, useMembership } from '@/context/SiteDataContext'
 import Reveal from '@/components/motion/Reveal'
 import StaggerGroup from '@/components/motion/StaggerGroup'
 import StaggerItem from '@/components/motion/StaggerItem'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
+import ContentHeading from '@/components/ui/ContentHeading'
 import Icon from '@/components/ui/Icon'
-import SectionHeading from '@/components/ui/SectionHeading'
 import PlanToggle from '../common/PlanToggle'
 import MembershipCard from '../mockups/MembershipCard'
 
 export default function MembershipSection() {
+  const c = useContent()
   const { membershipBenefits } = useMembership()
   return (
     <section className="relative overflow-hidden bg-ink-50/70 py-20 sm:py-28">
@@ -24,20 +25,16 @@ export default function MembershipSection() {
           />
           <MembershipCard className="relative mx-auto max-w-md" />
           <p className="relative mt-5 text-center text-xs text-ink-400">
-            Sample card. Your own name, plan and validity appear in the app.
+            {c('web.home.membership.cardNote')}
           </p>
         </Reveal>
 
         <div className="order-1 flex flex-col gap-8 lg:order-2">
-          <SectionHeading
-            eyebrow="Membership"
-            title="One membership, benefits across services"
-            description="Choose a monthly or annual plan, pay online and carry your digital membership card in the app, with a reminder before it expires."
-          />
+          <ContentHeading name="web.home.membership" />
 
           <div className="flex flex-col gap-3">
             <p className="text-xs font-semibold tracking-[0.14em] text-ink-400 uppercase">
-              Benefits being planned
+              {c('web.home.membership.benefitsLabel')}
             </p>
             <StaggerGroup as="ul" className="grid gap-3 sm:grid-cols-2">
               {membershipBenefits.map((benefit) => (
@@ -62,9 +59,7 @@ export default function MembershipSection() {
           </Reveal>
 
           <Reveal delay={0.15}>
-            <Button to="/membership" icon="arrowRight">
-              Explore membership
-            </Button>
+            <ContentButton name="web.home.membership.button" icon="arrowRight" />
           </Reveal>
         </div>
       </Container>

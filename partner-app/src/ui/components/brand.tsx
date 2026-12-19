@@ -1,14 +1,20 @@
 import React from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
+import { Image, StyleProp, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import T from './T';
 import { colors } from '../theme';
+import { useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
+import { pictureSource } from '../../api/pictures';
 
 const PETAL = 'M57 55C46 58 22 56 16 40C10 24 24 10 40 13C54 16 60 34 57 55Z';
 const CROSS = 'M49 33H71V49H87V71H71V87H49V71H33V49H49Z';
 
-/** Vector redraw of the Lifeline 360 mark: four gradient petals and a cream cross. */
+/** The admin's logo, or the drawn Lifeline 360 mark: four gradient petals and a cream cross. */
 export function LifelineMark({ size = 32 }: { size?: number }) {
+  useAppConfig();
+  const logo = pictureSource(content('partner.brand.logo'));
+  if (logo) return <Image source={logo} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={content('partner.brand.name')} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120" accessibilityLabel="Lifeline 360">
       <Defs>
@@ -42,10 +48,14 @@ export function LifelineMark({ size = 32 }: { size?: number }) {
   );
 }
 
+/** The brand name; its last word is coloured. */
 export function Wordmark({ size = 17, light }: { size?: number; light?: boolean }) {
+  useAppConfig();
+  const words = content('partner.brand.name').split(' ');
+  const last = words.length > 1 ? words.pop() : '';
   return (
     <T w="extrabold" size={size} color={light ? colors.white : colors.ink}>
-      Lifeline <T w="extrabold" size={size} color={light ? '#7FD3C7' : colors.teal}>360</T>
+      {words.join(' ')} {last ? <T w="extrabold" size={size} color={light ? '#7FD3C7' : colors.teal}>{last}</T> : null}
     </T>
   );
 }

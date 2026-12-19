@@ -77,8 +77,8 @@ export const NAV_GROUPS = [
   {
     label: 'Content & engagement',
     items: [
-      { to: 'website', label: 'Website CMS', icon: Globe, permission: 'content.view' },
-      { to: 'app-content', label: 'App content', icon: Smartphone, permission: 'content.view' },
+      { to: 'web-settings', label: 'Web settings', icon: Globe, permission: 'content.view' },
+      { to: 'app-settings', label: 'App settings', icon: Smartphone, permission: 'content.view' },
       { to: 'notifications', label: 'Notifications', icon: Bell, permission: 'notifications.view' },
       { to: 'support', label: 'Support', icon: LifeBuoy, permission: 'support.view' },
       { to: 'reports', label: 'Reports', icon: BarChart3, permission: 'reports.view' },

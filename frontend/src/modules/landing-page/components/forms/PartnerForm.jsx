@@ -8,8 +8,9 @@ import HoneypotField from '@/components/forms/HoneypotField'
 import SelectField from '@/components/forms/SelectField'
 import SubmitButton from '@/components/forms/SubmitButton'
 import { isEnquiryApiEnabled } from '@/config/env'
+import { useContent } from '@/context/SiteDataContext'
 import { useFormSubmit } from '@/hooks/useFormSubmit'
-import { PARTNER_OPTIONS, partnerSchema } from '../../schemas'
+import { partnerSchema } from '../../schemas'
 import { submitPartner } from '../../services/enquiryService'
 import PreviewNotice from '../common/PreviewNotice'
 
@@ -19,6 +20,10 @@ import PreviewNotice from '../common/PreviewNotice'
  * form on the Partners page.
  */
 export default function PartnerForm({ partnerType = '' }) {
+  const partnerOptions = useContent()('web.partners.types.items').map((partner) => ({
+    value: partner.id,
+    label: partner.title,
+  }))
   const {
     register,
     handleSubmit,
@@ -62,7 +67,7 @@ export default function PartnerForm({ partnerType = '' }) {
       <SelectField
         label="I am registering as"
         placeholder="Choose your partner type"
-        options={PARTNER_OPTIONS}
+        options={partnerOptions}
         error={errors.partnerType?.message}
         {...register('partnerType')}
       />

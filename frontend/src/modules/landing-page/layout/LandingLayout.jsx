@@ -1,14 +1,34 @@
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import BackToTop from '@/components/layout/BackToTop'
 import PageTransition from '@/components/motion/PageTransition'
 import PageLoader from '@/components/ui/PageLoader'
+import { useContent } from '@/context/SiteDataContext'
+import { pictureUrl } from '@/lib/pictures'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
+
+/** Shows the browser tab icon from Admin → Web settings → Brand while the website is open. */
+function useTabIcon() {
+  const icon = pictureUrl(useContent()('web.brand.favicon'))
+
+  useEffect(() => {
+    const link = document.head.querySelector('link[rel="icon"]')
+    if (!icon || !link) return undefined
+    const { href, type } = link
+    link.removeAttribute('type')
+    link.href = icon
+    return () => {
+      link.type = type
+      link.href = href
+    }
+  }, [icon])
+}
 
 /** Shell for every public page: header, the routed page, footer. */
 export default function LandingLayout() {
   const { pathname } = useLocation()
+  useTabIcon()
 
   return (
     <div className="flex min-h-screen flex-col bg-white">

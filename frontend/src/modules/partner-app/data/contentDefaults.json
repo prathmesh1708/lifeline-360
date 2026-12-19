@@ -1,0 +1,78 @@
+{
+  "partner.brand.logo": "",
+  "partner.brand.name": "Lifeline 360",
+  "partner.brand.tag": "Partner",
+  "partner.splash.image": "",
+  "partner.splash.tagline": "For pharmacies, nurses and caretakers",
+  "partner.splash.background": "#1C2340",
+  "partner.login.image": "",
+  "partner.login.title": "Log in or sign up",
+  "partner.login.text": "For pharmacies and home-care nurses working with Lifeline 360. New here? Signing up creates your login. You then complete a short registration, and we verify it before you go live.",
+  "partner.login.terms": "By continuing you agree to the Partner Terms and Privacy Policy.",
+  "partner.choice.title": "How will you work with us?",
+  "partner.choice.cards": [
+    {
+      "id": "vendor",
+      "image": "",
+      "title": "Medicine vendor",
+      "text": "Licensed pharmacy or chemist",
+      "points": [
+        "Receive medicine and prescription orders",
+        "Manage your catalogue, prices and stock",
+        "Hand orders to Lifeline riders"
+      ],
+      "webText": "Run your pharmacy: orders, catalogue and payouts."
+    },
+    {
+      "id": "caretaker",
+      "image": "",
+      "title": "Nurse or caretaker",
+      "text": "GNM / ANM / BSc nurse or trained caregiver",
+      "points": [
+        "Get home-care booking requests near you",
+        "Set your weekly availability and rates",
+        "Check in, track care tasks, get paid weekly"
+      ],
+      "webText": "Take home-care bookings for patients near you."
+    }
+  ],
+  "partner.choice.note": "One account works in one role. To offer both, register the second with another mobile number.",
+  "partner.choice.logo": "",
+  "partner.choice.tagline": "Care. Deliver. Save Lives.",
+  "partner.choice.webTitle": "Welcome Partner!",
+  "partner.choice.webText": "Which login are you signing in with?",
+  "partner.choice.trust": "Trusted Healthcare Partner",
+  "partner.support.phone": "1800 360 911",
+  "partner.support.whatsapp": "+91 80456 70911",
+  "partner.support.email": "",
+  "partner.support.hours": "Support is open 8 AM to 10 PM, every day.",
+  "partner.vendor.empty": [
+    {
+      "id": "orders",
+      "image": "",
+      "title": "Waiting for orders",
+      "text": "New orders appear here with a sound and an accept timer."
+    },
+    {
+      "id": "history",
+      "image": "",
+      "title": "No orders found",
+      "text": "Try another search or filter."
+    }
+  ],
+  "partner.caretaker.empty": [
+    {
+      "id": "today",
+      "image": "",
+      "title": "No bookings yet",
+      "text": "Requests that match your availability will appear here."
+    },
+    {
+      "id": "requests",
+      "image": "",
+      "title": "No new requests",
+      "text": "Requests for your open slots arrive here with an alert."
+    }
+  ],
+  "partner.maintenance.image": ""
+}

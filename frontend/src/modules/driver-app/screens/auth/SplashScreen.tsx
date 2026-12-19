@@ -1,15 +1,21 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, ActivityIndicator } from '@/modules/app-kit/rn';
+import { ActivityIndicator, Image, StyleSheet, View } from '@/modules/app-kit/rn';
 import { useNavigation } from '@/modules/app-kit/navigation';
 import { LifelineMark, Wordmark } from '../../components/brand';
 import T from '../../components/T';
 import { colors } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
 import { registrationStack } from '../../navigation/registration';
+import { configReady, useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
+import { pictureSource } from '../../api/pictures';
+import { APP_VERSION } from '../../utils/appVersion';
 
 export default function SplashScreen() {
   const nav = useNavigation<any>();
   const { session, hydrated, refreshKyc } = useDriverStore();
+  useAppConfig();
+  const picture = pictureSource(content('driver.splash.image'));
 
   useEffect(() => {
     if (!hydrated) return;
@@ -19,7 +25,7 @@ export default function SplashScreen() {
     const latest = session.isLoggedIn
       ? Promise.race([refreshKyc(), new Promise<null>((r) => setTimeout(() => r(null), 4000))])
       : Promise.resolve(null);
-    Promise.all([latest, minDelay]).then(([kyc]) => {
+    Promise.all([latest, minDelay, configReady(2500)]).then(([kyc]) => {
       if (cancelled) return;
       const status = kyc?.partner.status;
       if (!session.isLoggedIn) nav.replace('PhoneLogin');
@@ -35,20 +41,20 @@ export default function SplashScreen() {
   }, [hydrated]);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: content('driver.splash.background') }]}>
       <View style={styles.center}>
-        <LifelineMark size={72} />
+        {picture ? <Image source={picture} style={{ width: 220, height: 220 }} resizeMode="contain" /> : <LifelineMark size={72} />}
         <View style={{ height: 16 }} />
         <Wordmark size={24} light />
         <View style={{ height: 8 }} />
         <T size={13} color={colors.navyMuted} w="semibold">
-          Emergency Ambulance Fleet Partner
+          {content('driver.splash.tagline')}
         </T>
       </View>
       <View style={styles.footer}>
         <ActivityIndicator color={colors.teal} size="small" />
         <T size={11} color={colors.navyMuted} style={{ marginTop: 10 }}>
-          Version 1.0.0
+          Version {APP_VERSION}
         </T>
       </View>
     </View>
@@ -58,7 +64,6 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.navy,
     justifyContent: 'space-between',
     paddingVertical: 50,
     alignItems: 'center',

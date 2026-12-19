@@ -78,6 +78,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { pictureUrl } from '@/lib/pictures'
 
 /**
  * One icon component for the whole site.
@@ -168,8 +169,7 @@ const ICONS = {
 
 const SOCIAL_PATHS = {
   facebook: 'M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3Z',
-  twitter:
-    'M22 4.01c-.79.35-1.63.59-2.5.7a4.36 4.36 0 0 0 1.91-2.41c-.84.5-1.77.86-2.76 1.05A4.35 4.35 0 0 0 11.2 7.3 12.35 12.35 0 0 1 2.24 2.76 4.35 4.35 0 0 0 3.6 8.56c-.71-.02-1.38-.22-1.97-.54v.06a4.35 4.35 0 0 0 3.49 4.26c-.65.18-1.34.2-2 .08a4.35 4.35 0 0 0 4.06 3.02A8.73 8.73 0 0 1 2 17.24a12.31 12.31 0 0 0 6.67 1.95c8 0 12.38-6.63 12.38-12.38l-.01-.56A8.8 8.8 0 0 0 22 4.01Z',
+  x: 'M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z',
   linkedin:
     'M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6ZM6 9H2v12h4Zm-2-6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z',
   instagram:
@@ -180,7 +180,8 @@ const SOCIAL_PATHS = {
 
 /**
  * @param {Object} props
- * @param {keyof typeof ICONS | keyof typeof SOCIAL_PATHS} props.name
+ * @param {keyof typeof ICONS | keyof typeof SOCIAL_PATHS | string} props.name - an
+ *        icon's name, or a picture chosen in the admin panel
  * @param {number} [props.size=20]
  * @param {number} [props.strokeWidth=1.75]
  * @param {string} [props.className]
@@ -206,6 +207,20 @@ export default function Icon({
         focusable="false"
         {...a11y}
         {...rest}
+      />
+    )
+  }
+
+  const picture = /[:/]/.test(name ?? '') ? pictureUrl(name) : ''
+  if (picture) {
+    return (
+      <img
+        src={picture}
+        alt={title ?? ''}
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        className={cn('shrink-0 object-contain', className)}
       />
     )
   }

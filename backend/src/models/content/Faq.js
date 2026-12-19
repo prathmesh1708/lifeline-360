@@ -9,6 +9,8 @@ const faqSchema = new mongoose.Schema(
     question: { type: String, required: true, trim: true },
     answer: { type: String, required: true, trim: true },
     featured: { type: Boolean, default: false },
+    /** Logins of the Driver or Partner app that see it; empty = all of them. */
+    logins: { type: [String], default: [] },
     /** Service pages this question also appears on, e.g. ['ambulance']. */
     services: { type: [String], default: [] },
     sortOrder: { type: Number, default: 0 },

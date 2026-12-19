@@ -1,18 +1,12 @@
 import Reveal from '@/components/motion/Reveal'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
 import Icon from '@/components/ui/Icon'
+import { useContent } from '@/context/SiteDataContext'
 import { cn } from '@/lib/cn'
-import { partnerTypes } from '../../data/partners'
-import { TONES } from '../../data/services'
+import { PARTNER_TONES, TONES } from '../../data/services'
 import PhoneMockup from '../mockups/PhoneMockup'
 import StoreBadges from './StoreBadges'
-
-const APP_POINTS = [
-  'Mobile number + OTP sign-in',
-  'Live tracking and instant updates',
-  'Every booking and order in one history',
-]
 
 /**
  * Closing call to action shared by the landing page and inner pages: the app
@@ -20,6 +14,10 @@ const APP_POINTS = [
  * anchor that every "Get the app" button points at.
  */
 export default function CtaBand({ id = 'download' }) {
+  const c = useContent()
+  const appEyebrow = c('web.home.download.eyebrow')
+  const partnerEyebrow = c('web.home.partner.eyebrow')
+
   return (
     <section id={id} className="scroll-mt-24 py-20 sm:py-24">
       <Container width="wide" className="grid gap-6 lg:grid-cols-12">
@@ -36,19 +34,20 @@ export default function CtaBand({ id = 'download' }) {
 
           <div className="relative grid items-center gap-10 md:grid-cols-[1fr_auto]">
             <div className="flex flex-col gap-5">
-              <span className="inline-flex items-center gap-2 text-[0.8125rem] font-semibold tracking-[0.14em] text-aqua-300 uppercase">
-                <span className="h-1.5 w-1.5 rounded-full bg-aqua-300" />
-                Get the app
-              </span>
+              {appEyebrow ? (
+                <span className="inline-flex items-center gap-2 text-[0.8125rem] font-semibold tracking-[0.14em] text-aqua-300 uppercase">
+                  <span className="h-1.5 w-1.5 rounded-full bg-aqua-300" />
+                  {appEyebrow}
+                </span>
+              ) : null}
               <h2 className="text-display-sm text-white sm:text-display-md">
-                Every service, one app, in your language.
+                {c('web.home.download.title')}
               </h2>
               <p className="max-w-md text-base leading-relaxed text-white/70 sm:text-lg">
-                Sign in with your mobile number, choose Hindi or English and book any
-                Lifeline 360 service in a few taps.
+                {c('web.home.download.text')}
               </p>
               <ul className="flex flex-col gap-2.5">
-                {APP_POINTS.map((point) => (
+                {c('web.home.download.points').map((point) => (
                   <li
                     key={point}
                     className="flex items-center gap-2.5 text-[0.9375rem] text-white/85"
@@ -79,23 +78,25 @@ export default function CtaBand({ id = 'download' }) {
           />
 
           <div className="relative flex flex-col gap-5">
-            <span className="inline-flex items-center gap-2 text-[0.8125rem] font-semibold tracking-[0.14em] text-brand-700 uppercase">
-              <span className="h-1.5 w-1.5 rounded-full bg-aqua-500" />
-              For partners
-            </span>
+            {partnerEyebrow ? (
+              <span className="inline-flex items-center gap-2 text-[0.8125rem] font-semibold tracking-[0.14em] text-brand-700 uppercase">
+                <span className="h-1.5 w-1.5 rounded-full bg-aqua-500" />
+                {partnerEyebrow}
+              </span>
+            ) : null}
             <h2 className="text-display-xs sm:text-display-sm">
-              Partner with Lifeline 360
+              {c('web.home.partner.title')}
             </h2>
             <p className="text-base leading-relaxed text-ink-600">
-              Receive requests, manage your work and track earnings in one place.
+              {c('web.home.partner.text')}
             </p>
             <ul className="flex flex-col gap-2.5 pt-1">
-              {partnerTypes.map((partner) => (
+              {c('web.partners.types.items').map((partner) => (
                 <li key={partner.id} className="flex items-center gap-3">
                   <span
                     className={cn(
                       'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
-                      TONES[partner.tone].solid
+                      TONES[PARTNER_TONES[partner.id]].solid
                     )}
                   >
                     <Icon name={partner.icon} size={17} />
@@ -113,9 +114,11 @@ export default function CtaBand({ id = 'download' }) {
             </ul>
           </div>
 
-          <Button to="/partners" icon="arrowRight" className="relative self-start">
-            Register as a partner
-          </Button>
+          <ContentButton
+            name="web.home.partner.button"
+            icon="arrowRight"
+            className="relative self-start"
+          />
         </Reveal>
       </Container>
     </section>

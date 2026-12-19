@@ -6,6 +6,7 @@ import { Building2, CalendarX, ChevronRight, FileText } from 'lucide-react-nativ
 import T from '../components/T';
 import { AppBar, Avatar, Button, Chip, EmptyState, InfoRow, Section, Segmented, ServiceBadge, StatusBadge, Timeline } from '../components/ui';
 import { DuoIcon } from '../components/brand';
+import { emptyScreen } from '../api/content';
 import { colors, radius, service, ServiceKey } from '../theme';
 import { caretakers, doctors, labItems } from '../data/catalog';
 import { Booking, useStore } from '../store/AppStore';
@@ -196,7 +197,7 @@ export function BookingsScreen({ navigation }: any) {
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
         {list.length === 0 ? (
-          <EmptyState icon={<CalendarX size={30} color={colors.teal} />} title={tab === 'upcoming' ? 'No active bookings' : 'Nothing here yet'} text="Book a doctor, order medicines or schedule a test, and it will appear here." action="Book a service" onAction={() => navigation.navigate('Home')} />
+          <EmptyState icon={<CalendarX size={30} color={colors.teal} />} {...emptyScreen('bookings')} {...(tab === 'upcoming' ? {} : { title: 'Nothing here yet' })} action="Book a service" onAction={() => navigation.navigate('Home')} />
         ) : null}
         {list.map((b) => (
           <BookingCard key={b.id} b={b} onPress={() => openBooking(navigation, b)} />

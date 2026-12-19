@@ -6,11 +6,13 @@ import T from '../components/T';
 import { AppBar, Button, Chip, Field } from '../components/ui';
 import { Fade, LifelineMark, Wordmark } from '../components/brand';
 import { colors, radius } from '../theme';
-import { images } from '../data/catalog';
 import { bloodGroups } from '../data/catalog';
 import { dobToApi, useStore } from '../store/AppStore';
 import { authApi } from '../api/auth';
-import { catalogReady } from '../api/catalog';
+import { catalogReady, useCatalogVersion } from '../api/catalog';
+import { content } from '../api/content';
+import { pictureSource } from '../api/pictures';
+import { bannerTone } from '../utils/tone';
 import { ApiError } from '../api/client';
 
 const { width: W } = Dimensions.get('window');
@@ -33,20 +35,24 @@ export function SplashScreen({ navigation }: any) {
     };
   }, [hydrated, onboarded, user, navigation]);
 
+  useCatalogVersion(); // the saved copy of the admin's splash screen arrives a moment later
+  const background = content('user.splash.background') || colors.white;
+  const picture = pictureSource(content('user.splash.image'));
+  const { dark, text } = bannerTone(background, { title: colors.ink, accent: colors.teal, text: colors.muted, tint: colors.white });
   return (
-    <View style={{ flex: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
-      <StatusBar barStyle="dark-content" />
-      <Image source={images.logo} style={{ width: 132, height: 132 }} resizeMode="contain" accessibilityLabel="Lifeline 360" />
+    <View style={{ flex: 1, backgroundColor: background, alignItems: 'center', justifyContent: 'center' }}>
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
+      {picture ? <Image source={picture} style={{ width: 132, height: 132 }} resizeMode="contain" accessibilityLabel={content('user.brand.name')} /> : null}
       <View style={{ marginTop: 18, alignItems: 'center', gap: 6 }}>
-        <T w="extrabold" size={26} color="#701282">
-          LIFE LINE 360
+        <T w="extrabold" size={26} color={content('user.splash.titleColor') || '#701282'}>
+          {content('user.splash.title')}
         </T>
-        <T w="semibold" size={12} color="#C62E57" style={{ letterSpacing: 5 }}>
-          SINCE 2026
+        <T w="semibold" size={12} color={content('user.splash.subtitleColor') || '#C62E57'} style={{ letterSpacing: 5 }}>
+          {content('user.splash.subtitle')}
         </T>
       </View>
-      <T size={12} color={colors.muted} style={{ position: 'absolute', bottom: 48 }}>
-        Healthcare, one tap away
+      <T size={12} color={text} style={{ position: 'absolute', bottom: 48 }}>
+        {content('user.splash.tagline')}
       </T>
     </View>
   );
@@ -54,15 +60,11 @@ export function SplashScreen({ navigation }: any) {
 
 /* ------------------------------------------------------------ Onboarding */
 
-const SLIDES = [
-  { img: images.heroCare, title: 'Doctors you can trust', text: 'Book clinic visits or video consultations with verified doctors near you.' },
-  { img: images.bannerNurse, title: 'Care that comes home', text: 'Nurses, caretakers, lab sample pickup and medicines delivered to your door.' },
-  { img: images.bannerFamily, title: 'Help in an emergency', text: 'Book an ambulance in seconds, track it live and find blood when it matters.' },
-];
-
 export function OnboardingScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
   const { completeOnboarding } = useStore();
+  useCatalogVersion();
+  const slides = content('user.welcome.slides');
   const [i, setI] = useState(0);
   const ref = useRef<FlatList>(null);
   const finish = () => {
@@ -70,7 +72,7 @@ export function OnboardingScreen({ navigation }: any) {
     navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
   };
   const next = () => {
-    if (i < SLIDES.length - 1) ref.current?.scrollToIndex({ index: i + 1 });
+    if (i < slides.length - 1) ref.current?.scrollToIndex({ index: i + 1 });
     else finish();
   };
   return (
@@ -78,16 +80,16 @@ export function OnboardingScreen({ navigation }: any) {
       <StatusBar barStyle="light-content" />
       <FlatList
         ref={ref}
-        data={SLIDES}
+        data={slides}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        keyExtractor={(s) => s.title}
+        keyExtractor={(s) => s.id}
         onMomentumScrollEnd={(e) => setI(Math.round(e.nativeEvent.contentOffset.x / W))}
         renderItem={({ item }) => (
           <View style={{ width: W }}>
             <View style={{ height: 470 }}>
-              <Image source={item.img} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              <Image source={pictureSource(item.image)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               <Fade color={colors.white} direction="vertical" fromOpacity={0} toOpacity={1} stops={[0.55, 1]} />
             </View>
             <View style={{ paddingHorizontal: 28, gap: 10, marginTop: -8 }}>
@@ -108,11 +110,11 @@ export function OnboardingScreen({ navigation }: any) {
       </Pressable>
       <View style={{ paddingHorizontal: 28, paddingBottom: insets.bottom + 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {SLIDES.map((s, k) => (
-            <View key={s.title} style={{ width: k === i ? 22 : 7, height: 7, borderRadius: 4, backgroundColor: k === i ? colors.teal : colors.lineStrong }} />
+          {slides.map((s, k) => (
+            <View key={s.id} style={{ width: k === i ? 22 : 7, height: 7, borderRadius: 4, backgroundColor: k === i ? colors.teal : colors.lineStrong }} />
           ))}
         </View>
-        <Button title={i === SLIDES.length - 1 ? 'Get started' : 'Next'} onPress={next} style={{ minWidth: 140 }} />
+        <Button title={i === slides.length - 1 ? 'Get started' : 'Next'} onPress={next} style={{ minWidth: 140 }} />
       </View>
     </View>
   );
@@ -126,6 +128,8 @@ export function LoginScreen({ navigation }: any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const valid = /^[6-9]\d{9}$/.test(phone);
+  useCatalogVersion();
+  const photo = pictureSource(content('user.login.image'));
 
   const getOtp = async () => {
     setBusy(true);
@@ -150,11 +154,12 @@ export function LoginScreen({ navigation }: any) {
           <LifelineMark size={40} />
           <Wordmark size={20} />
         </View>
-        <T w="extrabold" size={26} style={{ marginTop: 40 }} lh={32}>
-          Log in or sign up
+        {photo ? <Image source={photo} style={{ width: '100%', height: 170, borderRadius: radius.xl, marginTop: 24 }} resizeMode="cover" /> : null}
+        <T w="extrabold" size={26} style={{ marginTop: photo ? 24 : 40 }} lh={32}>
+          {content('user.login.title')}
         </T>
         <T size={14} color={colors.ink2} style={{ marginTop: 8 }} lh={20}>
-          Enter your mobile number. We’ll send a 6-digit code — new here? Your account is created when you verify.
+          {content('user.login.text')}
         </T>
         <Field
           style={{ marginTop: 28 }}
@@ -181,7 +186,7 @@ export function LoginScreen({ navigation }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
           <ShieldCheck size={16} color={colors.teal} />
           <T size={12} color={colors.muted} style={{ flex: 1 }} lh={17}>
-            By continuing you agree to our Terms and Privacy Policy.
+            {content('user.login.terms')}
           </T>
         </View>
         <Button title="Get OTP" disabled={!valid} loading={busy} onPress={getOtp} />

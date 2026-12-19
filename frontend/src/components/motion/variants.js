@@ -50,6 +50,17 @@ export const riseIn = {
   },
 }
 
+const zoomIn = {
+  hidden: { opacity: 0, scale: 0.92 },
+  visible: { opacity: 1, scale: 1, transition: { duration: 0.6, ease: EASE_OUT } },
+}
+
+/** Nothing moves; the visible state also settles anything already half-way in. */
+const still = {
+  hidden: { opacity: 1 },
+  visible: { opacity: 1, x: 0, y: 0, scale: 1, transition: { duration: 0 } },
+}
+
 export const REVEAL_VARIANTS = {
   up: fadeUp,
   fade,
@@ -57,6 +68,13 @@ export const REVEAL_VARIANTS = {
   right: fadeRight,
   rise: riseIn,
 }
+
+/** Choices of Admin → Web settings → Animations. 'up' keeps each section's own movement. */
+const ENTRANCES = { fade, zoom: zoomIn, left: fadeLeft, none: still }
+
+/** The movement for one element: the admin's choice for the whole site, or its own. */
+export const revealVariant = (entrance, variant) =>
+  ENTRANCES[entrance] ?? REVEAL_VARIANTS[variant] ?? REVEAL_VARIANTS.up
 
 /**
  * Container that sequences its children. Pair with `staggerItem` (or any of the

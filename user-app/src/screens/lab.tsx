@@ -5,6 +5,9 @@ import T from '../components/T';
 import { AppBar, BottomBar, Button, IconButton, InfoRow, RadioDot, Section, Segmented, StatusBadge, Timeline } from '../components/ui';
 import { AddressSummary, PatientPicker } from '../components/pickers';
 import { Fade } from '../components/brand';
+import BannerCarousel from '../components/BannerCarousel';
+import { content } from '../api/content';
+import { pictureSource } from '../api/pictures';
 import { colors, radius, service } from '../theme';
 import { images, labItems, labSlots, nextDays } from '../data/catalog';
 import { useStore } from '../store/AppStore';
@@ -51,11 +54,11 @@ export function LabHomeScreen({ navigation }: any) {
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
         <View style={{ backgroundColor: colors.white, padding: 16, gap: 14 }}>
           <View style={{ height: 136, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: S.bg }}>
-            <Image source={images.bannerLab} style={{ position: 'absolute', right: 0, width: '60%', height: '100%' }} resizeMode="cover" />
+            <Image source={pictureSource(content('user.lab.image'))} style={{ position: 'absolute', right: 0, width: '60%', height: '100%' }} resizeMode="cover" />
             <Fade color={S.bg} stops={[0.42, 0.76]} />
             <View style={{ position: 'absolute', left: 16, top: 16, width: 180, gap: 6 }}>
-              <T w="extrabold" size={19} color={S.text} lh={23}>Tests at home, reports in the app</T>
-              <T size={12} color={S.text}>NABL-accredited partner labs</T>
+              <T w="extrabold" size={19} color={S.text} lh={23}>{content('user.lab.title')}</T>
+              <T size={12} color={S.text}>{content('user.lab.text')}</T>
             </View>
           </View>
           <View style={{ height: 46, borderRadius: radius.md, backgroundColor: colors.surface2, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
@@ -64,6 +67,7 @@ export function LabHomeScreen({ navigation }: any) {
           </View>
           <Segmented options={[{ key: 'package', label: 'Health packages' }, { key: 'test', label: 'Single tests' }]} value={tab} onChange={setTab} />
         </View>
+        <BannerCarousel placement="lab" navigation={navigation} style={{ marginVertical: 8 }} />
         <View style={{ paddingHorizontal: 16, gap: 10 }}>
           {list.map((l) => (
             <Pressable key={l.id} onPress={() => navigation.navigate('LabTestDetail', { id: l.id })} style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 8 }}>

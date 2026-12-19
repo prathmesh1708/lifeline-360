@@ -1,32 +1,30 @@
 import Reveal from '@/components/motion/Reveal'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
+import ContentHeading from '@/components/ui/ContentHeading'
 import Icon from '@/components/ui/Icon'
-import SectionHeading from '@/components/ui/SectionHeading'
-import { useFaqs, useSiteConfig } from '@/context/SiteDataContext'
+import { useContent, useFaqs, useSiteConfig } from '@/context/SiteDataContext'
 import FaqAccordion from '../common/FaqAccordion'
 
 export default function FaqSection() {
+  const c = useContent()
   const siteConfig = useSiteConfig()
   const { featuredFaqs } = useFaqs()
-  const { phone, phoneHref, email, emailHref } = siteConfig.contact
+  const { phone, phoneHref, whatsapp, whatsappHref, email, emailHref } =
+    siteConfig.contact
 
   return (
     <section className="py-20 sm:py-28">
       <Container width="wide" className="grid gap-12 lg:grid-cols-12 lg:gap-10">
         <div className="flex flex-col gap-8 lg:col-span-4">
-          <SectionHeading
-            eyebrow="FAQs"
-            title="Questions, answered"
-            description="The things families ask us most about Lifeline 360."
-          />
+          <ContentHeading name="web.home.faq" />
 
           <Reveal
             delay={0.1}
             className="flex flex-col gap-5 rounded-3xl bg-brand-50 p-6 ring-1 ring-brand-100 ring-inset"
           >
             <p className="font-display text-lg font-bold text-ink-900">
-              Still have a question?
+              {c('web.home.faq.contactTitle')}
             </p>
             <div className="flex flex-col gap-2.5 text-[0.9375rem]">
               <a
@@ -36,6 +34,17 @@ export default function FaqSection() {
                 <Icon name="phone" size={17} className="text-brand-600" />
                 {phone}
               </a>
+              {whatsapp ? (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2.5 font-medium text-ink-700 hover:text-brand-700"
+                >
+                  <Icon name="message" size={17} className="text-brand-600" />
+                  WhatsApp {whatsapp}
+                </a>
+              ) : null}
               <a
                 href={emailHref}
                 className="flex items-center gap-2.5 font-medium text-ink-700 hover:text-brand-700"
@@ -44,9 +53,12 @@ export default function FaqSection() {
                 {email}
               </a>
             </div>
-            <Button to="/faqs" variant="outline" icon="arrowRight" className="self-start">
-              See all FAQs
-            </Button>
+            <ContentButton
+              name="web.home.faq.button"
+              variant="outline"
+              icon="arrowRight"
+              className="self-start"
+            />
           </Reveal>
         </div>
 

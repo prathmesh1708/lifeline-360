@@ -7,6 +7,9 @@ import { Check, FlaskConical, Plus, Sparkles, Stethoscope } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, ListRow, RadioDot, Section, Toggle } from '../components/ui';
 import { DuoIcon, Fade, LifelineMark } from '../components/brand';
+import BannerCarousel from '../components/BannerCarousel';
+import { content } from '../api/content';
+import { pictureSource } from '../api/pictures';
 import { colors, radius, shadow } from '../theme';
 import { images, membershipBenefits, membershipPlans } from '../data/catalog';
 import { useStore, type Membership as LocalMembership } from '../store/AppStore';
@@ -83,6 +86,7 @@ export function MembershipScreen({ navigation }: any) {
     });
   };
 
+  const title = content('user.membership.title').split(' '); // its last two words are coloured
   if (!membership)
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -97,7 +101,7 @@ export function MembershipScreen({ navigation }: any) {
             </View>
           </View>
           <View style={{ marginHorizontal: 16, height: 300, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: '#FFF1C9', ...shadow.raised }}>
-            <Image source={images.bannerFamily} style={{ position: 'absolute', right: 0, top: 0, width: '100%', height: '78%' }} resizeMode="cover" />
+            <Image source={pictureSource(content('user.membership.image'))} style={{ position: 'absolute', right: 0, top: 0, width: '100%', height: '78%' }} resizeMode="cover" />
             <Fade color="#FFF6D9" direction="vertical" fromOpacity={0} toOpacity={1} stops={[0.28, 0.62]} />
             <Fade color="#FFF6D9" to="#D4EFE9" direction="horizontal" fromOpacity={0} toOpacity={0.55} />
             <View style={{ position: 'absolute', top: 14, left: 14, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.9)' }}>
@@ -105,10 +109,11 @@ export function MembershipScreen({ navigation }: any) {
               <T w="bold" size={11} color={colors.amberText}>FAMILY PLAN</T>
             </View>
             <View style={{ position: 'absolute', left: 18, right: 18, bottom: 18, gap: 6 }}>
-              <T w="extrabold" size={24} color={colors.tealDeep} lh={29}>One membership for the <T w="extrabold" size={24} color={colors.teal}>whole family</T></T>
-              <T size={13} color={colors.ink2} lh={19}>Consultation benefits and lab discounts across Lifeline 360.</T>
+              <T w="extrabold" size={24} color={colors.tealDeep} lh={29}>{title.slice(0, -2).join(' ')} <T w="extrabold" size={24} color={colors.teal}>{title.slice(-2).join(' ')}</T></T>
+              <T size={13} color={colors.ink2} lh={19}>{content('user.membership.text')}</T>
             </View>
           </View>
+          <BannerCarousel placement="membership" navigation={navigation} />
           <Section card title="What you get">
             {membershipBenefits.map((b) => (
               <ListRow key={b.id} icon={benefitIcon(b.id).icon} iconBg={benefitIcon(b.id).bg} title={b.title} subtitle={b.text} right={<CheckDot />} />
@@ -117,7 +122,7 @@ export function MembershipScreen({ navigation }: any) {
           </Section>
           <View style={{ paddingHorizontal: 16 }}>
             <Button title="See plans" icon={<Sparkles size={17} color={colors.white} />} onPress={() => navigation.navigate('MembershipPlans')} />
-            <T size={12} color={colors.muted} center style={{ marginTop: 10 }}>Final benefit list and prices are announced at launch.</T>
+            <T size={12} color={colors.muted} center style={{ marginTop: 10 }}>{content('user.membership.note')}</T>
           </View>
         </ScrollView>
       </View>
@@ -142,7 +147,7 @@ export function MembershipScreen({ navigation }: any) {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <LifelineMark size={26} />
-                <T w="bold" size={14} color={colors.white}>Lifeline 360</T>
+                <T w="bold" size={14} color={colors.white}>{content('user.brand.name')}</T>
               </View>
               <T w="bold" size={12} color="#F5CB4E">{membership.plan === 'annual' ? 'ANNUAL PLAN' : 'MONTHLY PLAN'}</T>
             </View>

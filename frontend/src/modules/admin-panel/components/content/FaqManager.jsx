@@ -1,14 +1,14 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAdminAuth } from '../../context/AuthContext'
-import { faqsApi } from '../../services/adminApi'
+import { bannersApi, faqsApi } from '../../services/adminApi'
 import { useList } from '../../hooks/useList'
 import { useEditor } from '../../hooks/useEditor'
 import { DataTable, SearchBox } from '../common/DataTable'
 import { Alert, Badge, Btn, CheckboxGroup, Field, Modal, Switch } from '../common/ui'
-import { SERVICES } from '../../constants'
+import { SERVICES, labelOf } from '../../constants'
 
-const EMPTY = { category: '', categoryLabel: '', question: '', answer: '', featured: false, services: [], sortOrder: 0, active: true }
+const EMPTY = { category: '', categoryLabel: '', question: '', answer: '', featured: false, services: [], logins: [], sortOrder: 0, active: true }
 
 /** FAQs for one audience: 'web', or one app ('user' | 'driver' | 'partner'). */
 export default function FaqManager({ audience }) {
@@ -25,6 +25,12 @@ export default function FaqManager({ audience }) {
       list.reload()
     },
   })
+
+  const [logins, setLogins] = useState([])
+  useEffect(() => {
+    if (audience === 'web' || audience === 'user') return
+    bannersApi.options().then((res) => setLogins(res.data.logins.filter((l) => l.app === audience))).catch(() => {})
+  }, [audience])
 
   // Categories already in use, so editors can reuse them instead of retyping.
   const categories = [...new Map(list.rows.map((r) => [r.category, r.categoryLabel])).entries()]
@@ -51,7 +57,7 @@ export default function FaqManager({ audience }) {
   const columns = [
     { key: 'question', header: 'Question', render: (r) => (<div className="max-w-xl"><p className="font-medium text-ink-900">{r.question}</p><p className="mt-0.5 line-clamp-1 text-xs text-ink-500">{r.answer}</p></div>) },
     { key: 'category', header: 'Category', render: (r) => r.categoryLabel },
-    { key: 'flags', header: 'Shown', render: (r) => (<div className="flex flex-wrap gap-1">{r.featured ? <Badge tone="blue">Featured</Badge> : null}{r.services.length ? <Badge tone="gray">{r.services.length} service page{r.services.length > 1 ? 's' : ''}</Badge> : null}</div>) },
+    { key: 'flags', header: 'Shown', render: (r) => (<div className="flex flex-wrap gap-1">{r.featured ? <Badge tone="blue">Featured</Badge> : null}{r.logins?.length ? <Badge tone="gray">{r.logins.map((l) => labelOf(logins, l)).join(', ')} only</Badge> : null}{r.services.length ? <Badge tone="gray">{r.services.length} service page{r.services.length > 1 ? 's' : ''}</Badge> : null}</div>) },
     { key: 'sortOrder', header: 'Order', className: 'tabular-nums', render: (r) => r.sortOrder },
     {
       key: 'active',
@@ -132,6 +138,7 @@ export default function FaqManager({ audience }) {
               <CheckboxGroup label="Also show on these service pages" options={SERVICES} value={ed.form.services} onChange={ed.set('services')} />
             </>
           ) : null}
+          {logins.length ? <CheckboxGroup label="Who sees it (none ticked = everyone)" options={logins} value={ed.form.logins || []} onChange={ed.set('logins')} error={ed.errors.logins} /> : null}
           <Switch label="Visible" checked={ed.form.active} onChange={ed.set('active')} />
         </div>
       </Modal>

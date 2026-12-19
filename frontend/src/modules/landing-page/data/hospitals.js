@@ -366,27 +366,3 @@ export const hospitals = [
     bloodBank: false,
   },
 ]
-
-/** Plain facts about the scheme, shown beside the locator. */
-export const pmjayFacts = [
-  {
-    icon: 'shieldPlus',
-    title: 'Up to ₹5 lakh cover',
-    text: 'PM-JAY covers eligible families for up to ₹5 lakh a year for hospital treatment.',
-  },
-  {
-    icon: 'creditCard',
-    title: 'Cashless at the hospital',
-    text: 'Covered treatment at empanelled hospitals is cashless for the patient.',
-  },
-  {
-    icon: 'idCard',
-    title: 'Carry your Ayushman card',
-    text: 'Take your Ayushman card and Aadhaar to the hospital’s Ayushman help desk.',
-  },
-  {
-    icon: 'users',
-    title: 'Seniors aged 70+',
-    text: 'Senior citizens aged 70 and above are eligible under Ayushman Vay Vandana.',
-  },
-]

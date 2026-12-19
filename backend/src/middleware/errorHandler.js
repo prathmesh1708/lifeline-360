@@ -32,7 +32,7 @@ export function errorHandler(err, req, res, next) {
 
     if (err.code === 'LIMIT_FILE_SIZE') {
       const field = err.field || 'file'
-      const limitMb = field === 'resume' ? Math.round(env.upload.maxFileSizeBytes / (1024 * 1024)) : 2
+      const limitMb = field === 'resume' ? Math.round(env.upload.maxFileSizeBytes / (1024 * 1024)) : /media$/.test(req.path) ? 4 : 5 // see upload.js
       message = 'Please correct the highlighted fields.'
       fieldErrors = { [field]: `File is too large. Maximum size is ${limitMb} MB.` }
     } else {

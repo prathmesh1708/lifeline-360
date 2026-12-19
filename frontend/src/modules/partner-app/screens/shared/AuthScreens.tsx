@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from '@/modules/app-kit/rn';
+import { Alert, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from '@/modules/app-kit/rn';
 import { useNavigation, useRoute } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { CheckCircle2, HeartPulse, Pill } from 'lucide-react';
@@ -11,12 +11,17 @@ import { homeRouteFor } from '../../navigation/routes';
 import { OtpBoxes } from '../../components/partner';
 import { authApi } from '../../api/auth';
 import { ApiError } from '../../api/client';
+import { configReady, useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
+import { pictureSource } from '../../api/pictures';
 
 /* ------------------------------------------------------------------ Splash */
 
 export function SplashScreen() {
   const nav = useNavigation<any>();
   const { hydrated, session, dispatch } = usePartnerStore();
+  useAppConfig();
+  const picture = pictureSource(content('partner.splash.image'));
 
   useEffect(() => {
     if (!hydrated) return;
@@ -26,7 +31,7 @@ export function SplashScreen() {
     const latest = session.isLoggedIn
       ? Promise.race([partnerApi.me().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 4000))])
       : Promise.resolve(null);
-    Promise.all([latest, minDelay]).then(([kyc]) => {
+    Promise.all([latest, minDelay, configReady(2500)]).then(([kyc]) => {
       if (cancelled) return;
       if (kyc) dispatch({ type: 'KYC_SYNC', kyc, now: Date.now() });
       nav.reset({ index: 0, routes: [{ name: homeRouteFor(kyc ? sessionFromServer(session, kyc) : session) }] });
@@ -39,15 +44,15 @@ export function SplashScreen() {
   }, [hydrated]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
-      <LifelineMark size={76} />
+    <View style={{ flex: 1, backgroundColor: content('partner.splash.background'), alignItems: 'center', justifyContent: 'center' }}>
+      {picture ? <Image source={picture} style={{ width: 220, height: 220 }} resizeMode="contain" /> : <LifelineMark size={76} />}
       <View style={{ height: 16 }} />
       <Wordmark size={26} light />
       <T size={14} color="#AEB4C8" w="semibold" style={{ marginTop: 8 }}>
-        Partner
+        {content('partner.brand.tag')}
       </T>
-      <T size={11} color="#7D849E" style={{ position: 'absolute', bottom: 40 }}>
-        For pharmacies, nurses and caretakers
+      <T size={11} color="#AEB4C8" center style={{ position: 'absolute', bottom: 40, left: 24, right: 24 }}>
+        {content('partner.splash.tagline')}
       </T>
     </View>
   );
@@ -59,6 +64,8 @@ export function LoginScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { session, dispatch } = usePartnerStore();
+  useAppConfig();
+  const photo = pictureSource(content('partner.login.image'));
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,16 +104,17 @@ export function LoginScreen() {
           <View>
             <Wordmark size={18} />
             <T size={12} color={colors.muted} w="semibold">
-              Partner
+              {content('partner.brand.tag')}
             </T>
           </View>
         </View>
+        {photo ? <Image source={photo} style={{ width: '100%', height: 160, borderRadius: radius.xl, marginTop: 24 }} resizeMode="cover" /> : null}
 
-        <T w="extrabold" size={26} style={{ marginTop: 36 }}>
-          Log in or sign up
+        <T w="extrabold" size={26} style={{ marginTop: photo ? 24 : 36 }}>
+          {content('partner.login.title')}
         </T>
         <T size={14} color={colors.muted} lh={21} style={{ marginTop: 6, marginBottom: 24 }}>
-          For pharmacies and home-care nurses working with Lifeline 360. New here? Signing up creates your login. You then complete a short registration, and we verify it before you go live.
+          {content('partner.login.text')}
         </T>
 
         <Field
@@ -133,7 +141,7 @@ export function LoginScreen() {
 
         <View style={{ flex: 1, justifyContent: 'flex-end', marginTop: 32 }}>
           <T size={11.5} color={colors.muted} center lh={17}>
-            By continuing you agree to the Partner Terms and Privacy Policy.
+            {content('partner.login.terms')}
           </T>
         </View>
       </ScrollView>
@@ -248,29 +256,17 @@ export function OtpScreen() {
 
 /* -------------------------------------------------------------- Role choice */
 
-const ROLES: { key: PartnerRole; title: string; text: string; points: string[]; Icon: typeof Pill; tint: typeof service.medicine }[] = [
-  {
-    key: 'vendor',
-    title: 'Medicine vendor',
-    text: 'Licensed pharmacy or chemist',
-    points: ['Receive medicine and prescription orders', 'Manage your catalogue, prices and stock', 'Hand orders to Lifeline riders'],
-    Icon: Pill,
-    tint: service.medicine,
-  },
-  {
-    key: 'caretaker',
-    title: 'Nurse or caretaker',
-    text: 'GNM / ANM / BSc nurse or trained caregiver',
-    points: ['Get home-care booking requests near you', 'Set your weekly availability and rates', 'Check in, track care tasks, get paid weekly'],
-    Icon: HeartPulse,
-    tint: service.nursing,
-  },
-];
+/** Icon and colour of each choice. Titles, texts and pictures come from content('partner.choice.cards'). */
+const LOOK: Record<PartnerRole, { Icon: typeof Pill; tint: typeof service.medicine }> = {
+  vendor: { Icon: Pill, tint: service.medicine },
+  caretaker: { Icon: HeartPulse, tint: service.nursing },
+};
 
 export function RoleSelectionScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const { session, dispatch } = usePartnerStore();
+  useAppConfig();
   const [role, setRole] = useState<PartnerRole>(session.role ?? 'vendor');
   const [busy, setBusy] = useState(false);
   const pending: { phone: string; code: string } | undefined = route.params?.code ? route.params : undefined;
@@ -295,33 +291,36 @@ export function RoleSelectionScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title="How will you work with us?" onBack={() => nav.reset({ index: 0, routes: [{ name: 'Login' }] })} />
+      <AppBar title={content('partner.choice.title')} onBack={() => nav.reset({ index: 0, routes: [{ name: 'Login' }] })} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-        {ROLES.map((r) => {
-          const on = role === r.key;
+        {content('partner.choice.cards').map((card) => {
+          const key = card.id as PartnerRole;
+          const r = LOOK[key];
+          const on = role === key;
+          const picture = pictureSource(card.image);
           return (
             <Pressable
-              key={r.key}
-              onPress={() => setRole(r.key)}
+              key={key}
+              onPress={() => setRole(key)}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: on ? 2 : 1, borderColor: on ? r.tint.fg : colors.line, padding: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: r.tint.bg, alignItems: 'center', justifyContent: 'center' }}>
-                  <r.Icon size={22} color={r.tint.fg} />
+                  {picture ? <Image source={picture} style={{ width: 40, height: 40 }} resizeMode="contain" /> : <r.Icon size={22} color={r.tint.fg} />}
                 </View>
                 <View style={{ flex: 1 }}>
                   <T w="extrabold" size={16}>
-                    {r.title}
+                    {card.title}
                   </T>
                   <T size={12.5} color={colors.muted}>
-                    {r.text}
+                    {card.text}
                   </T>
                 </View>
                 {on ? <CheckCircle2 size={22} color={r.tint.fg} /> : <View style={styles.radio} />}
               </View>
               <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, gap: 6 }}>
-                {r.points.map((p) => (
+                {card.points.map((p) => (
                   <View key={p} style={{ flexDirection: 'row', gap: 8 }}>
                     <T size={13} color={r.tint.fg}>
                       •
@@ -336,7 +335,7 @@ export function RoleSelectionScreen() {
           );
         })}
         <T size={12} color={colors.muted} lh={18} style={{ paddingHorizontal: 4 }}>
-          One account works in one role. To offer both, register the second with another mobile number.
+          {content('partner.choice.note')}
         </T>
       </ScrollView>
       <View style={{ padding: 16, backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.line }}>

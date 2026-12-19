@@ -37,6 +37,7 @@ router.post('/medicine/availability', validate(availabilitySchema), medicine.ava
 router.post('/medicine/orders', validate(createMedicineOrderSchema), medicine.create)
 router.get('/medicine/orders', medicine.list)
 router.get('/medicine/orders/:id', medicine.getOne)
+router.get('/medicine/orders/:id/tracking', medicine.tracking)
 router.post('/medicine/orders/:id/quote', validate(quoteResponseSchema), medicine.quote)
 router.post('/medicine/orders/:id/cancel', validate(reasonSchema), medicine.cancel)
 router.post('/medicine/orders/:id/retry', medicine.retry)

@@ -29,6 +29,8 @@ import {
 import { Field, T } from '../../ui';
 import { usePartnerStore } from '../../store/PartnerStore';
 import { authApi } from '../../api/auth';
+import { content } from '../../api/content';
+import { APP_VERSION } from '../../utils/appVersion';
 import { P } from '../../theme/pharmacyTheme';
 import {
   PharmacyAppBar,
@@ -131,7 +133,7 @@ export function PharmacyProfileTabScreen() {
         </PharmacyCard>
 
         <T size={11.5} color={P.textFaint} center>
-          Lifeline 360 Partner · version 1.0.0
+          {content('partner.brand.name')} {content('partner.brand.tag')} · version {APP_VERSION}
         </T>
       </ScrollView>
     </View>

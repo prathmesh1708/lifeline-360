@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import Photo from '@/components/ui/Photo'
 import { cn } from '@/lib/cn'
-import { servicePath, TONES } from '../../data/services'
+import { TONES } from '../../data/services'
 
 /**
  * Literal class lists per breakpoint for the wide (side-by-side) layout, so
@@ -38,7 +38,7 @@ export default function ServiceCard({ service, wide, className }) {
 
   return (
     <Link
-      to={servicePath(service)}
+      to={service.to}
       className={cn(
         'group flex h-full flex-col overflow-hidden rounded-4xl border border-ink-200/70 bg-white shadow-card',
         'transition-[box-shadow,translate,border-color] duration-500 hover:-translate-y-1 hover:border-brand-200 hover:shadow-card-hover',

@@ -21,6 +21,8 @@ export default function SectionHeading({
   const centered = align === 'center'
   const dark = tone === 'dark'
 
+  if (!eyebrow && !title && !description && !children) return null
+
   return (
     <Reveal
       className={cn(
@@ -47,14 +49,18 @@ export default function SectionHeading({
         </span>
       ) : null}
 
-      <Heading className={cn('text-display-sm sm:text-display-md', dark && 'text-white')}>
-        {title}
-      </Heading>
+      {title ? (
+        <Heading
+          className={cn('text-display-sm sm:text-display-md', dark && 'text-white')}
+        >
+          {title}
+        </Heading>
+      ) : null}
 
       {description ? (
         <p
           className={cn(
-            'max-w-2xl text-base leading-relaxed sm:text-lg',
+            'max-w-2xl text-base leading-relaxed whitespace-pre-line sm:text-lg',
             dark ? 'text-white/70' : 'text-ink-500'
           )}
         >

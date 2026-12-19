@@ -1,10 +1,18 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import { siteConfig } from '@/config/site'
+import { useContent, useSiteConfig } from '@/context/SiteDataContext'
 import { cn } from '@/lib/cn'
+import { pictureUrl } from '@/lib/pictures'
+
+/** The logo uploaded in Admin → Web settings → Brand, or '' for the built-in one. */
+function useLogoPicture(tone) {
+  const c = useContent()
+  return pictureUrl((tone === 'dark' && c('web.brand.logoDark')) || c('web.brand.logo'))
+}
 
 /**
- * The Lifeline 360 mark: a heartbeat line inside an open ring.
+ * The Lifeline 360 mark: a heartbeat line inside an open ring, or the uploaded
+ * logo in its place.
  *
  * The ring is drawn as an arc with a gap that ends in a dot, so it reads as
  * motion all the way round (the "360"); the pulse is the "lifeline". On hover
@@ -13,7 +21,17 @@ import { cn } from '@/lib/cn'
  */
 export function LogoMark({ className, tone = 'light' }) {
   const gradientId = `l360-ring-${useId().replace(/:/g, '')}`
+  const picture = useLogoPicture(tone)
   const onDark = tone === 'dark'
+
+  if (picture)
+    return (
+      <img
+        src={picture}
+        alt=""
+        className={cn(className, 'w-auto max-w-40 object-contain')}
+      />
+    )
 
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true" focusable="false">
@@ -58,27 +76,52 @@ export function LogoMark({ className, tone = 'light' }) {
   )
 }
 
+/**
+ * The brand name, its last word in colour. Left out when the uploaded logo
+ * already has the name in it.
+ */
+export function Wordmark({ tone = 'light', accent, className }) {
+  const { name } = useSiteConfig()
+  const picture = useLogoPicture(tone)
+  const withName = useContent()('web.brand.logoWithName')
+  const onDark = tone === 'dark'
+  if (picture && !withName) return null
+
+  const words = name.trim().split(/\s+/)
+  const last = words.length > 1 ? words.pop() : ''
+  return (
+    <span className={cn('font-display font-extrabold', className)}>
+      {words.join(' ')}
+      {/* "Lifeline 360" is set as one word: Lifeline360. */}
+      {last && !/^\d+$/.test(last) ? ' ' : ''}
+      {last ? (
+        <span className={accent ?? (onDark ? 'text-aqua-300' : 'text-brand-600')}>
+          {last}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 /** Mark + wordmark, linking home. */
 export default function Logo({ tone = 'light', className, onClick }) {
-  const onDark = tone === 'dark'
+  const { name } = useSiteConfig()
 
   return (
     <Link
       to="/"
       onClick={onClick}
-      aria-label={`${siteConfig.name} — Home`}
+      aria-label={`${name} — Home`}
       className={cn('group inline-flex items-center gap-2.5', className)}
     >
       <LogoMark tone={tone} className="h-9 w-9" />
-      <span
+      <Wordmark
+        tone={tone}
         className={cn(
-          'font-display text-[1.3rem] leading-none font-extrabold tracking-[-0.035em]',
-          onDark ? 'text-white' : 'text-ink-900'
+          'text-[1.3rem] leading-none tracking-[-0.035em]',
+          tone === 'dark' ? 'text-white' : 'text-ink-900'
         )}
-      >
-        Lifeline
-        <span className={onDark ? 'text-aqua-300' : 'text-brand-600'}>360</span>
-      </span>
+      />
     </Link>
   )
 }

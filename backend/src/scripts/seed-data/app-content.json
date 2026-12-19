@@ -1,0 +1,260 @@
+{
+  "faqs": [
+    {
+      "audience": "user",
+      "logins": [],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "How do I cancel a booking?",
+      "answer": "Open the booking from the Bookings tab and tap Cancel. Refunds reach your original payment method in 5–7 working days."
+    },
+    {
+      "audience": "user",
+      "logins": [],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "Are calls with drivers and partners private?",
+      "answer": "Yes. Calls go through a masked number, so neither side sees the other’s personal number."
+    },
+    {
+      "audience": "user",
+      "logins": [],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "When will I get my lab report?",
+      "answer": "Most reports are ready within 24 hours of sample collection. You’ll get a notification and can view it in the Health tab."
+    },
+    {
+      "audience": "user",
+      "logins": [],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "Can I book for my family?",
+      "answer": "Yes. Add family members under Profile → Family members and choose them while booking."
+    },
+    {
+      "audience": "user",
+      "logins": [],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "How does the membership work?",
+      "answer": "A membership adds consultation benefits and lab discounts for you and the family members your plan covers."
+    },
+    {
+      "audience": "driver",
+      "logins": [],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "Why can’t I go online yet?",
+      "answer": "The Lifeline team checks your documents first. You can go online as soon as they are approved."
+    },
+    {
+      "audience": "driver",
+      "logins": [],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "When do I get paid?",
+      "answer": "Lifeline sends your balance to your bank account. Earnings shows what is due and any payout on its way."
+    },
+    {
+      "audience": "driver",
+      "logins": [
+        "medicine_delivery"
+      ],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "How do I finish a delivery?",
+      "answer": "Ask the customer for their 4-digit delivery code on arrival and enter it in the app."
+    },
+    {
+      "audience": "partner",
+      "logins": [
+        "vendor"
+      ],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "When do I get paid?",
+      "answer": "Lifeline sends your balance to your bank account, after the Lifeline fee. Earnings shows what is due and any payout on its way."
+    },
+    {
+      "audience": "partner",
+      "logins": [
+        "vendor"
+      ],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "What if a medicine is out of stock?",
+      "answer": "Mark it “Not available” while packing and suggest a substitute. The customer is refunded for removed items."
+    },
+    {
+      "audience": "partner",
+      "logins": [
+        "vendor"
+      ],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "How does handover work?",
+      "answer": "When you mark an order packed, a Lifeline rider is assigned. Check the rider’s 4-digit pickup code before giving the bag."
+    },
+    {
+      "audience": "partner",
+      "logins": [
+        "caretaker"
+      ],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "When do I get paid?",
+      "answer": "Lifeline sends your balance to your bank account. The amount you see on a request is what you take home."
+    },
+    {
+      "audience": "partner",
+      "logins": [
+        "caretaker"
+      ],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "What if I can’t make it to a booking?",
+      "answer": "Call support at least 6 hours before. Frequent late cancellations lower your ranking."
+    },
+    {
+      "audience": "partner",
+      "logins": [
+        "caretaker"
+      ],
+      "category": "general",
+      "categoryLabel": "General",
+      "question": "Why do I need the family’s code?",
+      "answer": "It confirms the service was completed and protects you in case of a dispute."
+    }
+  ],
+  "legal": [
+    {
+      "slug": "partner-terms",
+      "title": "Partner terms",
+      "intro": "",
+      "lastUpdated": "1 October 2026",
+      "sections": [
+        {
+          "id": "agreement",
+          "title": "Partner agreement",
+          "paragraphs": [
+            "By joining Lifeline 360 you agree to serve customers professionally, keep your licences valid and follow the service standards shared at onboarding."
+          ],
+          "list": []
+        },
+        {
+          "id": "fees",
+          "title": "Fees",
+          "paragraphs": [
+            "Lifeline keeps a platform fee on each order or booking. Fees can change with 30 days’ notice."
+          ],
+          "list": []
+        },
+        {
+          "id": "cancellations",
+          "title": "Cancellations",
+          "paragraphs": [
+            "Repeated rejections or missed orders and bookings can lower your ranking or pause your account."
+          ],
+          "list": []
+        }
+      ]
+    },
+    {
+      "slug": "partner-privacy",
+      "title": "Partner privacy policy",
+      "intro": "",
+      "lastUpdated": "1 October 2026",
+      "sections": [
+        {
+          "id": "collect",
+          "title": "What we collect",
+          "paragraphs": [
+            "Your contact details, documents, location while working and transaction history."
+          ],
+          "list": []
+        },
+        {
+          "id": "use",
+          "title": "How we use it",
+          "paragraphs": [
+            "To verify you, match you with customers, settle payments and resolve disputes. Customer and partner numbers are always masked."
+          ],
+          "list": []
+        },
+        {
+          "id": "rights",
+          "title": "Your rights",
+          "paragraphs": [
+            "You can download or delete your data by writing to privacy@lifeline360.in."
+          ],
+          "list": []
+        }
+      ]
+    },
+    {
+      "slug": "driver-terms",
+      "title": "Driver terms",
+      "intro": "",
+      "lastUpdated": "1 October 2026",
+      "sections": [
+        {
+          "id": "agreement",
+          "title": "Driver agreement",
+          "paragraphs": [
+            "By joining Lifeline 360 you agree to serve customers professionally, keep your licences valid and follow the service standards shared at onboarding."
+          ],
+          "list": []
+        },
+        {
+          "id": "fees",
+          "title": "Fees",
+          "paragraphs": [
+            "Lifeline keeps a platform fee on each trip or delivery. Fees can change with 30 days’ notice."
+          ],
+          "list": []
+        },
+        {
+          "id": "cancellations",
+          "title": "Cancellations",
+          "paragraphs": [
+            "Repeated rejections or missed trips and deliveries can lower your ranking or pause your account."
+          ],
+          "list": []
+        }
+      ]
+    },
+    {
+      "slug": "driver-privacy",
+      "title": "Driver privacy policy",
+      "intro": "",
+      "lastUpdated": "1 October 2026",
+      "sections": [
+        {
+          "id": "collect",
+          "title": "What we collect",
+          "paragraphs": [
+            "Your contact details, documents, location while working and transaction history."
+          ],
+          "list": []
+        },
+        {
+          "id": "use",
+          "title": "How we use it",
+          "paragraphs": [
+            "To verify you, match you with customers, settle payments and resolve disputes. Customer and partner numbers are always masked."
+          ],
+          "list": []
+        },
+        {
+          "id": "rights",
+          "title": "Your rights",
+          "paragraphs": [
+            "You can download or delete your data by writing to privacy@lifeline360.in."
+          ],
+          "list": []
+        }
+      ]
+    }
+  ]
+}

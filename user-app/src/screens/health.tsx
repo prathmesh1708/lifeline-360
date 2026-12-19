@@ -5,6 +5,7 @@ import { ChevronRight, Droplet, FileText, Pill, Upload, Users } from 'lucide-rea
 import T from '../components/T';
 import { Button, EmptyState, Section } from '../components/ui';
 import { DuoIcon } from '../components/brand';
+import { emptyScreen } from '../api/content';
 import { colors, radius, service } from '../theme';
 import { useStore } from '../store/AppStore';
 import { openBooking } from './bookings';
@@ -32,7 +33,7 @@ export function HealthScreen({ navigation }: any) {
 
         <Section title="Lab reports">
           {reports.length === 0 ? (
-            <EmptyState icon={<FileText size={28} color={colors.teal} />} title="No reports yet" text="Book a lab test and your digital report will appear here." action="Book a test" onAction={() => navigation.navigate('LabHome')} />
+            <EmptyState icon={<FileText size={28} color={colors.teal} />} {...emptyScreen('reports')} action="Book a test" onAction={() => navigation.navigate('LabHome')} />
           ) : (
             reports.map((b, i) => (
               <Pressable key={b.id} onPress={() => openBooking(navigation, b)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: i === reports.length - 1 ? 0 : 1, borderBottomColor: '#EEF0EF' }}>

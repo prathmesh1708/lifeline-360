@@ -31,7 +31,10 @@ import FaqPage from '@/modules/landing-page/pages/FaqPage'
 import PrivacyPolicyPage from '@/modules/landing-page/pages/PrivacyPolicyPage'
 import TermsPage from '@/modules/landing-page/pages/TermsPage'
 import NotFoundPage from '@/modules/landing-page/pages/NotFoundPage'
-import { services } from '@/modules/landing-page/data/services'
+import contentDefaults from '@/config/content-defaults.json'
+import { hasServicePage, toService } from '@/modules/landing-page/data/services'
+
+const services = contentDefaults['web.services'].map(toService).filter(hasServicePage)
 
 /** [url, route pattern, page] */
 const routes = [

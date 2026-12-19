@@ -5,6 +5,7 @@ import { BadgeCheck, Calendar, Clock, Heart, MapPin, MessageSquare, Mic, MicOff,
 import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, Chip, IconButton, InfoRow, RadioDot, Rating, Section, StatusBadge } from '../components/ui';
 import { PatientPicker } from '../components/pickers';
+import BannerCarousel from '../components/BannerCarousel';
 import { colors, radius } from '../theme';
 import { doctors, nextDays, slotsFor, specialties } from '../data/catalog';
 import { useStore } from '../store/AppStore';
@@ -67,6 +68,7 @@ export function FindDoctorScreen({ navigation, route }: any) {
         </ScrollView>
       </View>
       <ScrollView contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
+        <BannerCarousel placement="doctor" navigation={navigation} style={{ marginTop: 6 }} />
         {list.length === 0 ? (
           <View style={{ padding: 32, alignItems: 'center' }}>
             <T w="bold" size={15}>No doctors match these filters</T>

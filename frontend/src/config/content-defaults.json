@@ -1,0 +1,1349 @@
+{
+  "web.brand.description": "Lifeline 360 helps you find hospitals that accept your Ayushman card and brings ambulance booking, home nursing and caretakers, medicine delivery, lab tests with home sample collection and blood bank requests together in one app.",
+  "web.brand.logo": "",
+  "web.brand.logoDark": "",
+  "web.brand.logoWithName": true,
+  "web.brand.favicon": "",
+  "web.contact.mapLink": "",
+  "web.logins": [
+    {
+      "id": "login1",
+      "label": "Patients",
+      "link": "/app"
+    },
+    {
+      "id": "login2",
+      "label": "Pharmacies",
+      "link": "/partner/pharmacy"
+    },
+    {
+      "id": "login3",
+      "label": "Nurses & caretakers",
+      "link": "/partner/nursing"
+    },
+    {
+      "id": "login4",
+      "label": "Ambulance drivers",
+      "link": "/driver/ambulance"
+    },
+    {
+      "id": "login5",
+      "label": "Medicine riders",
+      "link": "/driver/rider"
+    },
+    {
+      "id": "login6",
+      "label": "Laboratories",
+      "link": "/lab/login"
+    },
+    {
+      "id": "login7",
+      "label": "Blood banks",
+      "link": "/blood-bank/login"
+    },
+    {
+      "id": "login8",
+      "label": "Hospitals",
+      "link": "/hospital/login"
+    }
+  ],
+  "web.home.sections": [
+    {
+      "id": "banners",
+      "on": true
+    },
+    {
+      "id": "ayushman",
+      "on": true
+    },
+    {
+      "id": "services",
+      "on": true
+    },
+    {
+      "id": "how",
+      "on": true
+    },
+    {
+      "id": "emergency",
+      "on": true
+    },
+    {
+      "id": "trust",
+      "on": true
+    },
+    {
+      "id": "membership",
+      "on": true
+    },
+    {
+      "id": "faq",
+      "on": true
+    },
+    {
+      "id": "download",
+      "on": true
+    }
+  ],
+  "web.home.hero.photo": "builtin:web/hero-doctor-patient.webp",
+  "web.home.hero.photoAlt": "A doctor listening to an elderly patient’s heartbeat with a stethoscope",
+  "web.home.hero.badge": "6 healthcare services. 1 app.",
+  "web.home.hero.title": "Care that reaches you,",
+  "web.home.hero.title2": "the moment you need it.",
+  "web.home.hero.text": "Find hospitals that accept your Ayushman card, book an ambulance, home nursing, medicine delivery, lab tests at home and blood in one app, with live tracking, verified partners and support in Hindi and English.",
+  "web.home.hero.button": "Explore services",
+  "web.home.hero.buttonLink": "/services",
+  "web.home.hero.button2": "Book an ambulance",
+  "web.home.hero.button2Link": "/services/ambulance",
+  "web.home.hero.shortcutLabel": "New · Ayushman card (PM-JAY)",
+  "web.home.hero.shortcut": "Find PM-JAY hospitals near you",
+  "web.home.hero.shortcutLink": "#ayushman-hospitals",
+  "web.home.hero.points": [
+    {
+      "id": "point1",
+      "icon": "badgeCheck",
+      "title": "KYC-verified partners"
+    },
+    {
+      "id": "point2",
+      "icon": "locate",
+      "title": "Live GPS tracking"
+    },
+    {
+      "id": "point3",
+      "icon": "lock",
+      "title": "Masked calling"
+    },
+    {
+      "id": "point4",
+      "icon": "languages",
+      "title": "Hindi & English"
+    }
+  ],
+  "web.home.ayushman.eyebrow": "Ayushman Bharat · PM-JAY",
+  "web.home.ayushman.title": "Find hospitals that accept your Ayushman card",
+  "web.home.ayushman.text": "Search private hospitals that treat patients under PM-JAY by state and city, see how far they are and how to reach them, then book an ambulance or request blood in one tap.",
+  "web.home.ayushman.button": "How PM-JAY works",
+  "web.home.ayushman.buttonLink": "/ayushman-hospitals",
+  "web.home.services.eyebrow": "Our services",
+  "web.home.services.title": "Everything your family needs, in one app",
+  "web.home.services.text": "Six healthcare services and a membership plan, from finding a hospital that accepts your Ayushman card to tracking an ambulance to your door.",
+  "web.home.services.button": "View all services",
+  "web.home.services.buttonLink": "/services",
+  "web.home.how.eyebrow": "How it works",
+  "web.home.how.title": "From a tap to care at your door",
+  "web.home.how.text": "Every service follows a clear path from request to result, and you can see each step as it happens. Pick a service to watch its journey.",
+  "web.home.emergency.eyebrow": "Emergency ambulance",
+  "web.home.emergency.title": "When every minute counts, watch help arrive",
+  "web.home.emergency.text": "Request an ambulance from the app, see a verified driver accept and follow the ambulance on a live map all the way to your door.",
+  "web.home.emergency.photo": "builtin:web/ambulance-pune.webp",
+  "web.home.emergency.photoAlt": "An advanced life support ambulance driving along a hillside road near Pune",
+  "web.home.emergency.points": [
+    {
+      "id": "point1",
+      "icon": "siren",
+      "title": "Request with pickup and hospital",
+      "text": "Your location and destination hospital go straight to the driver."
+    },
+    {
+      "id": "point2",
+      "icon": "userCheck",
+      "title": "A verified driver accepts",
+      "text": "You are notified the moment a driver is assigned."
+    },
+    {
+      "id": "point3",
+      "icon": "locate",
+      "title": "Live GPS and trip status",
+      "text": "Watch the ambulance approach on the map."
+    },
+    {
+      "id": "point4",
+      "icon": "lock",
+      "title": "Private, masked calls",
+      "text": "Talk to the driver without sharing numbers."
+    }
+  ],
+  "web.home.emergency.button": "How ambulance booking works",
+  "web.home.emergency.buttonLink": "/services/ambulance",
+  "web.home.emergency.note": "In a life-threatening emergency, also call {emergency}.",
+  "web.home.trust.eyebrow": "Why Lifeline 360",
+  "web.home.trust.title": "Built for trust at every step",
+  "web.home.trust.text": "Safety and visibility are part of every service: who you deal with, how you talk to them and what is happening right now.",
+  "web.home.trust.noteTitle": "One team watching over it all",
+  "web.home.trust.noteText": "Every booking, order and request is monitored from the Lifeline 360 admin panel, along with partner verification, payments, complaints and support.",
+  "web.home.trust.features": [
+    {
+      "id": "verified-partners",
+      "icon": "badgeCheck",
+      "title": "Verified partners",
+      "text": "Pharmacies, carers, drivers, labs and blood banks all complete KYC and document verification before they go live."
+    },
+    {
+      "id": "masked-calling",
+      "icon": "lock",
+      "title": "Masked calling",
+      "text": "Calls with drivers and providers route through a masked number, so personal numbers stay private on both sides."
+    },
+    {
+      "id": "live-tracking",
+      "icon": "locate",
+      "title": "Live tracking",
+      "text": "Follow ambulances on a live map and see the status of every order and booking as it moves."
+    },
+    {
+      "id": "digital-reports",
+      "icon": "fileHeart",
+      "title": "Digital reports",
+      "text": "Lab reports arrive in the app with a notification the moment they are ready, and stay in your history."
+    },
+    {
+      "id": "secure-payments",
+      "icon": "creditCard",
+      "title": "Secure payments",
+      "text": "Pay online for bookings, orders and membership through an integrated payment gateway."
+    },
+    {
+      "id": "hindi-english",
+      "icon": "languages",
+      "title": "Hindi & English",
+      "text": "Choose your language when you sign up and change it any time from settings."
+    }
+  ],
+  "web.home.membership.eyebrow": "Membership",
+  "web.home.membership.title": "One membership, benefits across services",
+  "web.home.membership.text": "Choose a monthly or annual plan, pay online and carry your digital membership card in the app, with a reminder before it expires.",
+  "web.home.membership.cardNote": "Sample card. Your own name, plan and validity appear in the app.",
+  "web.home.membership.benefitsLabel": "Benefits being planned",
+  "web.home.membership.button": "Explore membership",
+  "web.home.membership.buttonLink": "/membership",
+  "web.home.faq.eyebrow": "FAQs",
+  "web.home.faq.title": "Questions, answered",
+  "web.home.faq.text": "The things families ask us most about Lifeline 360.",
+  "web.home.faq.contactTitle": "Still have a question?",
+  "web.home.faq.button": "See all FAQs",
+  "web.home.faq.buttonLink": "/faqs",
+  "web.home.download.eyebrow": "Get the app",
+  "web.home.download.title": "Every service, one app, in your language.",
+  "web.home.download.text": "Sign in with your mobile number, choose Hindi or English and book any Lifeline 360 service in a few taps.",
+  "web.home.download.points": [
+    "Mobile number + OTP sign-in",
+    "Live tracking and instant updates",
+    "Every booking and order in one history"
+  ],
+  "web.home.partner.eyebrow": "For partners",
+  "web.home.partner.title": "Partner with Lifeline 360",
+  "web.home.partner.text": "Receive requests, manage your work and track earnings in one place.",
+  "web.home.partner.button": "Register as a partner",
+  "web.home.partner.buttonLink": "/partners",
+  "web.services": [
+    {
+      "id": "ayushman-hospitals",
+      "title": "Ayushman card hospitals",
+      "name": "Ayushman hospitals",
+      "badge": "New",
+      "icon": "hospital",
+      "summary": "Find private hospitals that treat Ayushman card holders under PM-JAY by state and city, see how far they are, and book an ambulance or blood there.",
+      "highlights": [
+        "PM-JAY hospitals",
+        "Distance & contacts",
+        "Ambulance & blood in one tap"
+      ],
+      "image": "builtin:web/hospital-entrance.webp",
+      "imageAlt": "The emergency entrance of a hospital building",
+      "secondaryImage": "",
+      "secondaryImageAlt": "",
+      "heroTitle": "",
+      "heroText": "",
+      "steps": [
+        {
+          "id": "search-by-state-and-city",
+          "icon": "search",
+          "title": "Search by state and city",
+          "text": "Find private hospitals empanelled under PM-JAY near you or your family."
+        },
+        {
+          "id": "compare-distance-and-contacts",
+          "icon": "mapPin",
+          "title": "Compare distance and contacts",
+          "text": "See how far each hospital is, its specialities and its phone number."
+        },
+        {
+          "id": "confirm-with-the-hospital",
+          "icon": "phoneCall",
+          "title": "Confirm with the hospital",
+          "text": "Check your treatment and eligibility with the hospital’s Ayushman help desk."
+        },
+        {
+          "id": "book-an-ambulance-or-blood",
+          "icon": "ambulance",
+          "title": "Book an ambulance or blood",
+          "text": "Send an ambulance or a blood request for that hospital in one tap."
+        }
+      ],
+      "features": [],
+      "partnerText": ""
+    },
+    {
+      "id": "ambulance",
+      "title": "Ambulance booking",
+      "name": "Ambulance",
+      "badge": "",
+      "icon": "ambulance",
+      "summary": "Request an ambulance in a few taps, see who is coming and follow it live to your door.",
+      "highlights": [
+        "Live GPS tracking",
+        "Masked calling",
+        "Hospital details"
+      ],
+      "image": "builtin:web/ambulance-pune.webp",
+      "imageAlt": "An advanced life support ambulance driving on a hillside road near Pune",
+      "secondaryImage": "",
+      "secondaryImageAlt": "",
+      "heroTitle": "An ambulance on its way, and you can watch it arrive",
+      "heroText": "Book an ambulance from the app, get a verified driver assigned and follow the vehicle live on the map, while calls stay private through masked numbers.",
+      "steps": [
+        {
+          "id": "request-an-ambulance",
+          "icon": "siren",
+          "title": "Request an ambulance",
+          "text": "Share your pickup location and the destination hospital from the app."
+        },
+        {
+          "id": "a-driver-accepts",
+          "icon": "userCheck",
+          "title": "A driver accepts",
+          "text": "A verified driver accepts the request and you are notified straight away."
+        },
+        {
+          "id": "track-it-live",
+          "icon": "navigation",
+          "title": "Track it live",
+          "text": "Follow the ambulance on the map with live GPS location and trip status."
+        },
+        {
+          "id": "talk-without-sharing-numbers",
+          "icon": "phoneCall",
+          "title": "Talk without sharing numbers",
+          "text": "Call the driver through masked calling. Neither side sees a personal number."
+        }
+      ],
+      "features": [
+        {
+          "id": "live-gps-tracking",
+          "icon": "locate",
+          "title": "Live GPS tracking",
+          "text": "See the ambulance on the map from the moment a driver accepts your request."
+        },
+        {
+          "id": "driver-assignment-alerts",
+          "icon": "bellRing",
+          "title": "Driver assignment alerts",
+          "text": "A notification as soon as a driver is assigned, with the ambulance details."
+        },
+        {
+          "id": "pickup-and-hospital-details",
+          "icon": "hospital",
+          "title": "Pickup and hospital details",
+          "text": "Your pickup point and destination hospital go straight to the driver’s navigation."
+        },
+        {
+          "id": "masked-calling",
+          "icon": "lock",
+          "title": "Masked calling",
+          "text": "Speak to the driver without either of you seeing the other’s personal number."
+        },
+        {
+          "id": "trip-status",
+          "icon": "route",
+          "title": "Trip status",
+          "text": "Know when the ambulance is on the way, when it has arrived and when the trip is complete."
+        },
+        {
+          "id": "booking-history",
+          "icon": "clipboardList",
+          "title": "Booking history",
+          "text": "Every emergency booking is saved to your history in the app."
+        }
+      ],
+      "partnerText": "Drivers use a dedicated Driver app to go online, accept emergency requests, navigate to the patient and track their earnings."
+    },
+    {
+      "id": "nursing-caretaker",
+      "title": "Nursing & caretakers",
+      "name": "Nursing & caretakers",
+      "badge": "",
+      "icon": "handHeart",
+      "summary": "Book verified nurses and caretakers for care at home, and follow every booking from request to completion.",
+      "highlights": [
+        "KYC-verified carers",
+        "Booking status",
+        "Ratings & reviews"
+      ],
+      "image": "builtin:web/caretaker-home.webp",
+      "imageAlt": "A caretaker gently combing an elderly man’s hair at home in the morning light",
+      "secondaryImage": "builtin:web/nurse-home-visit.webp",
+      "secondaryImageAlt": "A nurse checking an elderly man’s heartbeat with a stethoscope at home",
+      "heroTitle": "Trusted nurses and caretakers, at home",
+      "heroText": "Choose from verified nursing and caretaker partners, book by their availability and follow each booking until the service is complete.",
+      "steps": [
+        {
+          "id": "choose-the-care-you-need",
+          "icon": "clipboardList",
+          "title": "Choose the care you need",
+          "text": "Browse nursing and caretaker service categories."
+        },
+        {
+          "id": "pick-a-verified-carer",
+          "icon": "userCheck",
+          "title": "Pick a verified carer",
+          "text": "Compare profiles, service details and ratings before you book."
+        },
+        {
+          "id": "confirm-the-booking",
+          "icon": "calendarCheck",
+          "title": "Confirm the booking",
+          "text": "The carer accepts the request and you can follow its status."
+        },
+        {
+          "id": "care-at-home",
+          "icon": "home",
+          "title": "Care at home",
+          "text": "The service is completed at home, and you can rate the visit."
+        }
+      ],
+      "features": [
+        {
+          "id": "verified-profiles",
+          "icon": "badgeCheck",
+          "title": "Verified profiles",
+          "text": "Every nurse and caretaker completes KYC and document verification before taking bookings."
+        },
+        {
+          "id": "service-categories",
+          "icon": "clipboardList",
+          "title": "Service categories",
+          "text": "Find the right kind of care from clearly listed service categories and details."
+        },
+        {
+          "id": "book-by-availability",
+          "icon": "calendarClock",
+          "title": "Book by availability",
+          "text": "Carers set the times they are available, so you only book slots that work."
+        },
+        {
+          "id": "booking-status",
+          "icon": "activity",
+          "title": "Booking status",
+          "text": "Follow each booking from requested to accepted to completed."
+        },
+        {
+          "id": "ratings-reviews",
+          "icon": "star",
+          "title": "Ratings & reviews",
+          "text": "Rate the service after every visit and read what other families said."
+        },
+        {
+          "id": "calling-support",
+          "icon": "phoneCall",
+          "title": "Calling support",
+          "text": "Call your carer about the booking from within the app."
+        }
+      ],
+      "partnerText": "Nurses and caretakers manage booking requests, availability, service details and earnings in the Lifeline 360 partner app."
+    },
+    {
+      "id": "medicine",
+      "title": "Medicine delivery",
+      "name": "Medicine",
+      "badge": "",
+      "icon": "pill",
+      "summary": "Order from verified pharmacies, send a prescription and track your medicines to the door.",
+      "highlights": [
+        "Prescription orders",
+        "Verified pharmacies",
+        "Order tracking"
+      ],
+      "image": "builtin:web/medicine-strips.webp",
+      "imageAlt": "Blister packs of tablets and capsules arranged on a white surface",
+      "secondaryImage": "builtin:web/medicine-tablets.webp",
+      "secondaryImageAlt": "Blue and red tablets in blister packs",
+      "heroTitle": "Medicines from verified pharmacies, delivered",
+      "heroText": "Search the catalogue, order from a verified pharmacy or upload a prescription, and follow your order from preparation to delivery.",
+      "steps": [
+        {
+          "id": "find-your-medicines",
+          "icon": "search",
+          "title": "Find your medicines",
+          "text": "Search by medicine or category, with prices and availability."
+        },
+        {
+          "id": "order-from-a-pharmacy",
+          "icon": "store",
+          "title": "Order from a pharmacy",
+          "text": "Place an order or upload a prescription for the pharmacy to review."
+        },
+        {
+          "id": "pharmacy-prepares-it",
+          "icon": "package",
+          "title": "Pharmacy prepares it",
+          "text": "The pharmacy accepts, prepares and hands your order over for delivery."
+        },
+        {
+          "id": "delivered-to-you",
+          "icon": "packageCheck",
+          "title": "Delivered to you",
+          "text": "Status updates until the order reaches your door."
+        }
+      ],
+      "features": [
+        {
+          "id": "medicine-catalogue",
+          "icon": "pill",
+          "title": "Medicine catalogue",
+          "text": "Browse medicines by category with clear pricing and availability."
+        },
+        {
+          "id": "prescription-orders",
+          "icon": "fileText",
+          "title": "Prescription orders",
+          "text": "Upload a prescription and the pharmacy prepares your order from it."
+        },
+        {
+          "id": "verified-pharmacies",
+          "icon": "badgeCheck",
+          "title": "Verified pharmacies",
+          "text": "Every pharmacy partner completes KYC and document verification."
+        },
+        {
+          "id": "order-tracking",
+          "icon": "activity",
+          "title": "Order tracking",
+          "text": "Follow your order from accepted to prepared to out for delivery."
+        },
+        {
+          "id": "order-history",
+          "icon": "clipboardList",
+          "title": "Order history",
+          "text": "All your past orders in one place, ready when you need a refill."
+        },
+        {
+          "id": "call-the-pharmacy",
+          "icon": "phoneCall",
+          "title": "Call the pharmacy",
+          "text": "Calling support for medicine orders whenever a question comes up."
+        }
+      ],
+      "partnerText": "Pharmacies list their catalogue, set prices and availability, accept prescription orders and track earnings in the partner app."
+    },
+    {
+      "id": "laboratory",
+      "title": "Lab tests at home",
+      "name": "Lab tests",
+      "badge": "",
+      "icon": "flask",
+      "summary": "Book tests and health packages with home sample collection, and get digital reports in the app.",
+      "highlights": [
+        "Home sample collection",
+        "Health packages",
+        "Digital reports"
+      ],
+      "image": "builtin:web/lab-sample.webp",
+      "imageAlt": "A gloved hand placing a blood sample tube into a laboratory centrifuge",
+      "secondaryImage": "builtin:web/lab-technician.webp",
+      "secondaryImageAlt": "A lab technician labelling blood sample tubes at a workstation",
+      "heroTitle": "Lab tests with sample collection at home",
+      "heroText": "Book tests and packages from registered laboratories, schedule a home collection and receive your report digitally the moment it is ready.",
+      "steps": [
+        {
+          "id": "choose-a-test-or-package",
+          "icon": "testTubes",
+          "title": "Choose a test or package",
+          "text": "Compare tests and health packages from registered labs."
+        },
+        {
+          "id": "schedule-a-home-collection",
+          "icon": "calendarClock",
+          "title": "Schedule a home collection",
+          "text": "Pick a slot that suits you for sample collection at home."
+        },
+        {
+          "id": "sample-collected",
+          "icon": "microscope",
+          "title": "Sample collected",
+          "text": "Follow the booking as the lab collects and processes your sample."
+        },
+        {
+          "id": "digital-report",
+          "icon": "fileHeart",
+          "title": "Digital report",
+          "text": "Get notified when your report is ready and open it in the app."
+        }
+      ],
+      "features": [
+        {
+          "id": "tests-packages",
+          "icon": "testTubes",
+          "title": "Tests & packages",
+          "text": "Individual tests and health packages with transparent pricing."
+        },
+        {
+          "id": "home-sample-collection",
+          "icon": "home",
+          "title": "Home sample collection",
+          "text": "Book a collection at home instead of travelling to a lab."
+        },
+        {
+          "id": "collection-scheduling",
+          "icon": "calendarCheck",
+          "title": "Collection scheduling",
+          "text": "Choose the time that suits you and the lab confirms the slot."
+        },
+        {
+          "id": "booking-status",
+          "icon": "activity",
+          "title": "Booking status",
+          "text": "Know when your sample is collected and when testing is under way."
+        },
+        {
+          "id": "digital-reports",
+          "icon": "fileHeart",
+          "title": "Digital reports",
+          "text": "Reports are uploaded to the app and stay in your history."
+        },
+        {
+          "id": "report-alerts",
+          "icon": "bellRing",
+          "title": "Report alerts",
+          "text": "A notification the moment your report is available."
+        }
+      ],
+      "partnerText": "Laboratories manage tests, packages and pricing, schedule home collections and upload reports from the Laboratory Panel."
+    },
+    {
+      "id": "blood-bank",
+      "title": "Blood bank requests",
+      "name": "Blood bank",
+      "badge": "",
+      "icon": "droplet",
+      "summary": "Check blood availability at registered blood banks by blood group and raise a request in minutes.",
+      "highlights": [
+        "Availability by group",
+        "Registered blood banks",
+        "Request tracking"
+      ],
+      "image": "builtin:web/blood-donor.webp",
+      "imageAlt": "A blood donor squeezing a stress ball while blood flows into a collection bag",
+      "secondaryImage": "builtin:web/blood-bag.webp",
+      "secondaryImageAlt": "A blood bag on a blood collection monitor during a donation",
+      "heroTitle": "Find the blood group you need, and request it fast",
+      "heroText": "See available units at registered blood banks for every blood group, raise a request in a few steps and get the blood bank’s response in the app.",
+      "steps": [
+        {
+          "id": "select-a-blood-bank",
+          "icon": "building",
+          "title": "Select a blood bank",
+          "text": "Find registered blood banks serving your area."
+        },
+        {
+          "id": "choose-the-blood-group",
+          "icon": "droplet",
+          "title": "Choose the blood group",
+          "text": "Pick the group you need, from A+ to O−."
+        },
+        {
+          "id": "check-availability",
+          "icon": "search",
+          "title": "Check availability",
+          "text": "See available units and the availability status."
+        },
+        {
+          "id": "raise-a-request",
+          "icon": "clipboardCheck",
+          "title": "Raise a request",
+          "text": "Send the request with patient and requester details."
+        },
+        {
+          "id": "blood-bank-responds",
+          "icon": "message",
+          "title": "Blood bank responds",
+          "text": "The blood bank reviews and accepts your request."
+        },
+        {
+          "id": "confirmation",
+          "icon": "checkCircle",
+          "title": "Confirmation",
+          "text": "Get confirmation and speak to the blood bank directly."
+        }
+      ],
+      "features": [
+        {
+          "id": "availability-by-blood-group",
+          "icon": "droplets",
+          "title": "Availability by blood group",
+          "text": "See available units for each blood group before you raise a request."
+        },
+        {
+          "id": "registered-blood-banks",
+          "icon": "badgeCheck",
+          "title": "Registered blood banks",
+          "text": "Blood banks complete KYC and document verification before they go live."
+        },
+        {
+          "id": "search-by-area",
+          "icon": "mapPin",
+          "title": "Search by area",
+          "text": "Find blood banks by location and the areas they serve."
+        },
+        {
+          "id": "request-tracking",
+          "icon": "activity",
+          "title": "Request tracking",
+          "text": "Follow your request from raised to accepted to confirmed."
+        },
+        {
+          "id": "calling-support",
+          "icon": "phoneCall",
+          "title": "Calling support",
+          "text": "Speak to the blood bank about your request when you need to."
+        },
+        {
+          "id": "request-history",
+          "icon": "clipboardList",
+          "title": "Request history",
+          "text": "All your past blood requests in one place."
+        }
+      ],
+      "partnerText": "Blood banks update stock by blood group, set availability and respond to requests from the Blood Bank Panel."
+    },
+    {
+      "id": "membership",
+      "title": "Lifeline 360 Membership",
+      "name": "Membership",
+      "badge": "",
+      "icon": "crown",
+      "summary": "Monthly and annual plans with a digital membership card and benefits across Lifeline 360 services.",
+      "highlights": [
+        "Monthly & annual plans",
+        "Digital card",
+        "Renewal reminders"
+      ],
+      "image": "builtin:web/family-generations.webp",
+      "imageAlt": "Grandparents and their grandson smiling together outdoors",
+      "secondaryImage": "",
+      "secondaryImageAlt": "",
+      "heroTitle": "",
+      "heroText": "",
+      "steps": [
+        {
+          "id": "choose-a-plan",
+          "icon": "scale",
+          "title": "Choose a plan",
+          "text": "Compare monthly and annual plans."
+        },
+        {
+          "id": "pay-online",
+          "icon": "creditCard",
+          "title": "Pay online",
+          "text": "Buy securely through the payment gateway."
+        },
+        {
+          "id": "get-your-card",
+          "icon": "idCard",
+          "title": "Get your card",
+          "text": "Your digital membership card appears in the app."
+        },
+        {
+          "id": "use-your-benefits",
+          "icon": "sparkles",
+          "title": "Use your benefits",
+          "text": "See and use your benefits across services."
+        }
+      ],
+      "features": [],
+      "partnerText": ""
+    }
+  ],
+  "web.service.button": "Get the app",
+  "web.service.buttonLink": "/#download",
+  "web.service.button2": "Ask a question",
+  "web.service.button2Link": "/contact",
+  "web.service.features.eyebrow": "What you can do",
+  "web.service.features.title": "{service}, the Lifeline 360 way",
+  "web.service.steps.eyebrow": "How it works",
+  "web.service.steps.title": "Step by step",
+  "web.service.steps.text": "Here is what happens from the moment you tap until the job is done.",
+  "web.service.partner.title": "Grow with Lifeline 360",
+  "web.service.partner.button": "Become a partner",
+  "web.service.partner.buttonLink": "/partners#register",
+  "web.service.faq.eyebrow": "FAQs",
+  "web.service.faq.title": "Good to know",
+  "web.service.others": "Explore other services",
+  "web.servicesPage.hero.eyebrow": "Healthcare services",
+  "web.servicesPage.hero.title": "Every service your family needs, in one app",
+  "web.servicesPage.hero.text": "Six healthcare services and a membership plan, from finding a hospital that accepts your Ayushman card to care at home. Book in a few taps, follow each request live and keep everything in one history.",
+  "web.servicesPage.hero.photo": "builtin:web/doctor-consultation.webp",
+  "web.servicesPage.hero.photoAlt": "A doctor measuring a patient’s blood pressure during a consultation",
+  "web.servicesPage.button": "Get the app",
+  "web.servicesPage.buttonLink": "/#download",
+  "web.servicesPage.button2": "Book an ambulance",
+  "web.servicesPage.button2Link": "/services/ambulance",
+  "web.servicesPage.account.eyebrow": "One account",
+  "web.servicesPage.account.title": "Sign in once, use every service",
+  "web.servicesPage.account.text": "Your Lifeline 360 account carries your details from one service to the next, so you never fill them in twice.",
+  "web.servicesPage.account.features": [
+    {
+      "id": "mobile-number-otp-sign-in",
+      "icon": "smartphone",
+      "title": "Mobile number + OTP sign-in",
+      "text": "No passwords to remember."
+    },
+    {
+      "id": "multiple-addresses",
+      "icon": "mapPin",
+      "title": "Multiple addresses",
+      "text": "Home, parents’ home, office."
+    },
+    {
+      "id": "emergency-contact",
+      "icon": "users",
+      "title": "Emergency contact",
+      "text": "Someone to reach when it matters."
+    },
+    {
+      "id": "language-choice",
+      "icon": "languages",
+      "title": "Language choice",
+      "text": "Hindi or English, any time."
+    },
+    {
+      "id": "notification-preferences",
+      "icon": "bell",
+      "title": "Notification preferences",
+      "text": "Hear about what you care about."
+    },
+    {
+      "id": "one-history",
+      "icon": "clipboardList",
+      "title": "One history",
+      "text": "Every booking and order in one place."
+    }
+  ],
+  "web.ayushman.hero.eyebrow": "Ayushman Bharat · PM-JAY",
+  "web.ayushman.hero.title": "Hospitals that accept your Ayushman card",
+  "web.ayushman.hero.text": "Search private hospitals empanelled under PM-JAY by state and city, see how far they are and how to reach them, then book an ambulance or request blood for the one you choose.",
+  "web.ayushman.hero.photo": "builtin:web/hospital-help-desk.webp",
+  "web.ayushman.hero.photoAlt": "Two hospital staff members at a reception desk, ready to help",
+  "web.ayushman.button": "Search hospitals",
+  "web.ayushman.buttonLink": "#locator",
+  "web.ayushman.button2": "Official PM-JAY portal",
+  "web.ayushman.button2Link": "https://hospitals.pmjay.gov.in",
+  "web.ayushman.facts.eyebrow": "PM-JAY at a glance",
+  "web.ayushman.facts.title": "What the Ayushman card covers",
+  "web.ayushman.facts.text": "Ayushman Bharat Pradhan Mantri Jan Arogya Yojana is the government health cover run by the National Health Authority. Rules can change, so confirm the details on the official portal.",
+  "web.ayushman.facts.items": [
+    {
+      "id": "up-to-5-lakh-cover",
+      "icon": "shieldPlus",
+      "title": "Up to ₹5 lakh cover",
+      "text": "PM-JAY covers eligible families for up to ₹5 lakh a year for hospital treatment."
+    },
+    {
+      "id": "cashless-at-the-hospital",
+      "icon": "creditCard",
+      "title": "Cashless at the hospital",
+      "text": "Covered treatment at empanelled hospitals is cashless for the patient."
+    },
+    {
+      "id": "carry-your-ayushman-card",
+      "icon": "idCard",
+      "title": "Carry your Ayushman card",
+      "text": "Take your Ayushman card and Aadhaar to the hospital’s Ayushman help desk."
+    },
+    {
+      "id": "seniors-aged-70",
+      "icon": "users",
+      "title": "Seniors aged 70+",
+      "text": "Senior citizens aged 70 and above are eligible under Ayushman Vay Vandana."
+    }
+  ],
+  "web.ayushman.steps.eyebrow": "How it works",
+  "web.ayushman.steps.title": "From search to the hospital door",
+  "web.ayushman.steps.text": "Find the right hospital, check your cover with its Ayushman help desk, and get there by ambulance if you need to.",
+  "web.ayushman.steps.photo": "builtin:web/hospital-entrance.webp",
+  "web.ayushman.steps.photoAlt": "The emergency entrance of a hospital building",
+  "web.ayushman.faq.eyebrow": "FAQs",
+  "web.ayushman.faq.title": "Ayushman card questions",
+  "web.membership.hero.eyebrow": "Lifeline 360 Membership",
+  "web.membership.hero.title": "One membership for every kind of care",
+  "web.membership.hero.text": "Choose a monthly or annual plan, pay online and carry your digital membership card in the app. Benefits apply across Lifeline 360 services.",
+  "web.membership.button": "Get notified at launch",
+  "web.membership.buttonLink": "/contact?topic=membership",
+  "web.membership.button2": "Compare plans",
+  "web.membership.button2Link": "#plans",
+  "web.membership.cardNote": "Sample card. Move your pointer over it.",
+  "web.membership.plans.eyebrow": "Plans",
+  "web.membership.plans.title": "Monthly or annual, your choice",
+  "web.membership.plans.text": "Pricing and the final benefit list will be announced when membership launches.",
+  "web.membership.plans.highlight": "One payment a year",
+  "web.membership.plans.noPrice": "Price announced at launch",
+  "web.membership.plans.button": "Get notified",
+  "web.membership.plans.buttonLink": "/contact?topic=membership",
+  "web.membership.includes.eyebrow": "Included with every plan",
+  "web.membership.includes.title": "Your membership, always in your pocket",
+  "web.membership.includes.items": [
+    {
+      "id": "digital-membership-card",
+      "icon": "idCard",
+      "title": "Digital membership card",
+      "text": "Your card lives in the app, ready to show whenever you use a service."
+    },
+    {
+      "id": "benefits-in-one-view",
+      "icon": "sparkles",
+      "title": "Benefits in one view",
+      "text": "See every benefit attached to your plan and how to use it."
+    },
+    {
+      "id": "validity-renewal-reminders",
+      "icon": "bellRing",
+      "title": "Validity & renewal reminders",
+      "text": "Know when your plan is valid until, with a reminder before it expires."
+    },
+    {
+      "id": "membership-history",
+      "icon": "clipboardList",
+      "title": "Membership history",
+      "text": "Past plans, purchases and renewals, all in your account."
+    }
+  ],
+  "web.membership.benefits.eyebrow": "Benefits being planned",
+  "web.membership.benefits.title": "More care for members",
+  "web.membership.benefits.text": "These are the benefits planned for membership. The final list will be confirmed at launch.",
+  "web.membership.benefits.photo": "builtin:web/senior-couple.webp",
+  "web.membership.benefits.photoAlt": "A smiling senior couple standing together outdoors, one holding a rose",
+  "web.membership.steps.eyebrow": "How it works",
+  "web.membership.steps.title": "From plan to benefits in four steps",
+  "web.membership.steps.text": "Buy and manage membership entirely in the app.",
+  "web.membership.faq.eyebrow": "FAQs",
+  "web.membership.faq.title": "Membership questions",
+  "web.about.hero.eyebrow": "About Lifeline 360",
+  "web.about.hero.title": "Essential healthcare, brought together in one place",
+  "web.about.hero.text": "Lifeline 360 is an integrated healthcare platform. Ambulance booking, nursing and caretakers, medicine delivery, lab tests and blood bank requests share one app, one account and one standard of care.",
+  "web.about.hero.photo": "builtin:web/doctor-lab-delhi.webp",
+  "web.about.hero.photoAlt": "A doctor in a white coat standing with arms folded in a modern diagnostic laboratory",
+  "web.about.button": "Explore services",
+  "web.about.buttonLink": "/services",
+  "web.about.button2": "Talk to us",
+  "web.about.button2Link": "/contact",
+  "web.about.why.eyebrow": "Why we exist",
+  "web.about.why.title": "Getting help shouldn’t take six apps and ten phone calls",
+  "web.about.why.text": "When someone in the family needs care, the hardest part is often the coordination: finding a hospital that accepts your Ayushman card, an ambulance, a nurse for the evening, the right medicines, a lab that will collect a sample at home, or a blood bank with the right group in stock.\n\nLifeline 360 brings those services onto one platform. Every partner is verified, every request can be followed as it happens, calls stay private, and the whole experience works in Hindi or English.",
+  "web.about.facts": [
+    {
+      "id": "healthcare-services-in-one-app",
+      "value": "6",
+      "label": "healthcare services in one app"
+    },
+    {
+      "id": "apps-and-panels-working-togeth",
+      "value": "7",
+      "label": "apps and panels working together"
+    },
+    {
+      "id": "languages-hindi-and-english",
+      "value": "2",
+      "label": "languages, Hindi and English"
+    },
+    {
+      "id": "account-for-every-service",
+      "value": "1",
+      "label": "account for every service"
+    }
+  ],
+  "web.about.platform.eyebrow": "The platform",
+  "web.about.platform.title": "Seven apps and panels, working as one",
+  "web.about.platform.text": "Everyone involved in your care gets a tool built for their job, all connected to the same platform.",
+  "web.about.platform.apps": [
+    {
+      "id": "user-app",
+      "icon": "smartphone",
+      "name": "User app",
+      "platform": "Android & iOS",
+      "audience": "Patients and families",
+      "text": "Book every service, track it live, pay online and manage membership."
+    },
+    {
+      "id": "driver-app",
+      "icon": "ambulance",
+      "name": "Driver app",
+      "platform": "Android & iOS",
+      "audience": "Ambulance drivers",
+      "text": "Go online, accept emergency requests, navigate and track earnings."
+    },
+    {
+      "id": "partner-app",
+      "icon": "store",
+      "name": "Partner app",
+      "platform": "Android & iOS",
+      "audience": "Pharmacies, nurses & caretakers",
+      "text": "One app with role-based access for medicine vendors and care partners."
+    },
+    {
+      "id": "laboratory-panel",
+      "icon": "microscope",
+      "name": "Laboratory panel",
+      "platform": "Web",
+      "audience": "Diagnostic labs",
+      "text": "Tests, packages, home collection schedules and digital report uploads."
+    },
+    {
+      "id": "blood-bank-panel",
+      "icon": "droplets",
+      "name": "Blood bank panel",
+      "platform": "Web",
+      "audience": "Blood banks",
+      "text": "Blood group stock, availability status and request management."
+    },
+    {
+      "id": "master-admin-panel",
+      "icon": "shieldCheck",
+      "name": "Master admin panel",
+      "platform": "Web",
+      "audience": "Lifeline 360 team",
+      "text": "Central oversight of users, partners, bookings, payments and support."
+    },
+    {
+      "id": "lifeline-360-website",
+      "icon": "globe",
+      "name": "Lifeline 360 website",
+      "platform": "Web",
+      "audience": "Everyone",
+      "text": "Information about every service, and the front door for partner sign-ups."
+    }
+  ],
+  "web.about.principles.eyebrow": "What we stand for",
+  "web.about.principles.title": "The principles behind every service",
+  "web.about.principles.photo": "builtin:web/doctors-xray.webp",
+  "web.about.principles.photoAlt": "Two doctors in lab coats reviewing an X-ray together",
+  "web.about.principles.noteTitle": "Every partner verified",
+  "web.about.principles.noteText": "KYC & document checks before go-live",
+  "web.about.principles.items": [
+    {
+      "id": "principle1",
+      "icon": "badgeCheck",
+      "title": "Verified before visible",
+      "text": "No pharmacy, carer, driver, lab or blood bank goes live without KYC and document verification."
+    },
+    {
+      "id": "principle2",
+      "icon": "lock",
+      "title": "Private by design",
+      "text": "Masked calling keeps personal numbers hidden, and partners see only what they need to help you."
+    },
+    {
+      "id": "principle3",
+      "icon": "activity",
+      "title": "Visible at every step",
+      "text": "Live tracking, status updates and notifications for every booking, order and request."
+    },
+    {
+      "id": "principle4",
+      "icon": "languages",
+      "title": "Care in your language",
+      "text": "Hindi and English across menus, service categories, buttons and notifications."
+    }
+  ],
+  "web.partners.hero.eyebrow": "For partners",
+  "web.partners.hero.title": "Grow with Lifeline 360",
+  "web.partners.hero.text": "Run a pharmacy, lab or blood bank, drive an ambulance or provide care at home? Join a platform that sends you requests, keeps calls private and tracks your earnings.",
+  "web.partners.hero.photo": "builtin:web/partners-phone.webp",
+  "web.partners.hero.photoAlt": "Two healthcare workers in scrubs looking at a smartphone together",
+  "web.partners.button": "Register now",
+  "web.partners.buttonLink": "#register",
+  "web.partners.button2": "See partner tools",
+  "web.partners.button2Link": "#partner-types",
+  "web.partners.types.eyebrow": "Who can partner",
+  "web.partners.types.title": "Five ways to partner with us",
+  "web.partners.types.text": "Each partner type gets its own app or web panel, built around the work it does.",
+  "web.partners.types.items": [
+    {
+      "id": "pharmacy",
+      "icon": "store",
+      "title": "Pharmacies",
+      "workspace": "Partner app · Android & iOS",
+      "text": "Reach patients nearby with your catalogue and prescription orders.",
+      "tools": [
+        "Pharmacy profile & medicine catalogue",
+        "Pricing and availability",
+        "Prescription order management",
+        "Order preparation & delivery handover",
+        "Earnings and transactions"
+      ],
+      "link": "/partner/pharmacy"
+    },
+    {
+      "id": "caretaker",
+      "icon": "handHeart",
+      "title": "Nurses & caretakers",
+      "workspace": "Partner app · Android & iOS",
+      "text": "Get home-care bookings that match your services and availability.",
+      "tools": [
+        "Profile and service details",
+        "Service categories",
+        "Availability management",
+        "Accept or decline bookings",
+        "Earnings, history and ratings"
+      ],
+      "link": "/partner/nursing"
+    },
+    {
+      "id": "ambulance",
+      "icon": "ambulance",
+      "title": "Ambulance drivers",
+      "workspace": "Driver app · Android & iOS",
+      "text": "Receive emergency requests near you and navigate straight to the patient.",
+      "tools": [
+        "Vehicle and ambulance details",
+        "Online / offline availability",
+        "Emergency requests with pickup & hospital",
+        "Navigation and live GPS",
+        "Trip history and earnings"
+      ],
+      "link": "/driver/ambulance"
+    },
+    {
+      "id": "laboratory",
+      "icon": "microscope",
+      "title": "Laboratories",
+      "workspace": "Laboratory panel · Web",
+      "text": "Offer tests and packages with home sample collection and digital reports.",
+      "tools": [
+        "Lab profile, tests and categories",
+        "Test pricing and packages",
+        "Home collection scheduling",
+        "Report upload & digital reports",
+        "Payment and transaction history"
+      ],
+      "link": "/lab/login"
+    },
+    {
+      "id": "blood-bank",
+      "icon": "droplets",
+      "title": "Blood banks",
+      "workspace": "Blood bank panel · Web",
+      "text": "Show live availability by blood group and respond to requests quickly.",
+      "tools": [
+        "Blood bank profile & service area",
+        "Blood group management",
+        "Available units and status",
+        "Accept or decline requests",
+        "Request history"
+      ],
+      "link": "/blood-bank/login"
+    }
+  ],
+  "web.partners.onboarding.eyebrow": "Onboarding",
+  "web.partners.onboarding.title": "From registration to your first request",
+  "web.partners.onboarding.text": "Every partner follows the same four steps, including verification, before going live.",
+  "web.partners.onboarding.steps": [
+    {
+      "id": "register",
+      "icon": "clipboardList",
+      "title": "Register",
+      "text": "Tell us who you are and the service you provide."
+    },
+    {
+      "id": "kyc-document-verification",
+      "icon": "badgeCheck",
+      "title": "KYC & document verification",
+      "text": "Share your documents. Our team verifies every partner before go-live."
+    },
+    {
+      "id": "set-up-your-profile",
+      "icon": "userCheck",
+      "title": "Set up your profile",
+      "text": "Add your services, catalogue, vehicle or blood stock, and your availability."
+    },
+    {
+      "id": "start-receiving-requests",
+      "icon": "bellRing",
+      "title": "Start receiving requests",
+      "text": "Accept bookings and orders, and track earnings from your app or panel."
+    }
+  ],
+  "web.partners.register.eyebrow": "Register",
+  "web.partners.register.title": "Register your interest",
+  "web.partners.register.text": "Tell us about yourself and we’ll take it from there. Registering starts the verification process.",
+  "web.partners.register.next": [
+    "Our partner team reviews your details",
+    "We call you to explain verification and the documents needed",
+    "You get access to your partner app or web panel"
+  ],
+  "web.partners.faq.eyebrow": "FAQs",
+  "web.partners.faq.title": "Partner questions",
+  "web.contact.hero.eyebrow": "Contact",
+  "web.contact.hero.title": "Talk to the Lifeline 360 team",
+  "web.contact.hero.text": "Questions about a service, membership or partnering with us? Send a message or reach us directly. We’re glad to help.",
+  "web.contact.hero.photo": "builtin:web/support-agent.webp",
+  "web.contact.hero.photoAlt": "A smiling support agent wearing a headset",
+  "web.contact.phoneNote": "Services, bookings and support",
+  "web.contact.whatsappNote": "Chat with our team",
+  "web.contact.emailNote": "Questions and feedback",
+  "web.contact.partnerNote": "Pharmacies, carers, drivers, labs, blood banks",
+  "web.contact.officeNote": "Corporate office",
+  "web.contact.form.title": "Send us a message",
+  "web.contact.form.text": "Share a few details and the right person on our team will get back to you.",
+  "web.contact.emergency.title": "Need an ambulance now?",
+  "web.contact.emergency.text": "Book from the Lifeline 360 app and follow it live. In a life-threatening emergency, call {emergency}.",
+  "web.contact.emergency.button": "How ambulance booking works",
+  "web.contact.emergency.buttonLink": "/services/ambulance",
+  "web.contact.faq.title": "Looking for a quick answer?",
+  "web.contact.faq.text": "Most questions about services, membership and partnering are answered in our FAQs.",
+  "web.contact.faq.button": "Browse FAQs",
+  "web.contact.faq.buttonLink": "/faqs",
+  "web.faqPage.hero.eyebrow": "Help centre",
+  "web.faqPage.hero.title": "Frequently asked questions",
+  "web.faqPage.hero.text": "Answers about our services, ambulance booking, membership, partnering and privacy.",
+  "web.faqPage.more.title": "Didn’t find your answer?",
+  "web.faqPage.more.text": "Our team is happy to help with anything else.",
+  "web.faqPage.more.button": "Contact us",
+  "web.faqPage.more.buttonLink": "/contact",
+  "web.notFound.title": "We couldn’t find that page",
+  "web.notFound.text": "The link may be broken, or the page may have moved. One of these should help.",
+  "web.menu.items": [
+    {
+      "id": "menu1",
+      "label": "Services",
+      "link": "/services"
+    },
+    {
+      "id": "menu2",
+      "label": "Membership",
+      "link": "/membership"
+    },
+    {
+      "id": "menu3",
+      "label": "For partners",
+      "link": "/partners"
+    },
+    {
+      "id": "menu4",
+      "label": "About",
+      "link": "/about"
+    },
+    {
+      "id": "menu5",
+      "label": "Contact",
+      "link": "/contact"
+    }
+  ],
+  "web.menu.ambulance": "Ambulance",
+  "web.menu.ambulanceLink": "/services/ambulance",
+  "web.menu.login": "Log in",
+  "web.menu.loginLink": "/app",
+  "web.menu.app": "Get the app",
+  "web.menu.appLink": "/#download",
+  "web.footer.services": true,
+  "web.footer.columns": [
+    {
+      "id": "company",
+      "title": "Company",
+      "links": [
+        {
+          "id": "link1",
+          "label": "About Lifeline 360",
+          "link": "/about"
+        },
+        {
+          "id": "link2",
+          "label": "All services",
+          "link": "/services"
+        },
+        {
+          "id": "link3",
+          "label": "Partner with us",
+          "link": "/partners"
+        },
+        {
+          "id": "link4",
+          "label": "FAQs",
+          "link": "/faqs"
+        },
+        {
+          "id": "link5",
+          "label": "Contact us",
+          "link": "/contact"
+        }
+      ]
+    },
+    {
+      "id": "legal",
+      "title": "Legal",
+      "links": [
+        {
+          "id": "link1",
+          "label": "Privacy Policy",
+          "link": "/privacy-policy"
+        },
+        {
+          "id": "link2",
+          "label": "Terms & Conditions",
+          "link": "/terms"
+        }
+      ]
+    }
+  ],
+  "web.footer.loginTitle": "Log in",
+  "web.footer.appTitle": "Get the app",
+  "web.footer.appText": "Every service, one account. Launching on Android and iOS.",
+  "web.footer.emergency": "In a life-threatening emergency, call {emergency}.",
+  "web.footer.copyright": "{name}. All rights reserved.",
+  "web.anim.entrance": "up",
+  "web.anim.heroCards": true,
+  "web.anim.heroRing": true,
+  "web.anim.pulseLine": true,
+  "web.seo.pages": [
+    {
+      "id": "home",
+      "title": "{name} — Ayushman hospitals, ambulance, nursing, medicine, lab tests & blood bank in one app",
+      "text": ""
+    },
+    {
+      "id": "services",
+      "title": "Healthcare services",
+      "text": "Ayushman card hospital search, ambulance booking, nursing and caretakers, medicine delivery, lab tests with home sample collection, blood bank requests and membership, all in the Lifeline 360 app."
+    },
+    {
+      "id": "ayushman",
+      "title": "Ayushman card hospitals (PM-JAY)",
+      "text": "Find private hospitals that treat Ayushman card holders under PM-JAY by state and city, see distance and contact details, and book an ambulance or blood."
+    },
+    {
+      "id": "membership",
+      "title": "Membership",
+      "text": "Monthly and annual Lifeline 360 membership plans with a digital membership card, renewal reminders and benefits across services."
+    },
+    {
+      "id": "partners",
+      "title": "Partner with us",
+      "text": "Pharmacies, nurses and caretakers, ambulance drivers, laboratories and blood banks can register to partner with Lifeline 360."
+    },
+    {
+      "id": "about",
+      "title": "About us",
+      "text": "Lifeline 360 is an integrated healthcare platform bringing ambulance booking, nursing and caretakers, medicine delivery, lab tests and blood bank requests into one app."
+    },
+    {
+      "id": "contact",
+      "title": "Contact us",
+      "text": "Contact the Lifeline 360 team about our healthcare services, membership or partnering with us."
+    },
+    {
+      "id": "faqs",
+      "title": "FAQs",
+      "text": "Answers to common questions about Lifeline 360 services, ambulance booking, membership, partnering, payments and privacy."
+    }
+  ],
+  "web.seo.image": ""
+}

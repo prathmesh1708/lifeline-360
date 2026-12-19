@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import Logo from '@/components/brand/Logo'
-import Button from '@/components/ui/Button'
+import ContentButton from '@/components/ui/ContentButton'
 import Icon from '@/components/ui/Icon'
 import { EASE_OUT } from '@/components/motion/variants'
-import { useSiteConfig } from '@/context/SiteDataContext'
+import { useContent, useServices, useSiteConfig } from '@/context/SiteDataContext'
 import { useDialog } from '@/hooks/useDialog'
 import { cn } from '@/lib/cn'
-import { primaryNav, serviceMenu } from '../data/navigation'
 import { TONES } from '../data/services'
+import MenuLink, { isServicesMenu } from './MenuLink'
 
 /**
  * Slide-in navigation for phones and tablets.
@@ -19,7 +19,10 @@ import { TONES } from '../data/services'
  * service is one tap from the menu.
  */
 export default function MobileNav({ open, onClose }) {
+  const c = useContent()
+  const services = useServices()
   const siteConfig = useSiteConfig()
+  const menu = c('web.menu.items')
   const [servicesOpen, setServicesOpen] = useState(false)
   const panelRef = useRef(null)
   const closeButtonRef = useRef(null)
@@ -79,8 +82,8 @@ export default function MobileNav({ open, onClose }) {
 
             <nav aria-label="Mobile" className="flex-1 overflow-y-auto px-3 py-4">
               <ul className="flex flex-col gap-1">
-                {primaryNav.map((item) =>
-                  item.menu ? (
+                {menu.map((item) =>
+                  isServicesMenu(item) ? (
                     <li key={item.id}>
                       <button
                         type="button"
@@ -111,8 +114,8 @@ export default function MobileNav({ open, onClose }) {
                         className="overflow-hidden"
                       >
                         <ul className="flex flex-col gap-0.5 px-2 pt-1 pb-2">
-                          {serviceMenu.map((service) => (
-                            <li key={service.to}>
+                          {services.map((service) => (
+                            <li key={service.slug}>
                               <Link
                                 to={service.to}
                                 onClick={onClose}
@@ -127,7 +130,7 @@ export default function MobileNav({ open, onClose }) {
                                 >
                                   <Icon name={service.icon} size={16} />
                                 </span>
-                                {service.label}
+                                {service.title}
                               </Link>
                             </li>
                           ))}
@@ -147,39 +150,49 @@ export default function MobileNav({ open, onClose }) {
                     </li>
                   ) : (
                     <li key={item.id}>
-                      <NavLink to={item.to} onClick={onClose} className={linkClasses}>
+                      <MenuLink
+                        link={item.link}
+                        onClick={onClose}
+                        className={linkClasses}
+                      >
                         {item.label}
                         <Icon name="chevronRight" size={18} className="text-ink-300" />
-                      </NavLink>
+                      </MenuLink>
                     </li>
                   )
                 )}
-                <li>
-                  <NavLink to="/faqs" onClick={onClose} className={linkClasses}>
-                    FAQs
-                    <Icon name="chevronRight" size={18} className="text-ink-300" />
-                  </NavLink>
-                </li>
+                {menu.some((item) => item.link === '/faqs') ? null : (
+                  <li>
+                    <MenuLink link="/faqs" onClick={onClose} className={linkClasses}>
+                      FAQs
+                      <Icon name="chevronRight" size={18} className="text-ink-300" />
+                    </MenuLink>
+                  </li>
+                )}
               </ul>
             </nav>
 
             <div className="flex flex-col gap-3 border-t border-ink-100 bg-ink-50 px-5 py-5">
-              <Button
-                to="/services/ambulance"
+              <ContentButton
+                name="web.menu.ambulance"
                 variant="emergency"
                 icon="ambulance"
                 iconPosition="left"
                 fullWidth
                 onClick={onClose}
-              >
-                Book an ambulance
-              </Button>
-              <Button to="/#download" variant="outline" fullWidth onClick={onClose}>
-                Get the app
-              </Button>
-              <Button to="/app" variant="ghost" fullWidth onClick={onClose}>
-                Log in or sign up
-              </Button>
+              />
+              <ContentButton
+                name="web.menu.app"
+                variant="outline"
+                fullWidth
+                onClick={onClose}
+              />
+              <ContentButton
+                name="web.menu.login"
+                variant="ghost"
+                fullWidth
+                onClick={onClose}
+              />
               <div className="mt-1 flex flex-col gap-1.5 text-sm text-ink-600">
                 <a
                   href={siteConfig.contact.phoneHref}

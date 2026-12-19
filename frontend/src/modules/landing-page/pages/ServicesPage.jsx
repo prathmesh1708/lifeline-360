@@ -2,49 +2,44 @@ import Reveal from '@/components/motion/Reveal'
 import StaggerGroup from '@/components/motion/StaggerGroup'
 import StaggerItem from '@/components/motion/StaggerItem'
 import Seo from '@/components/seo/Seo'
-import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
+import ContentHeading from '@/components/ui/ContentHeading'
 import Icon from '@/components/ui/Icon'
-import SectionHeading from '@/components/ui/SectionHeading'
-import doctorConsultation from '../assets/images/doctor-consultation.webp'
+import { useContent } from '@/context/SiteDataContext'
+import { isAmbulanceLink } from '@/lib/links'
+import ContentHero from '../components/common/ContentHero'
 import CtaBand from '../components/common/CtaBand'
-import PageHero from '../components/common/PageHero'
 import ServiceGrid from '../components/common/ServiceGrid'
+import WebBanners from '../components/common/WebBanners'
 import PhoneMockup from '../components/mockups/PhoneMockup'
-import { accountFeatures } from '../data/platform'
 
 export default function ServicesPage() {
+  const c = useContent()
+  const secondIsAmbulance = isAmbulanceLink(c('web.servicesPage.button2Link'))
+
   return (
     <>
-      <Seo
-        title="Healthcare services"
-        description="Ayushman card hospital search, ambulance booking, nursing and caretakers, medicine delivery, lab tests with home sample collection, blood bank requests and membership, all in the Lifeline 360 app."
-      />
+      <Seo page="services" />
 
-      <PageHero
+      <ContentHero
+        name="web.servicesPage"
         breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Services' }]}
-        eyebrow="Healthcare services"
-        title="Every service your family needs, in one app"
-        description="Six healthcare services and a membership plan, from finding a hospital that accepts your Ayushman card to care at home. Book in a few taps, follow each request live and keep everything in one history."
-        image={doctorConsultation}
-        imageAlt="A doctor measuring a patient’s blood pressure during a consultation"
         actions={
           <>
-            <Button to="/#download" size="lg" icon="arrowRight">
-              Get the app
-            </Button>
-            <Button
-              to="/services/ambulance"
+            <ContentButton name="web.servicesPage.button" size="lg" icon="arrowRight" />
+            <ContentButton
+              name="web.servicesPage.button2"
               size="lg"
-              variant="emergencySoft"
-              icon="ambulance"
-              iconPosition="left"
-            >
-              Book an ambulance
-            </Button>
+              {...(secondIsAmbulance
+                ? { variant: 'emergencySoft', icon: 'ambulance', iconPosition: 'left' }
+                : { variant: 'outline' })}
+            />
           </>
         }
       />
+
+      <WebBanners placement="services" className="pb-0 sm:pb-0" />
 
       <section className="py-20 sm:py-24">
         <Container width="wide">
@@ -58,14 +53,10 @@ export default function ServicesPage() {
             <div aria-hidden="true" className="absolute inset-0 bg-dots opacity-50" />
 
             <div className="relative flex flex-col gap-8 lg:col-span-7">
-              <SectionHeading
-                eyebrow="One account"
-                title="Sign in once, use every service"
-                description="Your Lifeline 360 account carries your details from one service to the next, so you never fill them in twice."
-              />
+              <ContentHeading name="web.servicesPage.account" />
               <StaggerGroup as="ul" className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                {accountFeatures.map((feature) => (
-                  <StaggerItem as="li" key={feature.title} className="flex gap-3.5">
+                {c('web.servicesPage.account.features').map((feature) => (
+                  <StaggerItem as="li" key={feature.id} className="flex gap-3.5">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700 shadow-card">
                       <Icon name={feature.icon} size={19} />
                     </span>

@@ -1,62 +1,40 @@
 import React, { useMemo, useState } from 'react';
-import { Dimensions, FlatList, Image, ImageSourcePropType, Linking, Pressable, ScrollView, StatusBar, TextInput, View } from '@/modules/app-kit/rn';
+import { Image, ImageSourcePropType, Pressable, ScrollView, StatusBar, TextInput, View } from '@/modules/app-kit/rn';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { ArrowRight, Bell, Calendar, ChevronDown, ChevronRight, MapPin, Mic, Search, X } from 'lucide-react';
 import T from '../components/T';
 import { meApi } from '../api/me';
 import { AppBar, Avatar, EmptyState, SearchBox, SectionHeader, ServiceBadge } from '../components/ui';
-import { DuoIcon, Fade, LifelineMark, ProductThumb } from '../components/brand';
+import { DuoIcon, Fade, LifelineMark, ProductThumb, Wordmark } from '../components/brand';
+import BannerCarousel from '../components/BannerCarousel';
 import { SosButton } from '../components/SosButton';
 import { colors, radius, service, shadow } from '../theme';
 import { doctors, images, labItems, medicines, medTint } from '../data/catalog';
-import { appConfig, serviceOn, type AppBanner } from '../api/catalog';
+import { serviceOn } from '../api/catalog';
 import { useStore } from '../store/AppStore';
 import { firstName, greeting, rupees, timeAgo } from '../utils/format';
 import { useCatalogVersion } from '../api/catalog';
+import { content, emptyScreen } from '../api/content';
+import { pictureSource } from '../api/pictures';
+import { bannerTone } from '../utils/tone';
 import { mapsApi } from '../api/maps';
 import { useMyLocation } from '../api/location';
 import { LocationNotice } from '../components/LocationNotice';
 
-const { width: W } = Dimensions.get('window');
-
 /* ------------------------------------------------------------------ Home */
 
-type HomeBanner = {
-  key: string;
-  img?: ImageSourcePropType;
-  /** Admin-uploaded poster: shown full-bleed, as designed. */
-  poster?: ImageSourcePropType;
-  tint: string;
-  tint2: string;
-  title: string;
-  accent: string;
-  text: string;
-  cta: string;
-  go?: () => void;
+/** Colours and screen of each tile in Admin → App settings → Home: service tiles & icons. */
+const TILES: Record<string, { k: 'hospital' | 'medicine' | 'lab' | 'nursing'; to: string }> = {
+  ayushman: { k: 'hospital', to: 'HospitalHome' },
+  medicine: { k: 'medicine', to: 'MedicineStore' },
+  lab: { k: 'lab', to: 'LabHome' },
+  nursing: { k: 'nursing', to: 'NursingHome' },
 };
-
-/** Where each admin "Open a service" choice leads in the app. */
-const SERVICE_SCREENS: Record<string, [string, object?]> = {
-  doctor: ['FindDoctor', {}],
-  medicine: ['MedicineStore'],
-  lab: ['LabHome'],
-  nursing: ['NursingHome'],
-  ambulance: ['AmbulanceBook'],
-  blood: ['BloodRequest'],
-  membership: ['MembershipPlans'],
-};
-
-function bannerAction(b: AppBanner, navigation: any): (() => void) | undefined {
-  if (b.linkType === 'url' && b.linkValue) return () => Linking.openURL(b.linkValue!);
-  if (b.linkType === 'service' && b.linkValue && SERVICE_SCREENS[b.linkValue] && serviceOn(b.linkValue)) {
-    const [screen, params] = SERVICE_SCREENS[b.linkValue];
-    return () => navigation.navigate(screen, params);
-  }
-  return undefined;
-}
+type QuickIcon = 'ambulance' | 'blood' | 'report' | 'membership';
+const QUICK_TO: Record<string, string> = { ambulance: 'AmbulanceBook', blood: 'BloodRequest', report: 'Health', membership: 'Membership' };
 
 export function HomeScreen({ navigation }: any) {
-  const catalogVersion = useCatalogVersion();
+  useCatalogVersion(); // redraw when the admin changes banners, services or prices
   const insets = useSafeAreaInsets();
   const { user, addresses, addressId, bookings, notices, saveAddress, selectAddress } = useStore();
   const address = addresses.find((a) => a.id === addressId) ?? addresses[0];
@@ -89,30 +67,6 @@ export function HomeScreen({ navigation }: any) {
   const activeOrder = bookings.find((b) => b.service === 'medicine' && !['Delivered', 'Cancelled'].includes(b.status));
   const readyReport = bookings.find((b) => b.service === 'lab' && b.status === 'Report ready');
 
-  const builtInBanners: HomeBanner[] = [
-    { key: 'member', img: images.bannerFamily, tint: '#FFEFC2', tint2: '#FFF8E4', title: 'One membership,', accent: 'whole family', text: 'Consultation and lab benefits together.', cta: 'View plans', go: () => navigation.navigate('MembershipPlans') },
-    { key: 'lab', img: images.bannerLab, tint: '#D9E6FB', tint2: '#EEF4FD', title: 'Lab tests', accent: 'at home', text: 'Sample pickup from home, digital reports in the app.', cta: 'Book a test', go: () => navigation.navigate('LabHome') },
-  ];
-  // Banners from Admin → App content → Banners replace the built-in ones when any are live.
-  const banners: HomeBanner[] = useMemo(() => {
-    const live = appConfig.banners.filter((b) => (b.placement || 'home') === 'home');
-    if (!live.length) return builtInBanners;
-    return live.map((b) => ({
-      key: `admin-${b.id}`,
-      poster: b.imageUrl ? { uri: b.imageUrl } : undefined,
-      tint: '#D4EFE9',
-      tint2: '#ECF8F5',
-      title: b.title,
-      accent: '',
-      text: b.subtitle || '',
-      cta: 'Learn more',
-      go: bannerAction(b, navigation),
-    }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogVersion, navigation]);
-  const [slide, setSlide] = useState(0);
-  const cardW = Math.min(W, 430) - 36;
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar barStyle="dark-content" />
@@ -129,11 +83,9 @@ export function HomeScreen({ navigation }: any) {
                 <LifelineMark size={28} />
               </View>
               <View>
-                <T w="extrabold" size={17}>
-                  Lifeline <T w="extrabold" size={17} color={colors.teal}>360</T>
-                </T>
+                <Wordmark size={17} />
                 <T w="bold" size={9} color={colors.muted} style={{ letterSpacing: 2.2 }}>
-                  HEALTHCARE
+                  {content('user.brand.tag')}
                 </T>
               </View>
             </View>
@@ -173,7 +125,7 @@ export function HomeScreen({ navigation }: any) {
 
           {/* Search */}
           <SearchBox
-            placeholder="Search doctors, medicines or tests"
+            placeholder={content('user.home.search')}
             onPress={() => navigation.navigate('Search')}
             style={{ marginTop: 16, height: 52, ...shadow.raised }}
             right={
@@ -185,69 +137,22 @@ export function HomeScreen({ navigation }: any) {
         </View>
 
         {/* Hero carousel */}
-        <FlatList
-          data={banners}
-          horizontal
-          snapToInterval={cardW + 10}
-          decelerationRate="fast"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 18, gap: 10, marginTop: 18 }}
-          keyExtractor={(b) => b.key}
-          onMomentumScrollEnd={(e) => setSlide(Math.round(e.nativeEvent.contentOffset.x / (cardW + 10)))}
-          renderItem={({ item }) =>
-            item.poster ? (
-              <Pressable onPress={item.go} disabled={!item.go} accessibilityRole={item.go ? 'button' : 'image'} accessibilityLabel={item.title} style={{ width: cardW, height: 158, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: item.tint, ...shadow.card }}>
-                <Image source={item.poster} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-              </Pressable>
-            ) : (
-            <Pressable onPress={item.go} accessibilityRole="button" accessibilityLabel={item.cta} style={{ width: cardW, height: 158, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: item.tint, ...shadow.card }}>
-              <Fade color={item.tint2} to={item.tint} fromOpacity={1} toOpacity={1} />
-              {item.img ? <Image source={item.img} style={{ position: 'absolute', right: 0, top: 0, width: '60%', height: '100%' }} resizeMode="cover" /> : null}
-              <Fade color={item.tint2} stops={[0.38, 0.72]} />
-              <View style={{ position: 'absolute', left: 18, top: 18, bottom: 18, width: 180, justifyContent: 'space-between' }}>
-                <View style={{ gap: 6 }}>
-                  <T w="extrabold" size={22} color={colors.tealDeep} lh={26}>
-                    {item.title} <T w="extrabold" size={22} color={colors.teal}>{item.accent}</T>
-                  </T>
-                  <T size={12} color={colors.ink2} lh={17}>
-                    {item.text}
-                  </T>
-                </View>
-                {item.go ? (
-                <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.teal, ...shadow.card }}>
-                  <T w="bold" size={12} color={colors.white}>
-                    {item.cta}
-                  </T>
-                  <ArrowRight size={13} color={colors.white} strokeWidth={2.6} />
-                </View>
-                ) : null}
-              </View>
-            </Pressable>
-            )
-          }
-        />
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 10 }}>
-          {banners.map((b, k) => (
-            <View key={b.key} style={{ width: k === slide ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === slide ? colors.teal : '#C9D6D3' }} />
-          ))}
-        </View>
+        <BannerCarousel navigation={navigation} style={{ marginTop: 18 }} />
 
         <View style={{ paddingHorizontal: 18 }}>
           {/* Main services */}
           <SectionHeader title="Our services" style={{ marginTop: 18 }} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, marginTop: 12 }}>
-            {serviceOn('ayushman') ? <PhotoService title="Hospitals" sub="Ayushman empanelled" img={images.svcHospital} k="hospital" onPress={() => navigation.navigate('HospitalHome')} /> : null}
-            {serviceOn('medicine') ? <PhotoService title="Order medicines" sub="Upload prescription" img={images.svcMeds} k="medicine" onPress={() => navigation.navigate('MedicineStore')} /> : null}
-            {serviceOn('lab') ? <PhotoService title="Lab tests" sub="Sample pickup at home" img={images.svcLab} k="lab" onPress={() => navigation.navigate('LabHome')} /> : null}
-            {serviceOn('nursing') ? <PhotoService title="Nursing care" sub="Caretakers at home" img={images.svcNurse} k="nursing" onPress={() => navigation.navigate('NursingHome')} /> : null}
+            {content('user.home.tiles')
+              .filter((t) => t.on && TILES[t.id] && serviceOn(t.id))
+              .map((t) => <PhotoService key={t.id} title={t.title} sub={t.text} img={pictureSource(t.image)} k={TILES[t.id].k} background={t.background} onPress={() => navigation.navigate(TILES[t.id].to)} />)}
           </View>
 
           {/* Quick services */}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, padding: 10, borderRadius: radius.xl, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, ...shadow.card }}>
-            {serviceOn('ambulance') ? <QuickTile label="Ambulance" icon="ambulance" emergency onPress={() => navigation.navigate('AmbulanceBook')} /> : null}
-            {serviceOn('blood') ? <QuickTile label="Blood bank" icon="blood" onPress={() => navigation.navigate('BloodRequest')} /> : null}
-            <QuickTile label="Health records" icon="report" onPress={() => navigation.navigate('Health')} />
-            {serviceOn('membership') ? <QuickTile label="Membership" icon="membership" onPress={() => navigation.navigate('Membership')} /> : null}
+            {content('user.home.quick')
+              .filter((t) => t.on && QUICK_TO[t.id] && serviceOn(t.id))
+              .map((t) => <QuickTile key={t.id} label={t.title} icon={t.id as QuickIcon} image={t.image} badge={t.badge} emergency={t.id === 'ambulance'} onPress={() => navigation.navigate(QUICK_TO[t.id])} />)}
           </View>
 
           {/* Upcoming */}
@@ -324,7 +229,7 @@ export function HomeScreen({ navigation }: any) {
           {serviceOn('ambulance') ? <SosButton navigation={navigation} /> : null}
 
           {/* Popular checkups */}
-          <SectionHeader title="Popular health checkups" action="See all" onAction={() => navigation.navigate('LabHome')} style={{ marginTop: 24 }} />
+          <SectionHeader title={content('user.home.checkups')} action="See all" onAction={() => navigation.navigate('LabHome')} style={{ marginTop: 24 }} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, gap: 10, paddingTop: 12, paddingBottom: 6 }}>
           {labItems
@@ -358,8 +263,10 @@ export function HomeScreen({ navigation }: any) {
   );
 }
 
-function PhotoService({ title, sub, img, k, onPress }: { title: string; sub: string; img: ImageSourcePropType; k: 'hospital' | 'medicine' | 'lab' | 'nursing'; onPress: () => void }) {
-  const s = service[k];
+function PhotoService({ title, sub, img, k, background, onPress }: { title: string; sub: string; img?: ImageSourcePropType; k: 'hospital' | 'medicine' | 'lab' | 'nursing'; background?: string; onPress: () => void }) {
+  const own = service[k];
+  const tone = background ? bannerTone(background, { title: own.text, accent: own.fg, text: own.text, tint: own.bg }) : null;
+  const s = { fg: own.fg, bg: tone?.right ?? own.bg, text: tone?.title ?? own.text };
   return (
     <Pressable
       onPress={onPress}
@@ -393,7 +300,8 @@ const QUICK_BG: Record<'ambulance' | 'blood' | 'report' | 'membership', string> 
   membership: service.membership.bg,
 };
 
-function QuickTile({ label, icon, emergency, onPress }: { label: string; icon: 'ambulance' | 'blood' | 'report' | 'membership'; emergency?: boolean; onPress: () => void }) {
+function QuickTile({ label, icon, image, badge, emergency, onPress }: { label: string; icon: QuickIcon; image?: string; badge?: string; emergency?: boolean; onPress: () => void }) {
+  const picture = pictureSource(image);
   return (
     <Pressable
       onPress={onPress}
@@ -409,11 +317,11 @@ function QuickTile({ label, icon, emergency, onPress }: { label: string; icon: '
         opacity: pressed ? 0.75 : 1,
       })}>
       <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: QUICK_BG[icon], alignItems: 'center', justifyContent: 'center' }}>
-        <DuoIcon name={icon} size={28} />
-        {emergency ? (
+        {picture ? <Image source={picture} style={{ width: 36, height: 36 }} resizeMode="contain" /> : <DuoIcon name={icon} size={28} />}
+        {badge ? (
           <View style={{ position: 'absolute', top: -6, right: -10, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 99, backgroundColor: colors.red, borderWidth: 2, borderColor: colors.white }}>
             <T w="extrabold" size={9} color={colors.white}>
-              24/7
+              {badge}
             </T>
           </View>
         ) : null}
@@ -469,7 +377,7 @@ export function NotificationsScreen({ navigation }: any) {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <AppBar title="Notifications" />
       {notices.length === 0 ? (
-        <EmptyState icon={<Bell size={30} color={colors.teal} />} title="You’re all caught up" text="Booking updates, reports and reminders will show up here." />
+        <EmptyState icon={<Bell size={30} color={colors.teal} />} {...emptyScreen('notifications')} />
       ) : (
         <ScrollView contentContainerStyle={{ paddingVertical: 8 }}>
           {notices.map((n) => (
@@ -572,7 +480,7 @@ export function SearchScreen({ navigation }: any) {
               <ResultGroup title="Medicines">
                 {results.meds.map((m) => (
                   <Pressable key={m.id} onPress={() => navigation.navigate('ProductDetail', { id: m.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-                    <ProductThumb tint={medTint(m.category)} size={44} />
+                    <ProductThumb tint={medTint(m.category)} image={m.image} size={44} />
                     <View style={{ flex: 1 }}>
                       <T w="bold" size={14}>{m.name}</T>
                       <T size={12} color={colors.muted}>{m.pack}</T>

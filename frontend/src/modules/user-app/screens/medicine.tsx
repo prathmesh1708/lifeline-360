@@ -5,14 +5,16 @@ import T from '../components/T';
 import { AppBar, Avatar, BottomBar, Button, Chip, ChipRow, EmptyState, IconButton, InfoRow, SearchBox, Section, StatusBadge, Timeline } from '../components/ui';
 import { AddressSummary } from '../components/pickers';
 import { Fade, ProductThumb } from '../components/brand';
+import BannerCarousel from '../components/BannerCarousel';
+import { emptyScreen } from '../api/content';
 import { colors, radius, shadow } from '../theme';
 import { medCategories, medicines, medTint } from '../data/catalog';
 import { useStore } from '../store/AppStore';
 import { rupees } from '../utils/format';
 import { RadioDot } from '../components/ui';
-import { MEDICINE_STEP, clearPrescription, currentPrescription, followDelivery, medicineApi, pickPrescriptionPhoto, riderPhoto, type Availability, type MedicineOrder, type RiderPosition, type RxRead } from '../api/medicine';
+import { MEDICINE_STEP, clearPrescription, currentPrescription, followDelivery, medicineApi, pickPrescriptionPhoto, riderPhoto, type Availability, type MedicineOrder, type RiderTrack, type RxRead } from '../api/medicine';
 import { getUserSocket } from '../api/ambulance';
-import { LiveMap } from '../components/LiveMap';
+import { DeliveryMap } from '../components/DeliveryMap';
 import { payForBooking } from '../api/payments';
 import { ApiError } from '../api/client';
 import { deliveryFor, useCatalogVersion } from '../api/catalog';
@@ -160,6 +162,7 @@ export function MedicineStoreScreen({ navigation }: any) {
               <Upload size={17} color={colors.white} strokeWidth={2.4} />
             </View>
           </Pressable>
+          <BannerCarousel placement="medicine" navigation={navigation} style={{ marginHorizontal: -16 }} />
         </View>
         <View style={{ backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line }}>
           <ChipRow>
@@ -181,7 +184,7 @@ export function MedicineStoreScreen({ navigation }: any) {
             return (
             <Pressable key={m.id} onPress={() => navigation.navigate('ProductDetail', { id: m.id })} style={({ pressed }) => ({ width: '48.4%', backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 10, gap: 6, opacity: pressed ? 0.92 : here ? 1 : 0.6, ...shadow.card })}>
               <View style={{ alignItems: 'center', justifyContent: 'center', height: 96, borderRadius: radius.md, backgroundColor: medTint(m.category).bg }}>
-                <ProductThumb tint={medTint(m.category)} size={84} />
+                <ProductThumb tint={medTint(m.category)} image={m.image} size={84} />
                 {m.mrp > m.price ? (
                   <View style={{ position: 'absolute', top: 6, left: 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.green }}>
                     <T w="bold" size={9.5} color={colors.white}>{Math.round(((m.mrp - m.price) / m.mrp) * 100)}% OFF</T>
@@ -235,7 +238,7 @@ export function ProductDetailScreen({ navigation, route }: any) {
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
         <View style={{ backgroundColor: colors.white, padding: 16, gap: 10 }}>
           <View style={{ alignItems: 'center', paddingVertical: 12 }}>
-            <ProductThumb tint={medTint(m.category)} size={180} />
+            <ProductThumb tint={medTint(m.category)} image={m.image} size={180} />
           </View>
           <T size={12} color={colors.muted}>{m.maker}</T>
           <T w="extrabold" size={20}>{m.name}</T>
@@ -377,7 +380,7 @@ export function CartScreen({ navigation }: any) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <AppBar title="Cart" />
-        <EmptyState icon={<ShoppingCart size={30} color={colors.teal} />} title="Your cart is empty" text="Add medicines or upload a prescription and the pharmacist will add them for you." action="Browse medicines" onAction={() => navigation.navigate('MedicineStore')} />
+        <EmptyState icon={<ShoppingCart size={30} color={colors.teal} />} {...emptyScreen('cart')} action="Browse medicines" onAction={() => navigation.navigate('MedicineStore')} />
       </View>
     );
 
@@ -429,7 +432,7 @@ export function CartScreen({ navigation }: any) {
           <Section padded>
             {items.map(({ m, qty }, i) => (
               <View key={m.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: i === items.length - 1 ? 0 : 1, borderBottomColor: '#EEF0EF' }}>
-                <ProductThumb tint={medTint(m.category)} size={56} />
+                <ProductThumb tint={medTint(m.category)} image={m.image} size={56} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <T w="bold" size={14}>{m.name}</T>
                   <T size={12} color={colors.muted}>{m.pack}</T>
@@ -659,12 +662,14 @@ function LiveOrderTracking({ navigation, route }: any) {
   }, [id, load, apply]);
 
   // While a Lifeline rider has the order, follow their position on the map.
-  const [riderAt, setRiderAt] = useState<RiderPosition | null>(null);
+  const [track, setTrack] = useState<RiderTrack | null>(null);
   const followId = o?.deliveryId && o.rider && ['ready', 'picked_up'].includes(o.status) ? o.deliveryId : null;
   useEffect(() => {
+    setTrack(null);
     if (!followId) return;
-    return followDelivery(followId, setRiderAt);
-  }, [followId]);
+    return followDelivery(id, followId, setTrack);
+    // The status too: the route changes once the medicines are picked up.
+  }, [id, followId, o?.status]);
 
   const act = async (fn: () => Promise<MedicineOrder | boolean>) => {
     setBusy(true);
@@ -746,9 +751,12 @@ function LiveOrderTracking({ navigation, route }: any) {
               <Button title="Call delivery partner" variant="outline" size="md" icon={<Phone size={16} color={colors.teal} />} style={{ marginTop: 10 }} onPress={() => navigation.navigate('Call', { name: o.rider!.name, role: 'Delivery partner', photo: riderPhoto(o.rider), call: { service: 'medicine', bookingId: o.deliveryId } })} />
             ) : null}
             <View style={{ height: 10 }} />
-            <LiveMap height={200} vehicle={riderAt} destination={o.address?.location ?? null} destinationLabel="You" />
+            {track?.etaMinutes != null ? (
+              <T w="bold" size={15} style={{ marginBottom: 8 }}>{`Arriving in about ${track.etaMinutes} min${track.distanceKm != null ? ` · ${track.distanceKm} km away` : ''}`}</T>
+            ) : null}
+            <DeliveryMap height={260} track={track} home={o.address?.location ?? null} />
             <T size={12} color={colors.muted} style={{ marginTop: 6 }}>
-              {riderAt ? 'Live location of your delivery partner.' : 'Their location appears here once they are on the move.'}
+              {!track ? 'Their location appears here once they are on the move.' : track.via ? 'Live location. They collect your medicines from the pharmacy, then come to you.' : 'Live location of your delivery partner.'}
             </T>
           </Section>
         ) : null}

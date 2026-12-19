@@ -7,6 +7,7 @@ import { getSetting } from './settings.service.js'
 import { distanceKm, etaMinutes, isPoint } from './geo.js'
 import { emitToDelivery, emitToOps, emitToUser } from '../sockets/index.js'
 import { notify as push } from './notify.service.js'
+import { TRACKED, TRACK_FIELDS, trackMove } from './deliveryTrack.service.js'
 import { approvedRiderPhoto } from './partner.service.js'
 import { ApiError } from '../utils/ApiError.js'
 
@@ -287,6 +288,7 @@ export async function endRiderOffer(deliveryId, riderId, response, reason = '') 
   if (response === 'timeout')
     emitToUser(String(riderId), 'delivery:expired', { id: String(d._id) })
   await offerToNextRider(deliveryId)
+  offerWaitingSoon()
   return true
 }
 
@@ -323,6 +325,7 @@ export async function cancelDeliveryFor(orderId, { by = 'system', note = '' } = 
       code: d.code,
       reason: note,
     })
+    offerWaitingSoon()
   }
   emitToOps('ops:delivery', {
     id: String(cancelled._id),
@@ -482,6 +485,7 @@ export async function riderDelivered(riderId, deliveryId, { otp, cashCollected }
     cashAmount: settled.totals?.total ?? 0,
   })
   await DeliveryRiderPresence.updateOne({ user: riderId }, { busyWith: null })
+  offerWaitingSoon()
   await notifyCustomer(done)
   emitToOps('ops:delivery', {
     id: String(done._id),
@@ -527,7 +531,7 @@ export async function setRiderOnline(user, online) {
     location: presence.location,
     busyWith: presence.busyWith,
   })
-  if (online) setImmediate(() => offerWaitingDeliveries().catch(console.error))
+  if (online) offerWaitingSoon()
   else setImmediate(() => releaseRider(user._id).catch(console.error))
   return presence
 }
@@ -542,23 +546,27 @@ export async function updateRiderLocation(riderId, loc) {
       location: { ...point, heading: loc.heading, accuracy: loc.accuracy },
       locationAt: new Date(),
     },
-    { returnDocument: 'after' }
+    { returnDocument: 'before' }
   )
   if (!presence) return null
+  // Riders without a fresh fix are skipped by rankRiders, and the app goes
+  // online before its first fix arrives. So the fix that makes a rider
+  // rankable again must also re-offer whatever is waiting.
+  const lastFix = presence.locationAt ? new Date(presence.locationAt).getTime() : 0
+  if (!presence.busyWith && lastFix < Date.now() - STALE_LOCATION_MS)
+    offerWaitingSoon()
   // busyWith is also set while an offer is only on screen; the customer sees
   // the rider's position once they have taken the job, not before.
-  if (
+  const carrying =
     presence.busyWith &&
-    (await MedicineDelivery.exists({
+    (await MedicineDelivery.findOne({
       _id: presence.busyWith,
       rider: riderId,
-      status: { $in: ['assigned', 'picked_up'] },
-    }))
-  )
-    emitToDelivery(String(presence.busyWith), 'rider:location', {
-      ...point,
-      heading: loc.heading,
+      status: { $in: TRACKED },
     })
+      .select(TRACK_FIELDS)
+      .lean())
+  if (carrying) trackMove(carrying, point, loc.heading)
   return presence
 }
 
@@ -597,9 +605,13 @@ export async function releaseRider(riderId) {
   }
 }
 
+/** A rider just became available (online, first GPS fix, or freed from a job or offer). */
+const offerWaitingSoon = () =>
+  setImmediate(() => offerWaitingDeliveries().catch(console.error))
+
 /**
- * A rider came online: re-offer anything nobody has taken. Each delivery
- * re-ranks every free rider, so the one who just arrived is considered.
+ * A rider became available: re-offer anything nobody has taken. Each delivery
+ * re-ranks every free rider, so the one who just became free is considered.
  */
 export async function offerWaitingDeliveries() {
   const waiting = await MedicineDelivery.find({

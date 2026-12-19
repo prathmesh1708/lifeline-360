@@ -14,8 +14,8 @@ import AuditLogPage from './pages/audit/AuditLogPage'
 import ProfilePage from './pages/profile/ProfilePage'
 import SettingsPage from './pages/settings/SettingsPage'
 import ZonesPage from './pages/zones/ZonesPage'
-import WebsiteCmsPage from './pages/content/WebsiteCmsPage'
-import AppContentPage from './pages/content/AppContentPage'
+import WebSettingsPage from './pages/content/WebSettingsPage'
+import AppSettingsPage from './pages/content/AppSettingsPage'
 import EnquiriesPage from './pages/enquiries/EnquiriesPage'
 import { CatalogPage, HospitalsPage, MembershipPage } from './pages/catalog/CatalogTabsPage'
 import { KycQueuePage, PartnersPage } from './pages/partners/PartnerPages'
@@ -75,8 +75,11 @@ export default function AdminRoutes() {
           <Route path="profile" element={<ProfilePage />} />
           <Route path="settings" element={<Can permission="settings.view"><SettingsPage /></Can>} />
           <Route path="zones" element={<Can permission="settings.view"><ZonesPage /></Can>} />
-          <Route path="website" element={<Can permission="content.view"><WebsiteCmsPage /></Can>} />
-          <Route path="app-content" element={<Can permission="content.view"><AppContentPage /></Can>} />
+          <Route path="web-settings" element={<Can permission="content.view"><WebSettingsPage /></Can>} />
+          <Route path="app-settings" element={<Can permission="content.view"><AppSettingsPage /></Can>} />
+          {/* Their addresses before 2026-12. */}
+          <Route path="website" element={<Navigate to="../web-settings" replace />} />
+          <Route path="app-content" element={<Navigate to="../app-settings" replace />} />
           <Route path="enquiries" element={<Can permission="enquiries.view"><EnquiriesPage /></Can>} />
           <Route path="catalog" element={<Can permission="catalog.view"><CatalogPage /></Can>} />
           <Route path="hospitals" element={<Can permission="catalog.view"><HospitalsPage /></Can>} />

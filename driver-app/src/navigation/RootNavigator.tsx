@@ -42,6 +42,7 @@ import PayoutsScreen from '../screens/earnings/PayoutsScreen';
 import VehicleProfileScreen from '../screens/profile/VehicleProfileScreen';
 import SettingsScreen from '../screens/profile/SettingsScreen';
 import SosControlScreen from '../screens/profile/SosControlScreen';
+import HelpScreen, { LegalScreen } from '../screens/profile/HelpScreen';
 import MaskedCallModal from '../screens/profile/MaskedCallModal';
 
 // Medicine delivery riders
@@ -243,6 +244,8 @@ export default function RootNavigator() {
         <Stack.Screen name="VehicleProfile" component={VehicleProfileScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="SosControl" component={SosControlScreen} />
+        <Stack.Screen name="Help" component={HelpScreen} />
+        <Stack.Screen name="Legal" component={LegalScreen} />
 
         {/* Medicine delivery riders */}
         <Stack.Screen name="ActiveDelivery" component={ActiveDeliveryScreen} options={{ animation: 'fade' }} />

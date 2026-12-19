@@ -43,7 +43,8 @@ test('fills the screens’ lists from the server', async () => {
   expect(C.nursingServices[0].packages[0].id).toBe(api['nursing-services'][0].packages[0].code);
   expect(C.ambulanceTypes[0].fare).toMatch(/^₹[\d,]+ – [\d,]+$/);
   expect(C.hospitals.length).toBe(api.hospitals.length);
-  expect(Object.keys(C.bloodBanks[0].stock)).toHaveLength(8);
+  expect(C.bloodBanks[0].groups).toEqual(api['blood-banks'][0].groups);
+  expect(C.bloodBanks[0]).not.toHaveProperty('stock');
   expect(C.membershipPlans.map((p: any) => p.id)).toEqual(api['membership-plans'].map((p: any) => p.id));
 });
 

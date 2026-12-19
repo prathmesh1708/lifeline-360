@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAdminAuth } from '../../context/AuthContext'
 import { legalApi } from '../../services/adminApi'
@@ -31,16 +31,24 @@ const toBody = (f) => ({
 const EMPTY = { slug: '', title: '', intro: '', lastUpdated: '', active: true, sections: [] }
 const today = () => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
 
-export default function LegalManager() {
+/**
+ * Policies and terms. `slugs` are the pages the website or one app really shows:
+ * only those are listed, and a missing one can be put back.
+ */
+export default function LegalManager({ slugs, note }) {
   const { can } = useAdminAuth()
   const canWrite = can('content.write')
-  const list = useList(legalApi.list)
+  const fetcher = useCallback(async (params) => {
+    const res = await legalApi.list({ ...params, limit: 100 })
+    return { ...res, data: res.data.filter((p) => slugs.includes(p.slug)) }
+  }, [slugs])
+  const list = useList(fetcher)
   const [notice, setNotice] = useState({ tone: 'success', text: '' })
   const ed = useEditor({
     api: legalApi,
     empty: EMPTY,
     onSaved: (text) => {
-      setNotice({ tone: 'success', text: `${text} The website shows it within a minute.` })
+      setNotice({ tone: 'success', text: `${text} It shows within a minute.` })
       list.reload()
     },
   })
@@ -55,7 +63,7 @@ export default function LegalManager() {
   }
 
   const remove = async (row) => {
-    if (!window.confirm(`Delete "${row.title}"? The page will disappear from the website.`)) return
+    if (!window.confirm(`Delete "${row.title}"? People will see the version built into the website or app instead.`)) return
     try {
       await legalApi.remove(row.id)
       list.reload()
@@ -88,9 +96,17 @@ export default function LegalManager() {
 
   return (
     <>
-      <div className="mb-4 flex justify-end">{canWrite ? <Btn icon={Plus} onClick={() => ed.openNew()}>Add page</Btn> : null}</div>
+      {note ? <p className="mb-4 text-sm text-ink-500">{note}</p> : null}
+      {canWrite && !list.loading && !list.error ? (
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          {slugs.filter((s) => !list.rows.some((r) => r.slug === s)).map((slug) => {
+            const title = slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
+            return <Btn key={slug} icon={Plus} onClick={() => { ed.openNew(); ed.setForm((f) => ({ ...f, slug, title })) }}>Add {title}</Btn>
+          })}
+        </div>
+      ) : null}
       <div className="mb-3"><Alert tone={notice.tone}>{notice.text}</Alert></div>
-      <DataTable columns={columns} rows={list.rows} loading={list.loading} error={list.error} meta={list.meta} page={list.page} onPage={list.setPage} />
+      <DataTable columns={columns} rows={list.rows} loading={list.loading} error={list.error} meta={null} />
 
       <Modal
         open={ed.open}
@@ -110,13 +126,10 @@ export default function LegalManager() {
             <Field
               label="Title"
               value={ed.form.title}
-              onChange={(e) => {
-                const title = e.target.value
-                ed.setForm((f) => ({ ...f, title, slug: ed.editing ? f.slug : slugify(title) }))
-              }}
+              onChange={ed.set('title')}
               error={ed.errors.title}
             />
-            <Field label="Web address" value={ed.form.slug} onChange={ed.set('slug')} error={ed.errors.slug} hint="The website uses privacy-policy and terms." disabled={Boolean(ed.editing)} />
+            <Field label="Page" value={ed.form.slug} error={ed.errors.slug} disabled />
           </div>
           <Field label="Introduction" as="textarea" value={ed.form.intro} onChange={ed.set('intro')} error={ed.errors.intro} />
           <div className="flex items-end gap-2">

@@ -2,9 +2,10 @@ import Banner from '../../models/content/Banner.js'
 import Faq from '../../models/content/Faq.js'
 import LegalPage from '../../models/content/LegalPage.js'
 import Media from '../../models/content/Media.js'
+import Setting from '../../models/content/Setting.js'
 import Zone from '../../models/content/Zone.js'
 import { SERVICE_KEYS } from '../../config/settingsRegistry.js'
-import { getPublicSettings } from '../../services/settings.service.js'
+import { getPublicContent, getPublicSettings } from '../../services/settings.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 
 const CLIENTS = ['web', 'user', 'driver', 'partner']
@@ -32,6 +33,12 @@ function activeBannerFilter(app) {
 const bannerOut = (b) => ({
   id: b._id,
   title: b.title,
+  accent: b.accent || '',
+  // Banners made before these fields existed keep the look they had.
+  style: b.style || (b.imageUrl ? 'poster' : 'photo'),
+  ctaLabel: b.ctaLabel ?? 'Learn more',
+  background: b.background || '',
+  logins: b.logins || [],
   subtitle: b.subtitle,
   imageUrl: b.imageUrl,
   placement: b.placement,
@@ -40,14 +47,23 @@ const bannerOut = (b) => ({
 })
 
 /**
+ * True until the database has had banners (npm run seed loads the first ones):
+ * the apps then show the ones built into them. Afterwards an empty list means
+ * the admin removed or switched off every banner, and the apps show none.
+ */
+const neverHadBanners = async () => !(await Banner.exists({})) && !(await Setting.exists({ key: 'seed.banners' }))
+
+/**
  * GET /api/v1/public/bootstrap?app=web|user|driver|partner
  * Everything a client needs at start-up, in one call: settings (contact,
- * versions, maintenance, timers, languages), which services are on, banners.
+ * versions, maintenance, timers, languages), which services are on, banners, and
+ * the texts and pictures an admin has changed (`content`).
  */
 export async function bootstrap(req, res) {
   const app = clientOf(req)
-  const [settings, banners] = await Promise.all([
+  const [settings, content, banners] = await Promise.all([
     getPublicSettings(app),
+    getPublicContent(app),
     Banner.find(activeBannerFilter(app)).sort({ sortOrder: 1, createdAt: -1 }).limit(20).lean(),
   ])
   const services = {}
@@ -56,7 +72,7 @@ export async function bootstrap(req, res) {
   }
   // Carries charges the apps show (delivery fee, discounts): re-check each time instead of a minute-old copy.
   res.set('Cache-Control', 'no-cache')
-  res.json({ success: true, data: { app, settings, services, banners: banners.map(bannerOut), serverTime: new Date().toISOString() } })
+  res.json({ success: true, data: { app, settings, content, services, banners: banners.map(bannerOut), builtInBanners: !banners.length && (await neverHadBanners()), serverTime: new Date().toISOString() } })
 }
 
 /** GET /api/v1/public/faqs?app=web — grouped by category in display order. */
@@ -71,7 +87,7 @@ export async function faqs(req, res) {
       byId.set(f.category, cat)
       categories.push(cat)
     }
-    byId.get(f.category).items.push({ id: f._id, q: f.question, a: f.answer, featured: f.featured, services: f.services })
+    byId.get(f.category).items.push({ id: f._id, q: f.question, a: f.answer, featured: f.featured, services: f.services, logins: f.logins || [] })
   }
   cacheFor(res)
   res.json({ success: true, data: { categories } })
@@ -119,7 +135,9 @@ export async function media(req, res) {
   res.set({
     'Content-Type': file.contentType,
     'Content-Length': file.data.length,
+    // An upload never changes (a new picture gets a new id), so phones and the CDN can keep it for good.
     'Cache-Control': 'public, max-age=31536000, immutable',
+    'CDN-Cache-Control': 'public, max-age=31536000, immutable',
     'Cross-Origin-Resource-Policy': 'cross-origin',
     'X-Content-Type-Options': 'nosniff',
   })

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
@@ -18,11 +18,12 @@ import { useDriverStore } from '../../store/DriverStore';
 import type { DriverRole } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { registrationStack } from '../../navigation/registration';
+import { useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
+import { pictureSource } from '../../api/pictures';
 
-const KINDS: { role: DriverRole; title: string; desc: string; Art: typeof AmbulanceIllustration }[] = [
-  { role: 'driver', title: 'Ambulance Driver', desc: 'Emergency trips and patient transport', Art: AmbulanceIllustration },
-  { role: 'medicine_delivery', title: 'Medicine Delivery', desc: 'Pick up medicines from partner pharmacies', Art: MedicineDeliveryIllustration },
-];
+/** Drawn pictures, used until the admin uploads one. Titles and texts come from content('driver.choice.cards'). */
+const ART: Record<DriverRole, typeof AmbulanceIllustration> = { driver: AmbulanceIllustration, medicine_delivery: MedicineDeliveryIllustration };
 
 const clamp = (min: number, v: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -38,6 +39,8 @@ export default function DriverKindScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const { verifyOtp } = useDriverStore();
+  useAppConfig();
+  const artWidth = clamp(82, width * 0.25, 112);
   const phone: string = route.params?.phone;
   const code: string = route.params?.code;
   const [error, setError] = useState('');
@@ -76,19 +79,24 @@ export default function DriverKindScreen() {
         <WelcomeDriverSection gap={clamp(16, height * 0.032, 30)} />
 
         <View style={{ gap: clamp(12, height * 0.02, 18), paddingHorizontal: clamp(14, width * 0.046, 20), width: '100%', maxWidth: 520, alignSelf: 'center' }}>
-          {KINDS.map(({ role, title, desc, Art }, i) => (
-            <ServiceSelectionCard
-              key={role}
-              title={title}
-              description={desc}
-              illustration={<Art width={clamp(82, width * 0.25, 112)} />}
-              minHeight={clamp(112, height * 0.16, 140)}
-              delay={180 + i * 90}
-              busy={busyRole === role}
-              disabled={busyRole !== null}
-              onPress={() => choose(role, title)}
-            />
-          ))}
+          {content('driver.choice.cards').map(({ id, title, text, image }, i) => {
+            const role = id as DriverRole;
+            const Art = ART[role];
+            const picture = pictureSource(image);
+            return (
+              <ServiceSelectionCard
+                key={role}
+                title={title}
+                description={text}
+                illustration={picture ? <Image source={picture} style={{ width: artWidth, height: artWidth * 0.8 }} resizeMode="contain" /> : <Art width={artWidth} />}
+                minHeight={clamp(112, height * 0.16, 140)}
+                delay={180 + i * 90}
+                busy={busyRole === role}
+                disabled={busyRole !== null}
+                onPress={() => choose(role, title)}
+              />
+            );
+          })}
           {error ? (
             <T size={13} center color={colors.redText} accessibilityRole="alert">
               {error}

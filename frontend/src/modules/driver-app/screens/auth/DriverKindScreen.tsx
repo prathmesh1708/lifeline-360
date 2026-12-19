@@ -10,11 +10,10 @@ import { useDriverStore } from '../../store/DriverStore';
 import type { DriverRole } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { registrationStack } from '../../navigation/registration';
+import { useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
 
-const KINDS: { role: DriverRole; title: string; desc: string; Icon: typeof Ambulance }[] = [
-  { role: 'driver', title: 'Ambulance driver', desc: 'Emergency trips and patient transport in your ambulance.', Icon: Ambulance },
-  { role: 'medicine_delivery', title: 'Medicine delivery', desc: 'Pick up medicines from partner pharmacies and deliver them nearby.', Icon: Bike },
-];
+const ICONS: Record<DriverRole, typeof Ambulance> = { driver: Ambulance, medicine_delivery: Bike };
 
 /**
  * First sign-in of a new number: which kind of driver is this? Each kind has
@@ -26,6 +25,7 @@ export default function DriverKindScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const { verifyOtp } = useDriverStore();
+  useAppConfig();
   const phone: string = route.params?.phone;
   const code: string = route.params?.code;
   const [role, setRole] = useState<DriverRole | null>(null);
@@ -66,7 +66,9 @@ export default function DriverKindScreen() {
           This sets up your account for +91 {phone}. You will sign in to the same place every time.
         </T>
 
-        {KINDS.map(({ role: r, title, desc, Icon }) => {
+        {content('driver.choice.cards').map(({ id, title, text: desc }) => {
+          const r = id as DriverRole;
+          const Icon = ICONS[r];
           const active = role === r;
           return (
             <Pressable

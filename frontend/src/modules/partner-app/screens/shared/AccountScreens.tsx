@@ -37,6 +37,11 @@ import { LedgerEntry } from '../../store/types';
 import { TabHeader, roleTint } from '../../components/partner';
 import { SettlementNote, settlementOf } from '../../components/settlement';
 import { ProfilePhoto } from '../caretaker/BookingScreens';
+import LegalText from '../../components/LegalText';
+import { setting, useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
+import { telLink, useFaqs, useLegalPage, whatsAppLink, type LegalPage } from '../../api/help';
+import { APP_VERSION } from '../../utils/appVersion';
 
 const card = { backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line } as const;
 
@@ -371,7 +376,7 @@ export function ProfileScreen() {
           />
         </View>
         <T size={11.5} color={colors.faint} center>
-          Lifeline 360 Partner · version 1.0.0
+          {content('partner.brand.name')} {content('partner.brand.tag')} · version {APP_VERSION}
         </T>
       </ScrollView>
     </View>
@@ -594,6 +599,7 @@ export function SettingsScreen() {
 
 /* ------------------------------------------------------------- Help & legal */
 
+/** Shown until the server has answered, and when it can't be reached. */
 const FAQ = {
   vendor: [
     ['When do I get paid?', 'Lifeline sends your balance to your bank account, after the Lifeline fee. Earnings shows what is due and any payout on its way.'],
@@ -609,6 +615,17 @@ const FAQ = {
 
 export function HelpScreen() {
   const { session } = usePartnerStore();
+  const role = session.role ?? 'vendor';
+  const faqs = useFaqs('partner', FAQ[role].map(([q, a]) => ({ q, a })), role);
+  useAppConfig();
+  const phone = content('partner.support.phone');
+  const whatsapp = content('partner.support.whatsapp');
+  const email = content('partner.support.email') || setting('contact.partnerEmail', 'partners@lifeline360.in');
+  const ways = [
+    ...(phone ? [{ label: 'Call', sub: phone, Icon: Phone, url: telLink(phone) }] : []),
+    ...(whatsapp ? [{ label: 'Chat', sub: 'WhatsApp', Icon: MessageCircle, url: whatsAppLink(whatsapp) }] : []),
+    { label: 'Email', sub: 'Write to us', Icon: Mail, url: `mailto:${email}` },
+  ];
   const [open, setOpen] = useState<number | null>(0);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -632,17 +649,13 @@ export function HelpScreen() {
       <AppBar title="Help & support" />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          {[
-            { label: 'Call', sub: '1800 360 911', Icon: Phone, onPress: () => Linking.openURL('tel:1800360911') },
-            { label: 'Chat', sub: 'WhatsApp', Icon: MessageCircle, onPress: () => Linking.openURL('https://wa.me/918045670911') },
-            { label: 'Email', sub: 'partners@', Icon: Mail, onPress: () => Linking.openURL('mailto:partners@lifeline360.in') },
-          ].map((c) => (
-            <Pressable key={c.label} onPress={c.onPress} style={({ pressed }) => [card, { flex: 1, padding: 12, alignItems: 'center', gap: 6, opacity: pressed ? 0.8 : 1 }]}>
+          {ways.map((c) => (
+            <Pressable key={c.label} onPress={() => Linking.openURL(c.url).catch(() => {})} accessibilityRole="link" style={({ pressed }) => [card, { flex: 1, padding: 12, alignItems: 'center', gap: 6, opacity: pressed ? 0.8 : 1 }]}>
               <c.Icon size={20} color={colors.teal} />
               <T w="bold" size={13}>
                 {c.label}
               </T>
-              <T size={11} color={colors.muted}>
+              <T size={11} color={colors.muted} center>
                 {c.sub}
               </T>
             </Pressable>
@@ -659,7 +672,7 @@ export function HelpScreen() {
           Common questions
         </T>
         <View style={[card, { paddingHorizontal: 14 }]}>
-          {FAQ[session.role ?? 'vendor'].map(([q, a], i) => (
+          {faqs.map(({ q, a }, i) => (
             <Pressable key={q} onPress={() => setOpen(open === i ? null : i)} style={{ paddingVertical: 13, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <T w="semibold" size={14} style={{ flex: 1 }}>
@@ -675,9 +688,11 @@ export function HelpScreen() {
             </Pressable>
           ))}
         </View>
-        <T size={12} color={colors.muted} center>
-          Support is open 8 AM to 10 PM, every day.
-        </T>
+        {content('partner.support.hours') ? (
+          <T size={12} color={colors.muted} center>
+            {content('partner.support.hours')}
+          </T>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -686,11 +701,13 @@ export function HelpScreen() {
 export function LegalScreen() {
   const [tab, setTab] = useState<'terms' | 'privacy'>('terms');
   const { commissionPercent } = usePartnerStore();
-  const text =
+  const page = useLegalPage(tab === 'terms' ? 'partner-terms' : 'partner-privacy');
+  // Shown while the page loads and when it can't be reached.
+  const builtIn =
     tab === 'terms'
       ? [
           ['Partner agreement', 'By joining Lifeline 360 you agree to serve customers professionally, keep your licences valid and follow the service standards shared at onboarding.'],
-          ['Fees', `Lifeline keeps a platform fee on each order or booking${commissionPercent == null ? '' : ` (currently ${commissionPercent}% for you)`}. Fees can change with 30 days’ notice.`],
+          ['Fees', 'Lifeline keeps a platform fee on each order or booking. Fees can change with 30 days’ notice.'],
           ['Cancellations', 'Repeated rejections or missed orders and bookings can lower your ranking or pause your account.'],
         ]
       : [
@@ -698,6 +715,7 @@ export function LegalScreen() {
           ['How we use it', 'To verify you, match you with customers, settle payments and resolve disputes. Customer and partner numbers are always masked.'],
           ['Your rights', 'You can download or delete your data by writing to privacy@lifeline360.in.'],
         ];
+  const shown: LegalPage = page ?? { title: '', lastUpdated: '1 October 2026', sections: builtIn.map(([title, text]) => ({ id: title, title, paragraphs: [text], list: [] })) };
   return (
     <View style={{ flex: 1, backgroundColor: colors.white }}>
       <AppBar title="Terms & privacy" />
@@ -706,19 +724,12 @@ export function LegalScreen() {
         <Chip label="Privacy policy" active={tab === 'privacy'} onPress={() => setTab('privacy')} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-        {text.map(([h, p]) => (
-          <View key={h} style={{ gap: 4 }}>
-            <T w="bold" size={15}>
-              {h}
-            </T>
-            <T size={13.5} color={colors.ink2} lh={21}>
-              {p}
-            </T>
-          </View>
-        ))}
-        <T size={11.5} color={colors.muted}>
-          Last updated 1 October 2026
-        </T>
+        <LegalText page={shown} />
+        {tab === 'terms' && commissionPercent != null ? (
+          <T size={13} w="semibold" color={colors.ink2}>
+            Your platform fee is currently {commissionPercent}%.
+          </T>
+        ) : null}
       </ScrollView>
     </View>
   );

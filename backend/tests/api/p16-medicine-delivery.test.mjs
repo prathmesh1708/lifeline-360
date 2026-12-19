@@ -237,6 +237,12 @@ await j('POST', '/delivery/location', { lat: 28.6344, lng: 77.2199 }, T(rider))
 await sleep(500)
 ok('the other customer hears nothing', leaked === null, leaked)
 cs.close(); os.close(); rs.close()
+// The map's opening state: last position, route and time left, over REST.
+r = await j('GET', `/app/medicine/orders/${o4.id}/tracking`, null, T(cust))
+ok('the map opens on the rider’s last position', r.b.data?.rider?.lat === 28.6344 && r.b.data?.stage === 'picked_up', r.b)
+ok('with the way to the customer and the time left', r.b.data?.etaMinutes >= 1 && r.b.data?.distanceKm >= 0 && r.b.data?.via === null && 'polyline' in r.b.data, r.b)
+r = await j('GET', `/app/medicine/orders/${o4.id}/tracking`, null, T(other))
+ok('another customer cannot read it', r.s === 404, r.b)
 // close it so the rider is free for what follows
 const otp4 = (await j('GET', `/app/medicine/orders/${o4.id}`, null, T(cust))).b.data?.deliveryOtp
 r = await j('POST', `/delivery/jobs/${d4}/delivered`, { otp: otp4, cashCollected: true }, T(rider)); ok('tracked delivery closed', r.b.data?.status === 'delivered', r.b)
@@ -300,6 +306,22 @@ r = await j('GET', '/delivery/state', null, T(rider)); ok('the rider is no longe
 const otp6 = (await j('GET', `/app/medicine/orders/${o6.id}`, null, T(cust))).b.data.deliveryOtp
 await j('POST', `/partner/vendor/orders/${o6.id}/delivered`, { otp: otp6, cashCollected: true }, T(v1))
 
+// the real app goes online BEFORE its first GPS fix: the fix itself must trigger the offer
+await mongoose.connect(process.env.MONGODB_URI)
+await mongoose.connection.db.collection('deliveryriderpresences').updateMany({}, { $unset: { location: 1, locationAt: 1 } })
+await mongoose.disconnect()
+const oG = await packedOrder()
+await j('POST', `/partner/vendor/orders/${oG.id}/ready`, null, T(v1))
+await sleep(1000)
+await j('POST', '/delivery/status', { online: true }, T(rider))
+await sleep(1200)
+ok('without a GPS fix the rider is not offered yet', (await adminDelivery(oG.id))?.delivery?.status === 'no_rider')
+await j('POST', '/delivery/location', { lat: 28.633, lng: 77.218 }, T(rider))
+ok('the first GPS fix brings the waiting delivery', Boolean(await waitRiderOffer(rider, oG.code)), 'not offered')
+await offline(rider)
+const otpG = (await j('GET', `/app/medicine/orders/${oG.id}`, null, T(cust))).b.data.deliveryOtp
+await j('POST', `/partner/vendor/orders/${oG.id}/delivered`, { otp: otpG, cashCollected: true }, T(v1))
+
 // one rider, one job at a time
 await online(rider); await drain([rider])
 const oA = await packedOrder(), oB = await packedOrder()
@@ -310,6 +332,35 @@ const dA = (await adminDelivery(oA.id))?.delivery, dB = (await adminDelivery(oB.
 ok('a rider with an offer on screen is not offered a second delivery', [dA, dB].filter((d) => d?.status === 'offered').length === 1, { a: dA?.status, b: dB?.status })
 await offline(rider)
 for (const o of [oA, oB]) { const otp = (await j('GET', `/app/medicine/orders/${o.id}`, null, T(cust))).b.data.deliveryOtp; await j('POST', `/partner/vendor/orders/${o.id}/delivered`, { otp, cashCollected: true }, T(v1)) }
+
+// a rider who becomes free is offered what was waiting while they were busy
+await online(rider); await drain([rider])
+const oC = await packedOrder(), oD = await packedOrder(), oE = await packedOrder()
+const ready = (o) => j('POST', `/partner/vendor/orders/${o.id}/ready`, null, T(v1))
+const codeOf = async (o) => (await j('GET', `/app/medicine/orders/${o.id}`, null, T(cust))).b.data.deliveryOtp
+/** Like waitRiderOffer, but never declines: a decline would itself trigger a re-offer. */
+const waitOfferOnly = async (code) => { for (let i = 0; i < 25; i++) { const o = (await j('GET', '/delivery/state', null, T(rider))).b.data?.offer; if (o?.orderCode === code) return o; await sleep(200) } return null }
+await ready(oC)
+const offC = await waitOfferOnly(oC.code)
+await j('POST', `/delivery/offers/${offC?.id}/accept`, {}, T(rider))
+await ready(oD); await sleep(1000)
+ok('an order waits while the only rider is busy', (await adminDelivery(oD.id))?.delivery?.status === 'no_rider')
+await j('POST', `/delivery/jobs/${offC?.id}/pickup`, null, T(rider))
+r = await j('POST', `/delivery/jobs/${offC?.id}/delivered`, { otp: await codeOf(oC), cashCollected: true }, T(rider)); ok('the busy rider finishes', r.b.data?.status === 'delivered', r.b)
+const offD = await waitOfferOnly(oD.code)
+ok('finishing a delivery brings the waiting one', Boolean(offD), 'not offered')
+await ready(oE); await sleep(1000)
+await j('POST', `/delivery/offers/${offD?.id}/decline`, { reason: 'Too far' }, T(rider))
+const offE = await waitOfferOnly(oE.code)
+ok('declining an offer brings the other waiting one', Boolean(offE), 'not offered')
+await j('POST', `/delivery/offers/${offE?.id}/accept`, {}, T(rider))
+const oF = await packedOrder()
+await ready(oF); await sleep(1000)
+await adminLogin()
+await A('POST', `/bookings/medicine/${oE.id}/cancel`, { reason: 'Customer asked by phone' })
+ok('a cancelled job frees the rider for the waiting one', Boolean(await waitOfferOnly(oF.code)), 'not offered')
+await offline(rider)
+for (const o of [oD, oF]) await j('POST', `/partner/vendor/orders/${o.id}/delivered`, { otp: await codeOf(o), cashCollected: true }, T(v1))
 
 // a declined offer moves to the next rider
 await online(rider); await online(rider2); await drain([rider, rider2])
@@ -379,6 +430,8 @@ cw.on('rider:location', (x) => { if (!early) early = x })
 await j('POST', '/delivery/location', { lat: 28.6301, lng: 77.2101 }, T(rider))
 await sleep(600)
 ok('a rider who has only been offered the job is not tracked', early === null, early)
+r = await j('GET', `/app/medicine/orders/${oP.id}/tracking`, null, T(cust))
+ok('nor over REST', r.s === 200 && r.b.data === null, r.b)
 r = await j('POST', `/delivery/offers/${offP?.id}/accept`, {}, T(rider))
 ok('the rider takes the job', r.s === 200 && r.b.data?.status === 'assigned', r.b)
 // A generous window: a busy server can take a moment, and this asserts the
@@ -386,6 +439,8 @@ ok('the rider takes the job', r.s === 200 && r.b.data?.status === 'assigned', r.
 const later = new Promise((res) => { cw.once('rider:location', res); setTimeout(() => res(null), 10000) })
 await j('POST', '/delivery/location', { lat: 28.6302, lng: 77.2102 }, T(rider))
 ok('once they take it, the customer sees them', (await later)?.lat === 28.6302, 'no location after accept')
+r = await j('GET', `/app/medicine/orders/${oP.id}/tracking`, null, T(cust))
+ok('before pickup the route goes by the pharmacy, with no arrival time promised', r.b.data?.stage === 'assigned' && r.b.data?.etaMinutes === null, r.b)
 cw.close()
 await adminLogin(); await A('POST', `/bookings/medicine/${oP.id}/cancel`, { reason: 'test cleanup' })
 await offline(rider)

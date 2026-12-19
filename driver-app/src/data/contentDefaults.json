@@ -1,0 +1,65 @@
+{
+  "driver.brand.logo": "",
+  "driver.brand.name": "Lifeline Driver",
+  "driver.splash.image": "",
+  "driver.splash.tagline": "Emergency Ambulance Fleet Partner",
+  "driver.splash.background": "#0B1B2B",
+  "driver.login.image": "",
+  "driver.login.tagline": "Emergency Driver Partner Network",
+  "driver.login.title": "Log in or sign up",
+  "driver.login.text": "Already registered? Sign in with your mobile number. New here? Signing up creates your login. You then add your vehicle and documents, and we verify them before you can take trips.",
+  "driver.login.support": "Need fleet support? Contact {phone}",
+  "driver.choice.logo": "",
+  "driver.choice.name": "Lifeline 360",
+  "driver.choice.tagline": "Care. Deliver. Save Lives.",
+  "driver.choice.title": "Welcome Driver!",
+  "driver.choice.text": "Choose how you want to continue",
+  "driver.choice.cards": [
+    {
+      "id": "driver",
+      "image": "",
+      "title": "Ambulance Driver",
+      "text": "Emergency trips and patient transport"
+    },
+    {
+      "id": "medicine_delivery",
+      "image": "",
+      "title": "Medicine Delivery",
+      "text": "Pick up medicines from partner pharmacies"
+    }
+  ],
+  "driver.choice.trust": "Trusted Healthcare Partner",
+  "driver.support.whatsapp": "",
+  "driver.support.email": "",
+  "driver.support.hours": "",
+  "driver.sos.title": "Emergency SOS Hotline",
+  "driver.sos.text": "Direct priority dispatch link to Central Emergency Operations Command.",
+  "driver.sos.points": [
+    "Ambulance mechanical breakdown or accident while transporting a patient.",
+    "Road rage, security incident, or violent encounter.",
+    "Urgent hospital triage diversion requested.",
+    "Critical equipment failure (ventilator / defibrillator failure)."
+  ],
+  "driver.ambulance.waiting": "Emergencies near you arrive here while you are online.",
+  "driver.ambulance.empty": [
+    {
+      "id": "trips",
+      "image": "",
+      "title": "No trips yet",
+      "text": "Completed emergency trips will appear here."
+    }
+  ],
+  "driver.rider.support.title": "24×7 Medical Rider Support",
+  "driver.rider.support.text": "Need help with a pharmacy pickup, masked customer OTP, or damaged medicine package? Contact the Lifeline 360 dispatch team.",
+  "driver.rider.about.title": "Lifeline 360 · Medical Courier Network",
+  "driver.rider.about.text": "Built for verified pharmacy delivery partners delivering prescriptions and essential medical supplies safely with OTP-verified doorstep handoff.",
+  "driver.rider.empty": [
+    {
+      "id": "home",
+      "image": "",
+      "title": "No active deliveries right now.",
+      "text": "Stay online to receive new pharmacy orders."
+    }
+  ],
+  "driver.maintenance.image": ""
+}

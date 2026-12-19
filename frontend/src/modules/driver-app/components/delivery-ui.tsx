@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -28,6 +29,7 @@ import {
 import T from './T';
 import { LifelineMark, Wordmark } from './brand';
 import type { DeliveryJob, RiderNotice } from '../api/delivery';
+import { pictureSource } from '../api/pictures';
 import { ORDER_STATUS_STYLES, R, statusToTone, type OrderBadgeTone } from '../theme/deliveryTheme';
 import { rupees } from '../utils/format';
 
@@ -904,16 +906,20 @@ export function OrderCard({
 /* ------------------------------------------------------------ EmptyState */
 
 export function EmptyState({
+  image,
   title,
   subtitle,
   actionLabel,
   onAction,
 }: {
+  /** A picture from the admin panel; without one the drawn illustration shows. */
+  image?: string;
   title: string;
   subtitle: string;
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const picture = pictureSource(image);
   return (
     <View
       style={{
@@ -926,7 +932,7 @@ export function EmptyState({
         alignItems: 'center',
         boxShadow: R.shadowCard,
       }}>
-      <MedicalEmptyIllustration size={74} />
+      {picture ? <Image source={picture} style={{ width: 190, height: 120 }} resizeMode="contain" /> : <MedicalEmptyIllustration size={74} />}
       <T w="bold" size={15.5} color={R.text} center style={{ marginTop: 12 }}>
         {title}
       </T>

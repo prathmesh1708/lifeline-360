@@ -122,7 +122,24 @@ export type BloodRequest = {
   createdAt?: string;
 };
 
+/** A bank's answer to one request. The server never sends how many units a bank holds. */
+export type BankAnswer = {
+  id: string;
+  name: string;
+  area?: string;
+  city?: string;
+  hours?: string;
+  phone?: string;
+  accepting?: boolean;
+  components?: string[];
+  hasGroup?: boolean;
+  canSupply?: boolean;
+};
+
 export const bloodApi = {
+  /** Asks the server, live, which banks can supply this group and number of units. */
+  banks: (group: string, units: number) =>
+    api<{ data: BankAnswer[] }>('GET', `/public/catalog/blood-banks?group=${encodeURIComponent(group)}&units=${units}`, undefined, false).then((r) => r.data),
   create: (body: { bank: string; group: string; component: string; units: number; urgency: string; patient: string; hospital: string; hasPrescription: boolean; contactPhone: string }) =>
     api<{ data: BloodRequest }>('POST', '/app/blood/requests', body).then((r) => r.data),
   list: () => api<{ data: BloodRequest[] }>('GET', '/app/blood/requests').then((r) => r.data),

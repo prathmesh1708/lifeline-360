@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
-import { useSiteConfig } from '@/context/SiteDataContext'
+import { useServices, useSiteConfig } from '@/context/SiteDataContext'
 import { cn } from '@/lib/cn'
-import { serviceMenu } from '../data/navigation'
 import { TONES } from '../data/services'
 
 /**
@@ -11,12 +10,13 @@ import { TONES } from '../data/services'
  * the remaining six fill the two columns evenly.
  */
 export default function ServicesMenu({ onNavigate }) {
+  const services = useServices()
   const siteConfig = useSiteConfig()
   return (
     <div className="w-[min(46rem,calc(100vw-3rem))] overflow-hidden rounded-3xl border border-ink-200/80 bg-white shadow-float">
       <ul className="grid grid-cols-2 gap-1 p-3">
-        {serviceMenu.map((item) => (
-          <li key={item.to} className={item.badge ? 'col-span-2' : undefined}>
+        {services.map((item) => (
+          <li key={item.slug} className={item.badge ? 'col-span-2' : undefined}>
             <Link
               to={item.to}
               onClick={onNavigate}
@@ -37,7 +37,7 @@ export default function ServicesMenu({ onNavigate }) {
               </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-1 font-display text-[0.9375rem] font-bold text-ink-900">
-                  {item.label}
+                  {item.title}
                   {item.badge ? (
                     <span className="ml-1 rounded-full bg-brand-600 px-2 py-0.5 font-sans text-[0.625rem] font-bold tracking-wide text-white uppercase">
                       {item.badge}
@@ -50,7 +50,7 @@ export default function ServicesMenu({ onNavigate }) {
                   />
                 </span>
                 <span className="mt-0.5 line-clamp-2 block text-[0.8125rem] leading-snug text-ink-500">
-                  {item.description}
+                  {item.summary}
                 </span>
               </span>
             </Link>

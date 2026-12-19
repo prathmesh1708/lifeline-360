@@ -15,6 +15,7 @@ import {
 import { useNavigation } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { ArrowLeft, Check, ChevronRight, Star } from 'lucide-react';
+import EmptyPicture from '../../components/EmptyPicture';
 import T from './T';
 import { colors, radius, service, ServiceKey, shadow } from '../theme';
 
@@ -691,12 +692,15 @@ export function Timeline({ steps, current }: { steps: { title: string; note?: st
 /* ------------------------------------------------------------ Empty state */
 
 export function EmptyState({
+  image,
   icon,
   title,
   text,
   action,
   onAction,
 }: {
+  /** A picture from the admin panel; without one the icon shows. */
+  image?: string;
   icon: React.ReactNode;
   title: string;
   text: string;
@@ -705,9 +709,9 @@ export function EmptyState({
 }) {
   return (
     <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 32, gap: 10 }}>
-      <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>
-        {icon}
-      </View>
+      <EmptyPicture value={image}>
+        <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      </EmptyPicture>
       <T w="bold" size={16} center>
         {title}
       </T>

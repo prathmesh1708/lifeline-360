@@ -3,22 +3,24 @@ import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import Reveal from '@/components/motion/Reveal'
 import Container from '@/components/ui/Container'
+import ContentHeading from '@/components/ui/ContentHeading'
 import Icon from '@/components/ui/Icon'
-import SectionHeading from '@/components/ui/SectionHeading'
 import { EASE_OUT } from '@/components/motion/variants'
+import { useServices } from '@/context/SiteDataContext'
 import { cn } from '@/lib/cn'
-import { servicePath, serviceTiles, TONES } from '../../data/services'
+import { TONES } from '../../data/services'
 import JourneyTimeline from '../common/JourneyTimeline'
-
-const JOURNEYS = serviceTiles
 
 /**
  * Pick a service and watch its journey play out, using the user flows from the
  * Scope of Work §16 (e.g. Laboratory → Test → Sample collection → Report).
  */
 export default function HowItWorksSection() {
-  const [activeSlug, setActiveSlug] = useState(JOURNEYS[0].slug)
-  const active = JOURNEYS.find((journey) => journey.slug === activeSlug)
+  const journeys = useServices().filter((service) => service.steps.length)
+  const [chosenSlug, setActiveSlug] = useState('')
+  const active = journeys.find((journey) => journey.slug === chosenSlug) ?? journeys[0]
+  if (!active) return null
+  const activeSlug = active.slug
 
   return (
     <section className="bg-ink-50/70 py-20 sm:py-28">
@@ -29,11 +31,7 @@ export default function HowItWorksSection() {
         className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-10"
       >
         <div className="flex flex-col gap-8 lg:col-span-5">
-          <SectionHeading
-            eyebrow="How it works"
-            title="From a tap to care at your door"
-            description="Every service follows a clear path from request to result, and you can see each step as it happens. Pick a service to watch its journey."
-          />
+          <ContentHeading name="web.home.how" />
 
           <Reveal delay={0.1}>
             <div
@@ -41,7 +39,7 @@ export default function HowItWorksSection() {
               aria-label="Services"
               className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 lg:flex-col lg:flex-nowrap"
             >
-              {JOURNEYS.map((journey) => {
+              {journeys.map((journey) => {
                 const selected = journey.slug === activeSlug
                 const tone = TONES[journey.tone]
 
@@ -123,7 +121,7 @@ export default function HowItWorksSection() {
                     </div>
                   </div>
                   <Link
-                    to={servicePath(active)}
+                    to={active.to}
                     className="group inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold text-brand-700"
                   >
                     Explore
@@ -136,7 +134,7 @@ export default function HowItWorksSection() {
                 </div>
 
                 <JourneyTimeline
-                  steps={active.journey}
+                  steps={active.steps}
                   tone={active.tone}
                   className="mt-5"
                 />

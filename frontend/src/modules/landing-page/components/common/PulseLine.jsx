@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { EASE_OUT } from '@/components/motion/variants'
+import { useContent } from '@/context/SiteDataContext'
 import { cn } from '@/lib/cn'
 
 /**
@@ -19,6 +20,8 @@ export default function PulseLine({ className, tone = 'light' }) {
   const fadeId = `pulse-fade-${id}`
   const maskId = `pulse-mask-${id}`
   const dark = tone === 'dark'
+  const shown = useContent()('web.anim.pulseLine')
+  if (!shown) return null
 
   return (
     <svg

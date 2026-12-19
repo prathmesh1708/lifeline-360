@@ -1,23 +1,27 @@
 import Setting from '../models/content/Setting.js'
 import { FIELD_BY_KEY, SETTINGS_FIELDS } from '../config/settingsRegistry.js'
 import { ApiError } from '../utils/ApiError.js'
+import { cleanValues, currentValue, sameValue } from './settingValues.js'
 
 /**
  * Settings are read on almost every bootstrap call, so the full map is cached
- * in memory and rebuilt after any admin save. (Single server process for now;
- * a shared cache like Redis is needed once there are several.)
+ * in memory and rebuilt after any admin save. Other copies of the server don't
+ * hear about that save, so every copy also re-reads after CACHE_MS.
  */
+const CACHE_MS = 15_000
 let cache = null
+let cachedAt = 0
 
 export async function getAllSettings() {
-  if (cache) return cache
+  if (cache && Date.now() - cachedAt < CACHE_MS) return cache
   const stored = await Setting.find().lean()
   const byKey = new Map(stored.map((s) => [s.key, s.value]))
   const values = {}
   for (const field of SETTINGS_FIELDS) {
-    values[field.key] = byKey.has(field.key) ? byKey.get(field.key) : field.default
+    values[field.key] = byKey.has(field.key) ? currentValue(field, byKey.get(field.key)) : field.default
   }
   cache = values
+  cachedAt = Date.now()
   return values
 }
 
@@ -29,70 +33,46 @@ export async function getSetting(key) {
   return (await getAllSettings())[key]
 }
 
+const visibleTo = (field, app) => field.public && (!field.apps || field.apps.includes(app))
+
 /** Settings a given client may see: `public` ones whose `apps` include it. */
 export async function getPublicSettings(app) {
   const all = await getAllSettings()
   const out = {}
   for (const field of SETTINGS_FIELDS) {
-    if (!field.public) continue
-    if (field.apps && !field.apps.includes(app)) continue
-    out[field.key] = all[field.key]
+    if (!field.content && visibleTo(field, app)) out[field.key] = all[field.key]
   }
   return out
 }
 
-const PHONE = /^[+\d][\d\s()-]{2,19}$/
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-const VERSION = /^\d+\.\d+\.\d+$/
-
-/** Coerces and checks one value against its registry field. Returns the clean value or throws a field error. */
-function cleanValue(field, raw) {
-  const fail = (msg) => {
-    throw ApiError.validation('Please correct the highlighted fields.', { [field.key]: msg })
+/**
+ * Texts and pictures an admin has changed for this client. The client carries
+ * the defaults itself (npm run content:export), so an untouched one isn't sent.
+ */
+export async function getPublicContent(app) {
+  const all = await getAllSettings()
+  const out = {}
+  for (const field of SETTINGS_FIELDS) {
+    if (field.content && visibleTo(field, app) && !sameValue(all[field.key], field.default)) out[field.key] = all[field.key]
   }
-  switch (field.type) {
-    case 'boolean':
-      if (typeof raw !== 'boolean') fail('Choose on or off')
-      return raw
-    case 'number': {
-      const n = Number(raw)
-      if (raw === '' || raw === null || !Number.isFinite(n)) fail('Enter a number')
-      if (field.integer && !Number.isInteger(n)) fail('Whole rupees only')
-      if (field.min !== undefined && n < field.min) fail(`Must be at least ${field.min}`)
-      if (field.max !== undefined && n > field.max) fail(`Must be at most ${field.max}`)
-      return n
-    }
-    case 'select':
-      if (!field.options.some((o) => o.value === raw)) fail('Choose one of the options')
-      return raw
-    case 'multiselect':
-      if (!Array.isArray(raw) || raw.some((v) => !field.options.some((o) => o.value === v))) fail('Choose from the options')
-      if (!raw.length) fail('Choose at least one')
-      return [...new Set(raw)]
-    default: {
-      const value = String(raw ?? '').trim()
-      if (value.length > (field.type === 'textarea' ? 2000 : 300)) fail('Too long')
-      if (!value) return ''
-      if (field.type === 'email' && !EMAIL.test(value)) fail('Enter a valid email')
-      if (field.type === 'phone' && !PHONE.test(value)) fail('Enter a valid phone number')
-      if (field.type === 'url' && !/^https?:\/\/\S+$/i.test(value)) fail('Enter a full link starting with https://')
-      if (field.key.endsWith('Version') && !VERSION.test(value)) fail('Use the form 1.2.3')
-      return value
-    }
-  }
+  return out
 }
 
-/** Saves a partial { key: value } map. Unknown keys are rejected. Returns { before, after } for the audit log. */
+/**
+ * Saves a partial { key: value } map. Unknown keys are rejected. `null` puts a
+ * website or app text back to the original. Returns { before, after } for the audit log.
+ */
 export async function updateSettings(patch, adminId) {
   const entries = Object.entries(patch || {})
   if (!entries.length) throw ApiError.badRequest('Nothing to save')
 
-  const clean = {}
-  for (const [key, raw] of entries) {
-    const field = FIELD_BY_KEY.get(key)
-    if (!field) throw ApiError.validation('Unknown setting', { [key]: 'Unknown setting' })
-    clean[key] = cleanValue(field, raw)
+  for (const [key] of entries) {
+    if (!FIELD_BY_KEY.has(key)) throw ApiError.validation('Unknown setting', { [key]: 'Unknown setting' })
   }
+  const clean = cleanValues(
+    entries.map(([key, raw]) => [key, raw === null && FIELD_BY_KEY.get(key).content ? FIELD_BY_KEY.get(key).default : raw]),
+    (key) => FIELD_BY_KEY.get(key)
+  )
   if (clean['lang.default'] || clean['lang.enabled']) {
     const all = await getAllSettings()
     const enabled = clean['lang.enabled'] ?? all['lang.enabled']
@@ -107,9 +87,12 @@ export async function updateSettings(patch, adminId) {
   for (const key of Object.keys(clean)) before[key] = all[key]
 
   await Setting.bulkWrite(
-    Object.entries(clean).map(([key, value]) => ({
-      updateOne: { filter: { key }, update: { $set: { value, updatedBy: adminId } }, upsert: true },
-    }))
+    Object.entries(clean).map(([key, value]) => {
+      const field = FIELD_BY_KEY.get(key)
+      // Back to the original: nothing stored, so a better original in a later release shows up.
+      if (field.content && sameValue(value, field.default)) return { deleteOne: { filter: { key } } }
+      return { updateOne: { filter: { key }, update: { $set: { value, updatedBy: adminId } }, upsert: true } }
+    })
   )
   invalidateSettings()
   return { before, after: clean }

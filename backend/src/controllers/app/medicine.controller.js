@@ -10,6 +10,7 @@ import {
   respondToQuote,
   retryOrder,
 } from '../../services/medicine.service.js'
+import { trackNow } from '../../services/deliveryTrack.service.js'
 import { sendPrivateFile, storePrivateFile } from '../../services/partner.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { PrivateFile } from '../../models/partners/index.js'
@@ -128,6 +129,15 @@ export async function getOne(req, res) {
   }).populate('delivery', DELIVERY_FIELDS)
   if (!o) throw new ApiError(404, 'Order not found')
   res.json({ success: true, data: orderOut(o, 'customer') })
+}
+
+/** GET /api/v1/app/medicine/orders/:id/tracking — the rider's last position and route; null while no rider has the order. */
+export async function tracking(req, res) {
+  const o = await MedicineOrder.findOne({ _id: req.params.id, customer: req.user._id })
+    .select('delivery')
+    .lean()
+  if (!o) throw new ApiError(404, 'Order not found')
+  res.json({ success: true, data: o.delivery ? await trackNow(o.delivery) : null })
 }
 
 /** POST /api/v1/app/medicine/orders/:id/quote  { accept } — approve or decline the pharmacy's changes. */

@@ -51,6 +51,12 @@ export const settingsApi = {
   update: (values) => unwrap(api.patch('/settings', { values })),
 }
 
+/** Web settings ('web') and App settings ('apps'). */
+export const contentApi = {
+  get: (module) => unwrap(api.get('/content', { params: { module } })),
+  update: (values) => unwrap(api.patch('/content', { values })),
+}
+
 /** Same shape for every content resource: zones, banners, faqs, legal-pages. */
 const resource = (path) => ({
   list: (params) => unwrap(api.get(path, { params })),
@@ -60,11 +66,13 @@ const resource = (path) => ({
 })
 
 export const zonesApi = resource('/zones')
-export const bannersApi = resource('/banners')
+export const bannersApi = { ...resource('/banners'), options: () => unwrap(api.get('/banner-options')) }
 export const faqsApi = resource('/faqs')
 export const legalApi = resource('/legal-pages')
 
 export const mediaApi = {
+  list: (params) => unwrap(api.get('/media', { params })),
+  remove: (id) => unwrap(api.delete(`/media/${id}`)),
   upload: (file) => {
     const body = new FormData()
     body.append('file', file)

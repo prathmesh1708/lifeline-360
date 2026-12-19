@@ -12,7 +12,8 @@ import { useStore } from '../store/AppStore';
 import { ambulanceApi, currentLocation, followBooking, rupees, type AmbulanceBooking, type DriverPosition, type LatLng, type TypeEstimate } from '../api/ambulance';
 import { ApiError } from '../api/client';
 import { payForBooking, paymentsApi, type Quote } from '../api/payments';
-import { useCatalogVersion } from '../api/catalog';
+import { emergencyNumber, useCatalogVersion } from '../api/catalog';
+import { telLink } from '../api/help';
 
 /** First field error, or the message. */
 const errorText = (e: unknown) => {
@@ -189,7 +190,7 @@ export function AmbulanceBookScreen({ navigation }: any) {
           ...(open ? [{ text: 'Open it', onPress: () => navigation.replace(open.meta.stage === 'searching' ? 'AmbulanceSearching' : 'AmbulanceTracking', { id: open.id }) }] : []),
         ]);
       } else {
-        Alert.alert('Could not book', `${err.message}\n\nIn a life-threatening emergency, also call 112.`);
+        Alert.alert('Could not book', `${err.message}\n\nIn a life-threatening emergency, also call ${emergencyNumber()}.`);
       }
     } finally {
       setBusy(false);
@@ -273,7 +274,7 @@ export function AmbulanceBookScreen({ navigation }: any) {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <ShieldCheck size={15} color={colors.teal} />
-            <T size={12} color={colors.muted} style={{ flex: 1 }}>You pay only after the trip, and can change how until then. In a life-threatening emergency, also call 112.</T>
+            <T size={12} color={colors.muted} style={{ flex: 1 }}>You pay only after the trip, and can change how until then. In a life-threatening emergency, also call {emergencyNumber()}.</T>
           </View>
         </ScrollView>
         <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: insets.bottom + 14, borderTopWidth: 1, borderTopColor: colors.line }}>
@@ -393,7 +394,7 @@ export function AmbulanceSearchingScreen({ navigation, route }: any) {
       {noDriver ? (
         <>
           <T w="extrabold" size={22} center style={{ marginTop: 20 }}>No ambulance is free right now</T>
-          <T size={14} color={colors.ink2} center style={{ marginTop: 8 }} lh={20}>Our team has been alerted. Try again, or call 112 if this is life-threatening.</T>
+          <T size={14} color={colors.ink2} center style={{ marginTop: 8 }} lh={20}>Our team has been alerted. Try again, or call {emergencyNumber()} if this is life-threatening.</T>
           <Button title="Try again" variant="danger" loading={busy} style={{ marginTop: 28, alignSelf: 'stretch' }} onPress={retry} />
         </>
       ) : sos ? (
@@ -409,8 +410,8 @@ export function AmbulanceSearchingScreen({ navigation, route }: any) {
           <T size={14} color={colors.ink2} center style={{ marginTop: 8 }} lh={20}>Alerting ambulances near you. This usually takes under a minute.</T>
         </>
       )}
-      {/* Always within reach while we search: an app can fail, 112 should not have to wait for it. */}
-      <Button title="Call 112 now" variant="danger" style={{ marginTop: 24, alignSelf: 'stretch' }} onPress={() => Linking.openURL('tel:112')} />
+      {/* Always within reach while we search: an app can fail, the emergency number should not have to wait for it. */}
+      <Button title={`Call ${emergencyNumber()} now`} variant="danger" style={{ marginTop: 24, alignSelf: 'stretch' }} onPress={() => Linking.openURL(telLink(emergencyNumber()))} />
       <Button title="Cancel request" variant="ghost" disabled={busy} style={{ marginTop: 8, alignSelf: 'stretch' }} onPress={cancel} />
     </View>
   );
@@ -528,7 +529,7 @@ export function AmbulanceTrackingScreen({ navigation, route }: any) {
       <Pressable onPress={() => navigation.navigate('Main')} accessibilityLabel="Back to home" style={{ position: 'absolute', top: insets.top + 8, left: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.raised }}>
         <ArrowLeft size={20} color={colors.ink} />
       </Pressable>
-      <Pressable onPress={() => Alert.alert('Safety', 'Lifeline 360 support is available 24/7. In a life-threatening emergency, also call 112.')} style={{ position: 'absolute', top: insets.top + 10, right: 16, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', gap: 6, ...shadow.raised }}>
+      <Pressable onPress={() => Alert.alert('Safety', `Lifeline 360 support is available 24/7. In a life-threatening emergency, also call ${emergencyNumber()}.`)} style={{ position: 'absolute', top: insets.top + 10, right: 16, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', gap: 6, ...shadow.raised }}>
         <ShieldCheck size={16} color={colors.teal} />
         <T w="bold" size={13}>Safety</T>
       </Pressable>

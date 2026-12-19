@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollVie
 import { BadgeCheck, BedDouble, Building2, Camera, CheckCircle2, ChevronRight, Clock, Hourglass, Image as ImageIcon, MapPin, Navigation, Phone, Search, ShieldAlert, Stethoscope } from 'lucide-react';
 import T from '../components/T';
 import { AppBar, BottomBar, Button, Chip, EmptyState, Field, RadioDot, Section, StatusBadge, Timeline } from '../components/ui';
+import BannerCarousel from '../components/BannerCarousel';
 import { colors, radius, service } from '../theme';
 import { newId, useStore } from '../store/AppStore';
 import { payForBooking } from '../api/payments';
@@ -131,6 +132,7 @@ export function HospitalHomeScreen({ navigation }: any) {
             }}
           />
         }>
+        <BannerCarousel placement="hospital" navigation={navigation} style={{ marginTop: 12 }} />
         <Section>
           <Pressable
             onPress={() => navigation.navigate('AyushmanVerify')}

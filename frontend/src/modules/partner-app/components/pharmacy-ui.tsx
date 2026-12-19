@@ -25,6 +25,7 @@ import {
   Store,
 } from 'lucide-react';
 import { T, rupees } from '../ui';
+import EmptyPicture from './EmptyPicture';
 import { ORDER_TONES, P, STOCK_TONES, type StockTone } from '../theme/pharmacyTheme';
 
 /* ------------------------------------------------------------------ Motion */
@@ -810,6 +811,7 @@ export function SectionHeading({
 /* ------------------------------------------------------------- Empty states */
 
 export function PharmacyEmptyState({
+  image,
   illustration,
   title,
   text,
@@ -818,6 +820,8 @@ export function PharmacyEmptyState({
   secondaryAction,
   onSecondaryAction,
 }: {
+  /** A picture from the admin panel; without one the illustration shows. */
+  image?: string;
   illustration?: React.ReactNode;
   title: string;
   text: string;
@@ -838,7 +842,7 @@ export function PharmacyEmptyState({
         borderColor: P.border,
         boxShadow: P.shadowCard,
       }}>
-      {illustration ?? <MedicalBagIllustration size={92} />}
+      <EmptyPicture value={image}>{illustration ?? <MedicalBagIllustration size={92} />}</EmptyPicture>
       <T w="extrabold" size={17} color={P.text} center style={{ marginTop: 16 }}>
         {title}
       </T>

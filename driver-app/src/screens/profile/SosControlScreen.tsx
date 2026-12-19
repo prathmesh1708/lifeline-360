@@ -5,15 +5,20 @@ import { useNavigation } from '@react-navigation/native';
 import { ShieldAlert, PhoneCall, Radio, AlertOctagon, HelpCircle } from 'lucide-react-native';
 import { AppBar, Card, Button } from '../../components/ui';
 import T from '../../components/T';
-import { colors, radius } from '../../theme';
+import { colors } from '../../theme';
+import { useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
+import { driverHelpline, telLink } from '../../api/help';
 
 export default function SosControlScreen() {
   const { bottom: safeBottom } = useSafeAreaInsets();
   const nav = useNavigation<any>();
+  useAppConfig();
+  const points = content('driver.sos.points');
 
   const handleCallSOS = () => {
-    Linking.openURL('tel:1800360911').catch(() => {
-      Alert.alert('Emergency Dispatch Hotline', 'Call 1800-360-911 for Lifeline 360 Control Room assistance.');
+    Linking.openURL(telLink(driverHelpline())).catch(() => {
+      Alert.alert(content('driver.sos.title'), `Call ${driverHelpline()} for Lifeline 360 Control Room assistance.`);
     });
   };
 
@@ -34,28 +39,27 @@ export default function SosControlScreen() {
             }}>
             <ShieldAlert size={44} color={colors.red} />
           </View>
-          <T w="extrabold" size={22} color={colors.redText}>
-            Emergency SOS Hotline
+          <T w="extrabold" size={22} color={colors.redText} center>
+            {content('driver.sos.title')}
           </T>
           <T size={13} color={colors.muted} center style={{ marginTop: 4 }}>
-            Direct priority dispatch link to Central Emergency Operations Command.
+            {content('driver.sos.text')}
           </T>
         </View>
 
-        <Card style={{ backgroundColor: colors.surface2, borderColor: colors.lineStrong, marginBottom: 20 }}>
-          <T w="bold" size={14} style={{ marginBottom: 6 }}>
-            When to trigger an SOS:
-          </T>
-          <T size={12} color={colors.muted} lh={18}>
-            • Ambulance mechanical breakdown or accident while transporting a patient.{'\n'}
-            • Road rage, security incident, or violent encounter.{'\n'}
-            • Urgent hospital triage diversion requested.{'\n'}
-            • Critical equipment failure (ventilator / defibrillator failure).
-          </T>
-        </Card>
+        {points.length ? (
+          <Card style={{ backgroundColor: colors.surface2, borderColor: colors.lineStrong, marginBottom: 20 }}>
+            <T w="bold" size={14} style={{ marginBottom: 6 }}>
+              When to trigger an SOS:
+            </T>
+            <T size={12} color={colors.muted} lh={18}>
+              {points.map((p) => `• ${p}`).join('\n')}
+            </T>
+          </Card>
+        ) : null}
 
         <Button
-          title="CALL CONTROL ROOM (1800-360-911)"
+          title={`CALL CONTROL ROOM (${driverHelpline()})`}
           variant="danger"
           size="lg"
           icon={<PhoneCall size={20} color={colors.white} />}

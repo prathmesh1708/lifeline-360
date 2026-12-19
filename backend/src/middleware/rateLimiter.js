@@ -33,7 +33,8 @@ export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
   // Per IP per minute. Raise with API_RATE_LIMIT_PER_MINUTE (the automated test run does).
   limit: Number(process.env.API_RATE_LIMIT_PER_MINUTE) || 120,
-  skip: (req) => testRun || (req.path.startsWith('/v1/admin/') && !req.path.startsWith('/v1/admin/auth/')),
+  // Pictures are skipped too: one screen loads many, and a mobile network shares one address between customers.
+  skip: (req) => testRun || (req.method === 'GET' && req.path.startsWith('/v1/public/media/')) || (req.path.startsWith('/v1/admin/') && !req.path.startsWith('/v1/admin/auth/')),
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { success: false, message: 'Too many requests. Please slow down.' },

@@ -189,8 +189,8 @@ Derived from the screens and types already in the codebase.
 | 12 | **Pricing & Commission** | Fare rules per ambulance type/zone, delivery fees, commission % per service/partner (replaces hard-coded `DRIVER_SHARE = 0.8`), taxes, surge | All |
 | 13 | **Payments & Payouts** | Transactions, refunds, partner ledgers, payout batches, settlements | Driver, Partner |
 | 14 | **Coupons & Offers** | Coupons, banners/offers per app and screen | User app, Website |
-| 15 | **Website CMS** | Every block in `landing-page/data/*`: hero, services copy, how-it-works journeys, partners, FAQs, legal pages (privacy, terms), navigation, footer, SEO meta, contact info | Website |
-| 16 | **App Content** | Home banners, onboarding slides, in-app FAQs, legal, help text for each app | All apps |
+| 15 | **Web settings** (was Website CMS) | Every block in `landing-page/data/*`: hero, services copy, how-it-works journeys, partners, FAQs, legal pages (privacy, terms), navigation, footer, SEO meta, contact info | Website |
+| 16 | **App settings** (was App Content) | Home banners, onboarding slides, in-app FAQs, legal, help text for each app | All apps |
 | 17 | **Enquiries & Leads** | Website contact / partner / ambulance / blood form submissions, status, assignee | Website |
 | 18 | **Notifications** | Templates (push/SMS/email) with variables, broadcast campaigns, history | All |
 | 19 | **Support & Reviews** | Tickets, complaints, ratings moderation | All |
@@ -241,7 +241,7 @@ screens switched from mock data to the API + seed data + Postman/REST collection
 - `Setting`, `FeatureFlag`, `AppVersion`, `Language`, `Zone`, `Content`, `Banner`, `Faq`, `LegalPage`, `Enquiry`.
 - `GET /public/bootstrap?app=user|driver|partner|web` → settings, flags, versions, languages, banners, support numbers (cached in Redis, invalidated on admin save).
 - `GET /public/pages/:slug`, `/public/faqs`, `/public/legal/:slug`, `POST /public/enquiries/:kind` (contact, partner, ambulance, blood — matches `enquiryService.js`).
-- Admin: **Website CMS**, **App Content**, **Enquiries**, **Zones**, **Settings** (general, flags, versions, languages, integrations).
+- Admin: **Web settings**, **App settings**, **Enquiries**, **Zones**, **Settings** (general, flags, versions, languages, integrations).
 - Website: move `landing-page/data/*.js` to API calls with the current files as fallback; set `VITE_ENQUIRY_API_URL`.
 - Seed script imports the current website data files so nothing is retyped.
 

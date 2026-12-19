@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StatusBar, Switch, Vibration, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StatusBar, Switch, Vibration, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwake } from '@sayem314/react-native-keep-awake';
@@ -11,9 +11,11 @@ import { Booking } from '../../store/types';
 import { BookingStatusPill, ReasonSheet, TabHeader } from '../../components/partner';
 import { REJECT_REASONS } from '../../data/seed';
 import { mmss } from '../vendor/OrderScreens';
+import BannerCarousel from '../../components/BannerCarousel';
+import { useAppConfig } from '../../api/appConfig';
+import { emptyScreen } from '../../api/content';
 
 const lav = service.nursing;
-export const PHOTO = require('../../assets/images/ct-sunita.jpg');
 /** Travel can start this long before the booking. */
 const TRAVEL_WINDOW = 3 * 3600000;
 
@@ -58,6 +60,8 @@ export function BookingCard({ b, now, onPress }: { b: Booking; now: number; onPr
 
 export function CaretakerTodayScreen() {
   const nav = useNavigation<any>();
+  useAppConfig();
+  const empty = emptyScreen('partner.caretaker.empty', 'today');
   const now = useNow();
   const { caretakerProfile: p, isAvailable, bookings, ledger, reviews, leaveDates, dispatch } = usePartnerStore();
   const week = earningsSummary(ledger.caretaker, now);
@@ -180,8 +184,10 @@ export function CaretakerTodayScreen() {
             ) : null}
           </View>
         ) : (
-          <EmptyState icon={<HeartPulse size={28} color={lav.fg} />} title="No bookings yet" text={isAvailable ? 'Requests that match your availability will appear here.' : 'Switch on availability to receive requests.'} />
+          <EmptyState image={empty.image} icon={<HeartPulse size={28} color={lav.fg} />} title={empty.title} text={isAvailable ? empty.text : 'Switch on availability to receive requests.'} />
         )}
+
+        <BannerCarousel login="caretaker" />
 
         <View style={{ flexDirection: 'row', backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line }}>
           {[
@@ -244,6 +250,8 @@ type ReqTab = 'new' | 'upcoming' | 'past';
 
 export function CaretakerRequestsScreen() {
   const nav = useNavigation<any>();
+  useAppConfig();
+  const empty = emptyScreen('partner.caretaker.empty', 'requests');
   const now = useNow();
   const { bookings, isAvailable } = usePartnerStore();
   const [tab, setTab] = useState<ReqTab>('new');
@@ -272,9 +280,10 @@ export function CaretakerRequestsScreen() {
           list.map((b) => <BookingCard key={b.id} b={b} now={now} onPress={() => nav.navigate('BookingDetail', { id: b.id })} />)
         ) : (
           <EmptyState
+            image={tab === 'new' ? empty.image : undefined}
             icon={<Inbox size={28} color={lav.fg} />}
-            title={tab === 'new' ? 'No new requests' : tab === 'upcoming' ? 'No upcoming bookings' : 'No past bookings'}
-            text={tab === 'new' ? (isAvailable ? 'Requests for your open slots arrive here with an alert.' : 'You’re unavailable. Switch on availability from Today.') : 'Accepted bookings show here.'}
+            title={tab === 'new' ? empty.title : tab === 'upcoming' ? 'No upcoming bookings' : 'No past bookings'}
+            text={tab === 'new' ? (isAvailable ? empty.text : 'You’re unavailable. Switch on availability from Today.') : 'Accepted bookings show here.'}
           />
         )}
       </ScrollView>
@@ -550,6 +559,8 @@ export function BookingDetailScreen() {
   );
 }
 
+/** The nurse's initials. (A sample photo of someone else used to stand here.) */
 export function ProfilePhoto({ size = 64 }: { size?: number }) {
-  return <Image source={PHOTO} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  const { caretakerProfile } = usePartnerStore();
+  return <Avatar name={caretakerProfile.fullName} size={size} tint={{ bg: lav.bg, fg: lav.text }} />;
 }

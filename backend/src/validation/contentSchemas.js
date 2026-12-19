@@ -1,9 +1,15 @@
 import { z } from 'zod'
 import { SERVICE_KEYS } from '../config/settingsRegistry.js'
+import { BANNER_STYLES, LOGINS, PLACEMENTS, SCREENS } from '../config/bannerOptions.js'
 import { ENQUIRY_STATUSES } from '../models/content/Enquiry.js'
+import { IMAGE_VALUE } from '../services/settingValues.js'
 
 const SERVICES = SERVICE_KEYS.map((s) => s.key)
 const APPS = ['web', 'user', 'driver', 'partner']
+const imageValue = z.string().trim().max(500).refine((v) => !v || IMAGE_VALUE.test(v), 'Upload a picture, or use a link starting with https://')
+const logins = z.array(z.enum(LOGINS.map((l) => l.value))).default([])
+/** A login that belongs to none of these apps, e.g. a pharmacy on a Driver app banner. */
+const strayLogin = (chosen, apps) => LOGINS.find((l) => chosen.includes(l.value) && !apps.includes(l.app))
 const objectId = z.string().regex(/^[a-f\d]{24}$/i)
 /** Empty / missing → no date; anything else must parse as a date. */
 const optionalDate = z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.date({ error: 'Enter a valid date' }).optional())
@@ -26,11 +32,16 @@ export const zoneSchema = z.object({
 export const bannerSchema = z
   .object({
     title: z.string().trim().min(2, 'Enter a title').max(100),
+    accent: z.string().trim().max(60).default(''),
     subtitle: z.string().trim().max(200).default(''),
-    imageUrl: z.string().trim().max(500).default(''),
+    imageUrl: imageValue.default(''),
+    style: z.enum(BANNER_STYLES.map((s) => s.value)).optional(),
+    ctaLabel: z.string().trim().max(30, 'Keep the button under 30 characters').optional(),
+    background: z.string().trim().regex(/^(#[\da-f]{6})?$/i, 'Choose a colour').default(''),
+    logins,
     apps: z.array(z.enum(APPS)).min(1, 'Choose at least one app'),
-    placement: z.string().trim().min(1).max(40).default('home'),
-    linkType: z.enum(['none', 'service', 'url']).default('none'),
+    placement: z.enum(PLACEMENTS.map((p) => p.value), { error: 'Choose where to show it' }).default('home'),
+    linkType: z.enum(['none', 'service', 'screen', 'url']).default('none'),
     linkValue: z.string().trim().max(500).default(''),
     sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
     active: z.boolean().default(true),
@@ -39,7 +50,16 @@ export const bannerSchema = z
   })
   .superRefine((b, ctx) => {
     if (b.linkType === 'service' && !SERVICES.includes(b.linkValue)) ctx.addIssue({ code: 'custom', path: ['linkValue'], message: 'Choose a service' })
-    if (b.linkType === 'url' && !/^https?:\/\/\S+$/i.test(b.linkValue)) ctx.addIssue({ code: 'custom', path: ['linkValue'], message: 'Enter a full link starting with https://' })
+    // The website can also open its own pages and sections; an app cannot.
+    const ownPage = b.apps.every((a) => a === 'web') && /^(\/(?!\/)|#)\S*$/.test(b.linkValue)
+    if (b.linkType === 'url' && !ownPage && !/^https?:\/\/\S+$/i.test(b.linkValue)) ctx.addIssue({ code: 'custom', path: ['linkValue'], message: b.apps.includes('web') ? 'Enter a link starting with https:// or, on the website only, a page such as /partners' : 'Enter a full link starting with https://' })
+    if (b.linkType === 'service' && !b.apps.some((a) => a === 'user' || a === 'web')) ctx.addIssue({ code: 'custom', path: ['linkType'], message: 'Services open only on the website and in the User app' })
+    if (b.linkType === 'screen' && !SCREENS.some((s) => s.value === b.linkValue && b.apps.includes(s.app))) ctx.addIssue({ code: 'custom', path: ['linkValue'], message: 'Choose a screen of the app this banner is shown in' })
+    if (b.style === 'poster' && !b.imageUrl) ctx.addIssue({ code: 'custom', path: ['imageUrl'], message: 'A poster needs a picture' })
+    const place = PLACEMENTS.find((p) => p.value === b.placement)
+    if (!b.apps.some((a) => place.apps.includes(a))) ctx.addIssue({ code: 'custom', path: ['placement'], message: 'Not available in the chosen apps' })
+    const stray = strayLogin(b.logins, b.apps)
+    if (stray) ctx.addIssue({ code: 'custom', path: ['logins'], message: `${stray.label} is not in the chosen apps` })
     if (b.startsAt && b.endsAt && b.endsAt <= b.startsAt) ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'Must be after the start' })
   })
 
@@ -50,10 +70,11 @@ export const faqSchema = z.object({
   question: z.string().trim().min(5, 'Enter the question').max(300),
   answer: z.string().trim().min(5, 'Enter the answer').max(3000),
   featured: z.boolean().default(false),
+  logins,
   services: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
   active: z.boolean().default(true),
-})
+}).refine((f) => !strayLogin(f.logins, [f.audience]), { path: ['logins'], message: 'Choose logins of this app' })
 
 export const legalPageSchema = z.object({
   slug: z.string().trim().toLowerCase().min(2).max(60).regex(/^[a-z0-9-]+$/, 'Lowercase letters, numbers and dashes only'),

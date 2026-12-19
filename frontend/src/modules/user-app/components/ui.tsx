@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { ArrowLeft, Check, ChevronRight, Search, Star } from 'lucide-react';
 import T from './T';
 import { colors, radius, service, ServiceKey, shadow } from '../theme';
+import { pictureSource } from '../api/pictures';
 
 /* ------------------------------------------------------------------ Button */
 
@@ -759,10 +760,12 @@ export function Timeline({ steps, current }: { steps: { title: string; note?: st
 
 /* ------------------------------------------------------------ Empty state */
 
-export function EmptyState({ icon, title, text, action, onAction }: { icon: React.ReactNode; title: string; text: string; action?: string; onAction?: () => void }) {
+/** `image` is a picture value from Admin → App settings → Empty screens; without one the icon shows. */
+export function EmptyState({ icon, image, title, text, action, onAction }: { icon: React.ReactNode; image?: string; title: string; text: string; action?: string; onAction?: () => void }) {
+  const picture = pictureSource(image);
   return (
     <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 32, gap: 10 }}>
-      <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      {picture ? <Image source={picture} style={{ width: 180, height: 140 }} resizeMode="contain" /> : <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>}
       <T w="bold" size={16} center>
         {title}
       </T>

@@ -4,7 +4,9 @@ import { DEFAULT_ROLES } from '../config/permissions.js'
 import AdminRole from '../models/auth/AdminRole.js'
 import AdminUser from '../models/auth/AdminUser.js'
 import { upsertAccount } from '../models/auth/accounts.js'
+import Banner from '../models/content/Banner.js'
 import Faq from '../models/content/Faq.js'
+import Setting from '../models/content/Setting.js'
 import LegalPage from '../models/content/LegalPage.js'
 import Zone from '../models/content/Zone.js'
 import { SERVICE_KEYS } from '../config/settingsRegistry.js'
@@ -84,6 +86,37 @@ export async function seedDatabase() {
       { upsert: true }
     )
     if (result.upsertedCount) console.log(`✅ Legal page loaded: ${page.title}`)
+  }
+
+  // The apps' own help questions and partner terms. The marker stops deleted ones
+  // from coming back on a later deploy.
+  if (!(await Setting.exists({ key: 'seed.appContent' }))) {
+    const { faqs, legal } = JSON.parse(
+      readFileSync(new URL('./seed-data/app-content.json', import.meta.url), 'utf8')
+    )
+    for (const audience of ['user', 'driver', 'partner']) {
+      if (await Faq.exists({ audience })) continue
+      const docs = faqs.filter((f) => f.audience === audience)
+      await Faq.insertMany(docs.map((f, i) => ({ ...f, sortOrder: (i + 1) * 10 })))
+      console.log(`✅ App FAQs loaded (${audience}): ${docs.length}`)
+    }
+    for (const page of legal) {
+      await LegalPage.updateOne({ slug: page.slug }, { $setOnInsert: page }, { upsert: true })
+    }
+    await Setting.create({ key: 'seed.appContent', value: true })
+  }
+
+  // The two banners the User app opens with. Loaded once: the marker stops them
+  // coming back on a later deploy after an admin deletes them.
+  if (!(await Setting.exists({ key: 'seed.banners' }))) {
+    const banners = JSON.parse(
+      readFileSync(new URL('./seed-data/banners.json', import.meta.url), 'utf8')
+    )
+    if (!(await Banner.exists({ apps: 'user' }))) {
+      await Banner.insertMany(banners)
+      console.log(`✅ Home banners loaded: ${banners.length}`)
+    }
+    await Setting.create({ key: 'seed.banners', value: true })
   }
 
   if (!(await Zone.exists({}))) {

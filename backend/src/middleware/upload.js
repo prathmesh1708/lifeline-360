@@ -65,14 +65,15 @@ export function requireResume(req, res, next) {
 /**
  * Admin image upload (banners, icons). Memory only — the controller stores the
  * bytes in MongoDB. The real file type is checked from its first bytes in the
- * controller; SVG is not accepted because it can carry script.
+ * controller; SVG is not accepted because it can carry script. GIF and animated
+ * WebP are the animation formats the phone apps can play.
  */
 export const uploadImage = multer({
   storage,
-  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
   fileFilter(req, file, cb) {
-    if (['image/png', 'image/jpeg', 'image/webp'].includes(file.mimetype)) cb(null, true)
-    else cb(ApiError.validation('Please correct the highlighted fields.', { file: 'Upload a PNG, JPG or WebP image.' }))
+    if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.mimetype)) cb(null, true)
+    else cb(ApiError.validation('Please correct the highlighted fields.', { file: 'Upload a PNG, JPG, WebP or GIF picture.' }))
   },
 }).single('file')
 

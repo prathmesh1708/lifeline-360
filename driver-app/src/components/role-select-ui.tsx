@@ -4,6 +4,8 @@ import { ArrowRight, ShieldCheck } from 'lucide-react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import T from './T';
 import { CityscapeIllustration } from './role-select-art';
+import { content } from '../api/content';
+import { pictureSource } from '../api/pictures';
 
 /** Building blocks of the driver role-selection screen (screens/auth/DriverKindScreen). */
 
@@ -53,19 +55,21 @@ export function RoleBackdrop() {
 }
 
 export function LifelineBrandHeader({ logoSize }: { logoSize: number }) {
+  const words = content('driver.choice.name').split(' ');
+  const last = words.length > 1 ? words.pop() : '';
   return (
     <Reveal style={{ alignItems: 'center' }}>
       <View style={[styles.logo, { width: logoSize, height: logoSize }]}>
-        <Image source={require('../assets/images/lifeline-logo.png')} style={{ width: logoSize - 18, height: logoSize - 18 }} resizeMode="contain" />
+        <Image source={pictureSource(content('driver.choice.logo')) ?? require('../assets/images/lifeline-logo.png')} style={{ width: logoSize - 18, height: logoSize - 18 }} resizeMode="contain" />
       </View>
-      <T w="extrabold" size={29} color={roleColors.navy} style={{ marginTop: 12 }}>
-        Lifeline{' '}
+      <T w="extrabold" size={29} center color={roleColors.navy} style={{ marginTop: 12 }}>
+        {words.join(' ')}{' '}
         <T w="extrabold" size={29} color={roleColors.teal}>
-          360
+          {last}
         </T>
       </T>
       <T w="medium" size={14} color={roleColors.muted} style={{ marginTop: 2 }}>
-        Care. Deliver. Save Lives.
+        {content('driver.choice.tagline')}
       </T>
     </Reveal>
   );
@@ -75,10 +79,10 @@ export function WelcomeDriverSection({ gap }: { gap: number }) {
   return (
     <Reveal delay={100} style={{ alignItems: 'center', paddingHorizontal: 20, paddingTop: gap, paddingBottom: gap * 0.8 }}>
       <T w="bold" size={27} center color={roleColors.navy} accessibilityRole="header">
-        Welcome Driver!
+        {content('driver.choice.title')}
       </T>
       <T size={15} center color={roleColors.muted} style={{ marginTop: 4 }}>
-        Choose how you want to continue
+        {content('driver.choice.text')}
       </T>
     </Reveal>
   );
@@ -152,7 +156,7 @@ export function TrustedHealthcareFooter({ cityHeight, safeBottom }: { cityHeight
         <View style={styles.trustLine} />
         <ShieldCheck size={20} strokeWidth={2.2} color={roleColors.teal} />
         <T w="semibold" size={13} color={roleColors.navy}>
-          Trusted Healthcare Partner
+          {content('driver.choice.trust')}
         </T>
         <View style={styles.trustLine} />
       </View>

@@ -10,6 +10,7 @@ import { Pressable, View } from '@/modules/app-kit/rn';
 import { useNavigation } from '@/modules/app-kit/navigation';
 import { useSafeAreaInsets } from '@/modules/app-kit/safe-area';
 import { Bell, ChevronRight, FileText, Landmark, Star } from 'lucide-react';
+import EmptyPicture from '../../components/EmptyPicture';
 import { LifelineMark, T, rupees } from '../../ui';
 import { formatDayTime } from '../../ui/utils/format';
 import { usePartnerStore } from '../../store/PartnerStore';
@@ -165,7 +166,7 @@ export function StatusDot({ on }: { on: boolean }) {
 /* ------------------------------------------------------- Empty state */
 
 /** Spacious "no bookings" card with soft purple/mint washes behind a heartbeat icon. */
-export function EmptyBookings({ title, text, icon }: { title: string; text: string; icon: React.ReactNode }) {
+export function EmptyBookings({ image, title, text, icon }: { image?: string; title: string; text: string; icon: React.ReactNode }) {
   return (
     <View style={[CARD, { overflow: 'hidden', alignItems: 'center', paddingVertical: 36, paddingHorizontal: 28 }]}>
       <View
@@ -176,21 +177,23 @@ export function EmptyBookings({ title, text, icon }: { title: string; text: stri
         pointerEvents="none"
         style={{ position: 'absolute', bottom: -100, left: -80, width: 230, height: 230, borderRadius: 115, backgroundImage: 'radial-gradient(circle, rgba(16, 185, 129, 0.11) 0%, rgba(16, 185, 129, 0) 70%)' }}
       />
-      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#F5F4FE', alignItems: 'center', justifyContent: 'center' }}>
-        <View
-          style={{
-            width: 68,
-            height: 68,
-            borderRadius: 34,
-            backgroundColor: P.purpleSoft,
-            backgroundImage: 'linear-gradient(140deg, #E7E5FB 0%, #DDF3EF 100%)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0px 6px 16px rgba(99, 91, 219, 0.16)',
-          }}>
-          {icon}
+      <EmptyPicture value={image}>
+        <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#F5F4FE', alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              width: 68,
+              height: 68,
+              borderRadius: 34,
+              backgroundColor: P.purpleSoft,
+              backgroundImage: 'linear-gradient(140deg, #E7E5FB 0%, #DDF3EF 100%)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0px 6px 16px rgba(99, 91, 219, 0.16)',
+            }}>
+            {icon}
+          </View>
         </View>
-      </View>
+      </EmptyPicture>
       <T w="extrabold" size={17} color={P.text} center style={{ marginTop: 18 }}>
         {title}
       </T>

@@ -142,7 +142,7 @@ export const medCategories = [
   { id: 'devices', label: 'Devices', tint: { bg: '#F2F4F3', fg: '#4A5170' } },
 ];
 
-export type Medicine = { id: string; name: string; pack: string; mrp: number; price: number; rx: boolean; category: string; maker: string; about: string };
+export type Medicine = { id: string; name: string; pack: string; mrp: number; price: number; rx: boolean; category: string; maker: string; about: string; image?: string };
 
 export const medicines: Medicine[] = [
   { id: 'm1', name: 'Dolo 650 Tablet', pack: 'Strip of 15 tablets', mrp: 34, price: 31, rx: false, category: 'fever', maker: 'Micro Labs', about: 'Paracetamol for fever and mild to moderate pain.' },
@@ -245,10 +245,10 @@ export const bloodGroups = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
 export const bloodComponents = ['Whole blood', 'Red cells (PRBC)', 'Platelets', 'Plasma (FFP)'];
 
 export const bloodBanks = [
-  { id: 'b1', name: 'Rotary Blood Centre', area: 'Indiranagar', distance: '1.6 km', open: 'Open 24 hours', stock: { 'A+': 24, 'A-': 6, 'B+': 19, 'B-': 2, 'O+': 34, 'O-': 5, 'AB+': 11, 'AB-': 0 } as Record<string, number> },
-  { id: 'b2', name: 'Lions Blood Bank', area: 'Jayanagar', distance: '7.3 km', open: 'Open 24 hours', stock: { 'A+': 12, 'A-': 1, 'B+': 15, 'B-': 4, 'O+': 20, 'O-': 0, 'AB+': 6, 'AB-': 2 } as Record<string, number> },
-  { id: 'b3', name: 'Manipal Hospital Blood Bank', area: 'Old Airport Road', distance: '5.8 km', open: 'Open 24 hours', stock: { 'A+': 30, 'A-': 4, 'B+': 26, 'B-': 3, 'O+': 41, 'O-': 7, 'AB+': 14, 'AB-': 1 } as Record<string, number> },
-  { id: 'b4', name: 'Red Cross Blood Bank', area: 'Race Course Road', distance: '6.5 km', open: '8 AM – 8 PM', stock: { 'A+': 8, 'A-': 0, 'B+': 10, 'B-': 1, 'O+': 14, 'O-': 2, 'AB+': 3, 'AB-': 0 } as Record<string, number> },
+  { id: 'b1', name: 'Rotary Blood Centre', area: 'Indiranagar', distance: '1.6 km', open: 'Open 24 hours', groups: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+'] as string[] },
+  { id: 'b2', name: 'Lions Blood Bank', area: 'Jayanagar', distance: '7.3 km', open: 'Open 24 hours', groups: ['A+', 'A-', 'B+', 'B-', 'O+', 'AB+', 'AB-'] as string[] },
+  { id: 'b3', name: 'Manipal Hospital Blood Bank', area: 'Old Airport Road', distance: '5.8 km', open: 'Open 24 hours', groups: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] as string[] },
+  { id: 'b4', name: 'Red Cross Blood Bank', area: 'Race Course Road', distance: '6.5 km', open: '8 AM – 8 PM', groups: ['A+', 'B+', 'B-', 'O+', 'O-', 'AB+'] as string[] },
 ];
 
 /* ------------------------------------------------------------- Membership */

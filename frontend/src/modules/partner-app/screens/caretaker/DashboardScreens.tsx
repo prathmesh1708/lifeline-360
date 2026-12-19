@@ -18,6 +18,9 @@ import { bankLabel, earningsSummary, useNow, usePartnerStore } from '../../store
 import { Booking } from '../../store/types';
 import { SettlementNote, settlementOf } from '../../components/settlement';
 import { mmss } from '../vendor/OrderScreens';
+import BannerCarousel from '../../components/BannerCarousel';
+import { useAppConfig } from '../../api/appConfig';
+import { emptyScreen } from '../../api/content';
 import { BookingCard } from './BookingScreens';
 import { DashHeader, EmptyBookings, InfoChip, NavCard, StatStrip, StatusDot, TxnRow, WeeklyBars } from './DashboardParts';
 import { CARD, P, PAGE, TINT } from './dashboardTokens';
@@ -31,6 +34,8 @@ const timeRange = (b: Booking) => `${formatTime(b.startAt)} – ${formatTime(b.s
 
 export function CaretakerHomeScreen() {
   const nav = useNavigation<any>();
+  useAppConfig();
+  const empty = emptyScreen('partner.caretaker.empty', 'today');
   const now = useNow();
   const { caretakerProfile: p, isAvailable, bookings, ledger, reviews, leaveDates, dispatch } = usePartnerStore();
   const week = earningsSummary(ledger.caretaker, now);
@@ -186,10 +191,13 @@ export function CaretakerHomeScreen() {
         ) : (
           <EmptyBookings
             icon={<HeartPulse size={30} color={P.purple} strokeWidth={2.2} />}
-            title="No bookings yet"
-            text={isAvailable ? 'Requests that match your availability will appear here.' : 'Switch on availability to receive requests.'}
+            image={empty.image}
+            title={empty.title}
+            text={isAvailable ? empty.text : 'Switch on availability to receive requests.'}
           />
         )}
+
+        <BannerCarousel login="caretaker" />
 
         <StatStrip
           items={[

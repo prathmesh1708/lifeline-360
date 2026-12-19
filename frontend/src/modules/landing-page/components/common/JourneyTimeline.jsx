@@ -55,7 +55,7 @@ export default function JourneyTimeline({
         const isLast = index === steps.length - 1
 
         return (
-          <li key={step.title} className="relative">
+          <li key={step.id ?? step.title} className="relative">
             {/* Connector to the next node: grey rail with a tone fill that
                 grows as the journey passes it. */}
             {isLast ? null : (

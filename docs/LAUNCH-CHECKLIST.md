@@ -50,6 +50,7 @@ are still development values (console SMS, mock payments, default secrets,
 ## 6. Before switching on
 
 - `npm test` and `npm run test:api` pass (CI runs them on every push: `.github/workflows/ci.yml`).
-- Set real membership plan prices (Admin → Membership → Plans), commission rates (Admin → Pricing), and contact details (Admin → Settings).
-- Replace the draft legal pages (Admin → Website CMS → Legal) with the lawyer-approved versions.
+- Set real membership plan prices (Admin → Membership → Plans), commission rates (Admin → Pricing), and contact details (Admin → Web settings → Contact & address).
+- Replace the draft legal pages (Admin → Web settings and Admin → App settings) with the lawyer-approved versions.
+- Run `npm run seed` in `backend/` once, so the built-in app banners, help questions and app terms become editable. Add the store links (Admin → Web settings → App & login links) when the apps are published.
 - Create staff logins with the right roles; give partner labs and blood banks their own logins.

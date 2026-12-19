@@ -30,10 +30,14 @@ import { R } from '../../theme/deliveryTheme';
 import { useDriverStore } from '../../store/DriverStore';
 import { useDeliveryStore } from '../../store/DeliveryStore';
 import { vehicleKindLabel } from '../../api/delivery';
+import { useAppConfig } from '../../api/appConfig';
+import { content } from '../../api/content';
+import { driverHelpline, telLink } from '../../api/help';
+import { APP_VERSION } from '../../utils/appVersion';
 
-import imgDriverImran from '../../assets/images/driver-imran.jpg';
 
 export default function ProfileScreen() {
+  useAppConfig();
   const { isRider } = useDriverStore();
   return isRider ? <RiderProfileScreen /> : <AmbulanceProfileScreen />;
 }
@@ -94,7 +98,6 @@ function RiderProfileScreen() {
             name={profile.name || kyc?.partner.displayName || 'Medical Rider'}
             phone={profile.phone}
             partnerStatus={kyc?.partner.status}
-            photoSource={imgDriverImran}
             vehicleSummary={vehicleLabel}
             completedCount={history.length}
           />
@@ -179,7 +182,7 @@ function RiderProfileScreen() {
             <ProfileMenuItem
               icon={<Info size={18} color={R.textSecondary} />}
               title="About Lifeline"
-              subtitle="Lifeline 360 Medical Delivery · v1.0.0"
+              subtitle={`${content('driver.brand.name')} · v${APP_VERSION}`}
               last
               onPress={() => setSheet('about')}
             />
@@ -323,16 +326,24 @@ function RiderProfileScreen() {
                     gap: 6,
                   }}>
                   <T w="bold" size={14} color={R.tealDeep}>
-                    24×7 Medical Rider Support
+                    {content('driver.rider.support.title')}
                   </T>
                   <T size={12.5} color={R.tealDark} lh={18}>
-                    Need help with a pharmacy pickup, masked customer OTP, or damaged medicine package? Contact the Lifeline 360 dispatch team.
+                    {content('driver.rider.support.text')}
                   </T>
                 </View>
                 <Button
-                  title="Call Helpline (1800-360-911)"
+                  title={`Call Helpline (${driverHelpline()})`}
                   icon={<Phone size={16} color="#FFFFFF" />}
-                  onPress={() => Linking.openURL('tel:1800360911').catch(() => {})}
+                  onPress={() => Linking.openURL(telLink(driverHelpline())).catch(() => {})}
+                />
+                <Button
+                  title="Questions, contact & policies"
+                  variant="soft"
+                  onPress={() => {
+                    setSheet(null);
+                    nav.navigate('Help');
+                  }}
                 />
               </>
             ) : null}
@@ -350,15 +361,15 @@ function RiderProfileScreen() {
                   }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <ShieldCheck size={18} color={R.teal} />
-                    <T w="bold" size={14} color={R.text}>
-                      Lifeline 360 · Medical Courier Network
+                    <T w="bold" size={14} color={R.text} style={{ flex: 1 }}>
+                      {content('driver.rider.about.title')}
                     </T>
                   </View>
                   <T size={12.5} color={R.textBody} lh={19}>
-                    Built for verified pharmacy delivery partners delivering prescriptions and essential medical supplies safely with OTP-verified doorstep handoff.
+                    {content('driver.rider.about.text')}
                   </T>
                   <T size={11.5} color={R.textSecondary}>
-                    Version 1.0.0 (Build 1)
+                    Version {APP_VERSION}
                   </T>
                 </View>
                 <Button title="Done" variant="soft" onPress={() => setSheet(null)} />
@@ -426,7 +437,7 @@ function AmbulanceProfileScreen() {
           borderBottomColor: colors.line,
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <Avatar name={profile.name} size={60} source={imgDriverImran} />
+          <Avatar name={profile.name} size={60} />
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <T w="extrabold" size={18}>
@@ -512,9 +523,9 @@ function AmbulanceProfileScreen() {
           />
           <ListRow
             icon={<HelpCircle size={18} color={colors.muted} />}
-            title="Driver Support & Guidelines"
-            subtitle="Emergency protocols and code of conduct"
-            onPress={() => Alert.alert('Fleet Support', 'Call dispatch support at 1800-360-911 for 24x7 control room help.')}
+            title="Help & support"
+            subtitle="Contact us, common questions and policies"
+            onPress={() => nav.navigate('Help')}
             last
           />
         </View>
@@ -528,7 +539,7 @@ function AmbulanceProfileScreen() {
 
         <View style={{ alignItems: 'center', marginTop: 24 }}>
           <T size={11} color={colors.muted}>
-            Lifeline 360 Driver Partner · v1.0.0 (Build 1)
+            {content('driver.brand.name')} · v{APP_VERSION}
           </T>
         </View>
       </ScrollView>

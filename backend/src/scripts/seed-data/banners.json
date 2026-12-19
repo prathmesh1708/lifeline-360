@@ -1,0 +1,30 @@
+[
+  {
+    "title": "One membership,",
+    "accent": "whole family",
+    "subtitle": "Consultation and lab benefits together.",
+    "ctaLabel": "View plans",
+    "style": "photo",
+    "imageUrl": "builtin:user/banner-family.jpg",
+    "background": "#FFEFC2",
+    "apps": ["user"],
+    "placement": "home",
+    "linkType": "service",
+    "linkValue": "membership",
+    "sortOrder": 10
+  },
+  {
+    "title": "Lab tests",
+    "accent": "at home",
+    "subtitle": "Sample pickup from home, digital reports in the app.",
+    "ctaLabel": "Book a test",
+    "style": "photo",
+    "imageUrl": "builtin:user/banner-lab.jpg",
+    "background": "#D9E6FB",
+    "apps": ["user"],
+    "placement": "home",
+    "linkType": "service",
+    "linkValue": "lab",
+    "sortOrder": 20
+  }
+]

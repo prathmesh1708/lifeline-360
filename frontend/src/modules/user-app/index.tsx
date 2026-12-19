@@ -6,6 +6,7 @@ import AppFrame from '@/modules/app-kit/AppFrame';
 import { SafeAreaProvider } from '@/modules/app-kit/safe-area';
 import { setStorageScope } from '@/modules/app-kit/native/async-storage';
 import { AppStoreProvider } from './store/AppStore';
+import AppGate from './components/AppGate';
 import RootNavigator from './navigation/RootNavigator';
 
 export default function UserApp() {
@@ -16,7 +17,9 @@ export default function UserApp() {
     <AppFrame title="Lifeline 360 — Healthcare at home" themeColor="#128078">
       <SafeAreaProvider>
         <AppStoreProvider>
-          <RootNavigator />
+          <AppGate>
+            <RootNavigator />
+          </AppGate>
         </AppStoreProvider>
       </SafeAreaProvider>
     </AppFrame>

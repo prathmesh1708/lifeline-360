@@ -265,7 +265,7 @@ function DefaultPin() {
 
 /* ---------------------------------------------------------------- shapes */
 
-export function Polyline({ coordinates, strokeColor, strokeWidth = 4 }: { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number; [key: string]: any }) {
+export function Polyline({ coordinates, strokeColor, strokeWidth = 4, lineDashPattern }: { coordinates: LatLng[]; strokeColor?: string; strokeWidth?: number; lineDashPattern?: number[]; [key: string]: any }) {
   const ctx = useContext(MapCtx)
   const line = useRef<any>(null)
   useEffect(() => {
@@ -275,8 +275,18 @@ export function Polyline({ coordinates, strokeColor, strokeWidth = 4 }: { coordi
   }, [ctx])
   useEffect(() => {
     const c = color(strokeColor, '#128078')
-    line.current?.setOptions({ path: coordinates.map(toLL), strokeColor: c.color, strokeOpacity: c.opacity, strokeWeight: strokeWidth })
-  }, [ctx, coordinates, strokeColor, strokeWidth])
+    const [dash, gap] = lineDashPattern ?? []
+    line.current?.setOptions({
+      path: coordinates.map(toLL),
+      strokeColor: c.color,
+      strokeOpacity: dash ? 0 : c.opacity,
+      strokeWeight: strokeWidth,
+      // Google has no dashed stroke: hide the line and repeat a short segment along it.
+      icons: dash
+        ? [{ icon: { path: `M 0,0 0,${dash}`, strokeColor: c.color, strokeOpacity: c.opacity, strokeWeight: strokeWidth, scale: 1 }, offset: '0', repeat: `${dash + (gap ?? dash)}px` }]
+        : [],
+    })
+  }, [ctx, coordinates, strokeColor, strokeWidth, lineDashPattern?.[0], lineDashPattern?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 

@@ -1,5 +1,6 @@
+import { useContent } from '@/context/SiteDataContext'
 import { motionComponent } from './motionComponent'
-import { REVEAL_VARIANTS } from './variants'
+import { revealVariant } from './variants'
 
 /**
  * A single child of <StaggerGroup>. Inherits the parent's animation state, so
@@ -13,11 +14,12 @@ export default function StaggerItem({
   ...rest
 }) {
   const Component = motionComponent(as)
+  const entrance = useContent()('web.anim.entrance')
 
   return (
     <Component
       className={className}
-      variants={REVEAL_VARIANTS[variant] ?? REVEAL_VARIANTS.up}
+      variants={revealVariant(entrance, variant)}
       {...rest}
     >
       {children}

@@ -5,8 +5,9 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react'
-import { LogoMark } from '@/components/brand/Logo'
+import { LogoMark, Wordmark } from '@/components/brand/Logo'
 import Icon from '@/components/ui/Icon'
+import { useSiteConfig } from '@/context/SiteDataContext'
 import { cn } from '@/lib/cn'
 import { sampleMember } from '../../data/membership'
 
@@ -18,6 +19,7 @@ const SPRING = { stiffness: 180, damping: 18, mass: 0.6 }
  * card catching the light. Member details are sample data.
  */
 export default function MembershipCard({ className }) {
+  const { name: brand } = useSiteConfig()
   const prefersReducedMotion = useReducedMotion()
   const px = useMotionValue(0.5)
   const py = useMotionValue(0.5)
@@ -44,7 +46,7 @@ export default function MembershipCard({ className }) {
         onPointerLeave={onPointerLeave}
         style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
         role="img"
-        aria-label={`Sample Lifeline 360 digital membership card for ${sampleMember.name}, ${sampleMember.plan}, valid till ${sampleMember.validTill}`}
+        aria-label={`Sample ${brand} digital membership card for ${sampleMember.name}, ${sampleMember.plan}, valid till ${sampleMember.validTill}`}
         className="relative aspect-[1.586/1] w-full overflow-hidden rounded-[1.75rem] bg-linear-to-br from-brand-800 via-brand-600 to-aqua-500 p-6 text-white shadow-float sm:p-7"
       >
         <div
@@ -65,9 +67,11 @@ export default function MembershipCard({ className }) {
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-2">
               <LogoMark tone="dark" className="h-8 w-8" />
-              <span className="font-display text-base font-extrabold tracking-[-0.03em]">
-                Lifeline<span className="text-aqua-200">360</span>
-              </span>
+              <Wordmark
+                tone="dark"
+                accent="text-aqua-200"
+                className="text-base tracking-[-0.03em]"
+              />
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[0.6875rem] font-bold tracking-[0.16em] uppercase ring-1 ring-white/25 ring-inset">
               <Icon name="crown" size={13} />

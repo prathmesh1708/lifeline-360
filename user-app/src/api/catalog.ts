@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import * as C from '../data/catalog';
 import { api } from './client';
 import { API_URL } from './config';
+import { setContent } from './content';
 
 /**
  * Loads the catalogue (doctors, medicines, lab tests, nursing, ambulance types,
@@ -22,16 +23,45 @@ const ORIGIN = API_URL.replace(/\/api\/v1$/, '');
 
 type Snapshot = Record<string, any[]> & { version: string };
 
-/** Start-up settings from /public/bootstrap (service on/off etc.). */
+/** A banner the admin set up in Admin → App settings → Posters & banners. */
+export type AppBanner = {
+  id: string;
+  title: string;
+  accent?: string;
+  subtitle?: string;
+  imageUrl?: string;
+  /** photo = photo with text, poster = the picture alone */
+  style?: 'photo' | 'poster';
+  ctaLabel?: string;
+  background?: string;
+  placement?: string;
+  linkType?: 'none' | 'service' | 'screen' | 'url';
+  linkValue?: string;
+};
+
+/** Start-up settings from /public/bootstrap (service on/off, banners etc.). */
 export const appConfig: {
   services: Record<string, boolean>;
   settings: Record<string, unknown>;
-} = { services: {}, settings: {} };
+  banners: AppBanner[];
+  /** Show the banners built into the app: the server hasn't answered yet, or has never had any. */
+  builtInBanners: boolean;
+  /** Texts and pictures an admin changed; read them with content() from ./content. */
+  content: Record<string, any>;
+} = { services: {}, settings: {}, banners: [], builtInBanners: true, content: {} };
+
+const applyConfig = (config: Partial<typeof appConfig>) => {
+  Object.assign(appConfig, config);
+  setContent(appConfig.content);
+};
+
+/** India's emergency number, from Admin → Web settings → Contact & address. */
+export const emergencyNumber = () => String(appConfig.settings['emergency.number'] || '112');
 
 /** True unless the admin switched this service off (Admin → Settings → Services on / off). */
 export const serviceOn = (key: string) => appConfig.services[key] !== false;
 
-const fullUrl = (u?: string) =>
+export const fullUrl = (u?: string) =>
   !u ? '' : u.startsWith('/') ? `${ORIGIN}${u}` : u;
 const replace = <T>(target: T[], next: T[]) => {
   if (next.length) target.splice(0, target.length, ...next);
@@ -116,6 +146,7 @@ function apply(s: Snapshot) {
       category: x.category,
       maker: x.maker,
       about: x.about,
+      image: x.imageUrl ? fullUrl(x.imageUrl) : '',
     })),
   );
   replace(
@@ -183,10 +214,8 @@ function apply(s: Snapshot) {
       area: x.area || x.city,
       distance: BUILT_IN.bloodBanks.get(x.id)?.distance ?? x.city,
       open: x.hours,
-      stock: {
-        ...Object.fromEntries(C.bloodGroups.map(g => [g, 0])),
-        ...x.stock,
-      } as Record<string, number>,
+      // Which groups the bank holds, never how many units: the server does not send counts.
+      groups: (x.groups || []) as string[],
     })),
   );
   replace(
@@ -234,7 +263,7 @@ async function load() {
     if (raw) {
       const cached = JSON.parse(raw);
       if (applySafely(cached.catalog)) cachedVersion = cached.catalog.version;
-      Object.assign(appConfig, cached.config ?? {});
+      applyConfig(cached.config ?? {});
     }
   } catch {}
 
@@ -246,18 +275,24 @@ async function load() {
         data: {
           services: Record<string, boolean>;
           settings: Record<string, unknown>;
+          banners?: AppBanner[];
+          builtInBanners?: boolean;
+          content?: Record<string, any>;
         };
       }>('GET', '/public/bootstrap?app=user', undefined, false),
     ]);
     const config = {
       services: boot.data.services,
       settings: boot.data.settings,
+      banners: boot.data.banners ?? [],
+      builtInBanners: boot.data.builtInBanners ?? !boot.data.banners?.length,
+      content: boot.data.content ?? {},
     };
-    const configChanged = JSON.stringify(config) !== JSON.stringify({ services: appConfig.services, settings: appConfig.settings });
-    Object.assign(appConfig, config);
+    const configChanged = JSON.stringify(config) !== JSON.stringify(appConfig);
+    applyConfig(config);
     if (catalog.data.version !== cachedVersion) applySafely(catalog.data);
     else if (configChanged) {
-      // Charges or service switches changed: redraw screens that read appConfig.
+      // Charges, banners or service switches changed: redraw screens that read appConfig.
       catalogVersion++;
       listeners.forEach(fn => fn());
     }

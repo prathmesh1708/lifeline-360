@@ -7,7 +7,11 @@ import {
 import T from '../components/T';
 import { meApi, TICKET_STATUS, type Ticket } from '../api/me';
 import { ayushmanApi, CARD_LABEL, type CardStatus } from '../api/hospital';
-import { appConfig, serviceOn } from '../api/catalog';
+import { appConfig, serviceOn, useCatalogVersion } from '../api/catalog';
+import { content } from '../api/content';
+import { telLink, useFaqs, useLegalPage, whatsAppLink } from '../api/help';
+import LegalText from '../components/LegalText';
+import { APP_VERSION } from '../utils/appVersion';
 import { AppBar, Avatar, BottomBar, Button, Chip, Field, IconButton, ListRow, RadioDot, Section, Toggle } from '../components/ui';
 import { DuoIcon, Fade } from '../components/brand';
 import { colors, radius, service, shadow } from '../theme';
@@ -110,7 +114,7 @@ export function ProfileScreen({ navigation }: any) {
         <Section card>
           <ListRow icon={<LogOut size={18} color={colors.redText} />} iconBg={colors.redSoft} title="Log out" danger last onPress={confirmLogout} />
         </Section>
-        <T size={12} color={colors.faint} center>Lifeline 360 · version 1.0.0 (demo)</T>
+        <T size={12} color={colors.faint} center>{content('user.brand.name')} · version {APP_VERSION}</T>
       </ScrollView>
     </View>
   );
@@ -403,19 +407,26 @@ const FAQS = [
 ];
 
 export function HelpScreen({ navigation }: any) {
+  useCatalogVersion();
   const [open, setOpen] = useState<number | null>(0);
+  const faqs = useFaqs('user', FAQS);
+  const phone = content('user.support.phone') || String(appConfig.settings['contact.phone'] || '');
+  const whatsApp = content('user.support.whatsapp') || String(appConfig.settings['contact.whatsapp'] || '');
+  const email = content('user.support.email') || String(appConfig.settings['contact.email'] || '');
+  const openLink = (url: string) => Linking.openURL(url).catch(() => Alert.alert('Couldn’t open', 'There is no app on this phone for that.'));
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <AppBar title="Help & support" />
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 24 }}>
         <View style={{ flexDirection: 'row', gap: 10, padding: 16, backgroundColor: colors.white }}>
-          <ContactTile icon={<Phone size={20} color={colors.teal} />} label="Call us" onPress={() => Linking.openURL(`tel:${String(appConfig.settings['contact.phone'] || '').replace(/[^+\d]/g, '')}`).catch(() => {})} />
-          <ContactTile icon={<MessageSquare size={20} color={colors.teal} />} label="Chat" onPress={() => Alert.alert('Chat', 'Live chat connects with the support desk after launch.')} />
-          <ContactTile icon={<Mail size={20} color={colors.teal} />} label="Email" onPress={() => Alert.alert('Email', 'support@lifeline360.in (placeholder)')} />
+          {phone ? <ContactTile icon={<Phone size={20} color={colors.teal} />} label="Call us" onPress={() => openLink(telLink(phone))} /> : null}
+          <ContactTile icon={<MessageSquare size={20} color={colors.teal} />} label="Chat" onPress={() => (whatsApp ? openLink(whatsAppLink(whatsApp)) : navigation.navigate('Complaint'))} />
+          {email ? <ContactTile icon={<Mail size={20} color={colors.teal} />} label="Email" onPress={() => openLink(`mailto:${email}`)} /> : null}
         </View>
+        {content('user.support.hours') ? <T size={12} color={colors.muted} center>{content('user.support.hours')}</T> : null}
         <Section title="Frequently asked">
-          {FAQS.map((f, i) => (
-            <Pressable key={f.q} onPress={() => setOpen(open === i ? null : i)} style={{ paddingVertical: 14, borderBottomWidth: i === FAQS.length - 1 ? 0 : 1, borderBottomColor: '#EEF0EF', gap: 8 }}>
+          {faqs.map((f, i) => (
+            <Pressable key={f.q} onPress={() => setOpen(open === i ? null : i)} style={{ paddingVertical: 14, borderBottomWidth: i === faqs.length - 1 ? 0 : 1, borderBottomColor: '#EEF0EF', gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <T w="semibold" size={14} style={{ flex: 1 }}>{f.q}</T>
                 {open === i ? <ChevronUp size={18} color={colors.muted} /> : <ChevronDown size={18} color={colors.muted} />}
@@ -504,24 +515,33 @@ export function ComplaintScreen({ navigation }: any) {
 
 /* --------------------------------------------------------------------- Legal */
 
-const LEGAL: Record<string, { title: string; body: string }> = {
-  terms: { title: 'Terms & conditions', body: 'Draft terms for the demo build. Lifeline 360 connects you with independent healthcare providers such as doctors, pharmacies, laboratories, caretakers, ambulance operators and blood banks. Providers are responsible for the services they deliver. Bookings, cancellations and refunds follow the policy shown at checkout. The final terms will be published after legal review.' },
-  privacy: { title: 'Privacy policy', body: 'Draft policy for the demo build. We collect the details you give us (name, contact, addresses, health records you upload) to provide services. Health information is shared only with the provider you book. Calls use masked numbers. You can request deletion of your data from Help & support. The final policy will be published after legal review.' },
-  about: { title: 'About Lifeline 360', body: 'Lifeline 360 brings doctor consultation, medicines, nursing and caretakers, ambulance, lab tests and blood bank services together in one app, with membership, calling support and live tracking. Since 2026.' },
+/** Written in Admin → App settings → Terms & privacy; the website shows the same pages. */
+const LEGAL: Record<string, { title: string; slug?: string }> = {
+  terms: { title: 'Terms & conditions', slug: 'terms' },
+  privacy: { title: 'Privacy policy', slug: 'privacy-policy' },
+  about: { title: 'About Lifeline 360' },
 };
 
 export function LegalScreen({ route }: any) {
   const l = LEGAL[route.params.kind] ?? LEGAL.about;
+  const page = useLegalPage(l.slug);
   return (
     <View style={{ flex: 1, backgroundColor: colors.white }}>
-      <AppBar title={l.title} />
+      <AppBar title={page?.title || l.title} />
       <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <T size={14} color={colors.ink2} lh={22}>{l.body}</T>
+        {!l.slug ? (
+          <T size={14} color={colors.ink2} lh={22}>{content('user.about.text')}</T>
+        ) : page ? (
+          <LegalText page={page} />
+        ) : page === null ? (
+          <T size={14} color={colors.ink2} lh={22}>We couldn’t load this page. Check your internet connection and open it again.</T>
+        ) : (
+          <ActivityIndicator color={colors.teal} style={{ marginTop: 24 }} />
+        )}
       </ScrollView>
     </View>
   );
 }
-
 
 /* ------------------------------------------------------------ Support requests */
 

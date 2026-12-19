@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { partnerTypes } from './data/partners'
 
 /**
  * Client-side validation for the website's enquiry forms. These give instant
@@ -55,10 +54,8 @@ export const CONTACT_TOPICS = [
   { value: 'feedback', label: 'Feedback' },
 ]
 
-export const PARTNER_OPTIONS = partnerTypes.map((partner) => ({
-  value: partner.id,
-  label: partner.title,
-}))
+/** Who can register; their names on screen come from the admin panel. */
+const PARTNER_TYPES = ['pharmacy', 'caretaker', 'ambulance', 'laboratory', 'blood-bank']
 
 export const contactSchema = z.object({
   name,
@@ -82,7 +79,7 @@ export const partnerSchema = z.object({
   partnerType: z
     .string()
     .refine(
-      (value) => PARTNER_OPTIONS.some((option) => option.value === value),
+      (value) => PARTNER_TYPES.includes(value),
       'Please choose what kind of partner you are'
     ),
   name,

@@ -70,6 +70,8 @@ router.get('/audit-logs', can('audit.view'), auditLogs.list)
 // --- Phase 2: settings, content, enquiries ---
 router.get('/settings', can('settings.view'), settings.get)
 router.patch('/settings', can('settings.write'), settings.update)
+router.get('/content', can('content.view'), settings.getContent)
+router.patch('/content', can('content.write'), settings.updateContent)
 
 /** Standard CRUD routes for one content resource. */
 function resource(path, ctrl, schema, view, write) {
@@ -84,7 +86,10 @@ resource('/banners', banners, bannerSchema, 'content.view', 'content.write')
 resource('/faqs', faqs, faqSchema, 'content.view', 'content.write')
 resource('/legal-pages', legalPages, legalPageSchema, 'content.view', 'content.write')
 
+router.get('/banner-options', can('content.view'), media.bannerOptions)
+router.get('/media', can('content.view'), media.list)
 router.post('/media', can('content.write'), uploadImage, media.upload)
+router.delete('/media/:id', can('content.write'), media.remove)
 
 // --- Phase 3: catalogue (doctors, medicines, lab tests, hospitals, …) — see config/catalogRegistry.js ---
 /** Membership lists use membership.* permissions; every other list uses catalog.*. */

@@ -3,12 +3,12 @@ import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, View } from '
 import { Clock, FileText, MapPin, Minus, Phone, Plus } from 'lucide-react-native';
 import T from '../components/T';
 import { AppBar, BottomBar, Button, Chip, Field, InfoRow, RadioDot, Section, StatusBadge, Timeline } from '../components/ui';
+import BannerCarousel from '../components/BannerCarousel';
 import { colors, radius, service } from '../theme';
 import { bloodBanks, bloodComponents, bloodGroups, hospitals } from '../data/catalog';
 import { newId, useStore } from '../store/AppStore';
-import { BLOOD_BADGE, bloodApi, type BloodRequest } from '../api/phase9';
+import { BLOOD_BADGE, bloodApi, type BankAnswer, type BloodRequest } from '../api/phase9';
 import { ApiError } from '../api/client';
-import { useCatalogVersion } from '../api/catalog';
 
 const S = service.blood;
 
@@ -25,6 +25,7 @@ export function BloodRequestScreen({ navigation }: any) {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <AppBar title="Find blood" subtitle="Check availability at nearby blood banks" />
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
+        <BannerCarousel placement="blood" navigation={navigation} style={{ marginTop: 12 }} />
         <Section title="Blood group needed">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {bloodGroups.map((g) => {
@@ -78,45 +79,102 @@ export function BloodRequestScreen({ navigation }: any) {
 
 /* ------------------------------------------------------------ Bank list */
 
+/** What a bank can do for this request, in words. Unit counts are never shown. */
+function bankAnswer(b: BankAnswer, component: string) {
+  const no = { ok: false, bg: colors.redSoft, fg: colors.redText };
+  if (b.accepting === false) return { ...no, t: 'Not taking requests', bg: colors.surface2, fg: colors.muted };
+  if (b.components?.length && !b.components.includes(component)) return { ...no, t: `No ${component.toLowerCase()}` };
+  if (b.canSupply) return { ok: true, t: 'Available', bg: colors.greenSoft, fg: colors.greenText };
+  return { ...no, t: b.hasGroup ? 'Not enough units' : 'Not available' };
+}
+
 export function BloodBanksScreen({ navigation, route }: any) {
-  const catalogVersion = useCatalogVersion();
-  const { group, units } = route.params;
-  const list = useMemo(() => [...bloodBanks].sort((a, b) => (b.stock[group] >= units ? 1 : 0) - (a.stock[group] >= units ? 1 : 0)), [group, units, catalogVersion]);
+  const { group, component, units } = route.params;
+  const [banks, setBanks] = useState<BankAnswer[] | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  // Stock changes through the day, so the server is asked each time, never the saved catalogue.
+  useEffect(() => {
+    let live = true;
+    setBanks(null);
+    setError('');
+    bloodApi
+      .banks(group, units)
+      .then((r) => live && setBanks(r))
+      .catch((e) => live && setError((e as Error).message));
+    return () => {
+      live = false;
+    };
+  }, [group, units, attempt]);
+
+  const list = useMemo(
+    () => (banks ?? []).map((b) => ({ b, level: bankAnswer(b, component) })).sort((x, y) => Number(y.level.ok) - Number(x.level.ok)),
+    [banks, component],
+  );
+  const retry = () => setAttempt((n) => n + 1);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title={`${group.replace('-', '−')} blood banks`} subtitle={`${units} unit${units > 1 ? 's' : ''} · ${route.params.component}`} />
+      <AppBar title={`${group.replace('-', '−')} blood banks`} subtitle={`${units} unit${units > 1 ? 's' : ''} · ${component}`} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-        {list.map((b) => {
-          const n = b.stock[group] ?? 0;
-          const ok = n >= units;
-          // Customers see whether a bank can meet the request, never how many units it holds.
-          const level = n === 0 ? { t: 'Not available', bg: colors.redSoft, fg: colors.redText } : !ok ? { t: 'Not enough units', bg: colors.redSoft, fg: colors.redText } : { t: 'Available', bg: colors.greenSoft, fg: colors.greenText };
+        {error ? (
+          <View style={{ alignItems: 'center', gap: 12, paddingVertical: 28 }}>
+            <T w="bold" size={15} center>Couldn’t check availability</T>
+            <T size={13} color={colors.ink2} center>{error}</T>
+            <Button title="Try again" size="md" onPress={retry} />
+          </View>
+        ) : !banks ? (
+          <View style={{ alignItems: 'center', gap: 12, paddingVertical: 28 }}>
+            <ActivityIndicator color={S.fg} />
+            <T w="semibold" size={13} color={colors.ink2}>Checking availability…</T>
+          </View>
+        ) : !list.length ? (
+          <T size={13} color={colors.ink2} center style={{ paddingVertical: 28 }}>No blood banks are listed yet.</T>
+        ) : null}
+        {banks && list.length > 0 && !list.some((x) => x.level.ok) ? (
+          <View style={{ gap: 10, padding: 14, borderRadius: radius.lg, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line }}>
+            <T size={13} color={colors.ink2} lh={19}>No blood bank can supply this right now. Availability changes through the day. Call a bank, try fewer units, or check again.</T>
+            <Button title="Check again" size="sm" variant="outline" onPress={retry} />
+          </View>
+        ) : null}
+        {list.map(({ b, level }) => {
+          const saved = bloodBanks.find((x) => x.id === b.id);
+          const place = [...new Set([b.area, saved?.distance || b.city].filter(Boolean))].join(' · ');
           return (
-            <View key={b.id} style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 10, opacity: n === 0 ? 0.7 : 1 }}>
+            <View key={b.id} style={{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 10 }}>
               <View style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: S.bg, alignItems: 'center', justifyContent: 'center' }}>
                   <T w="extrabold" size={15} color={S.text}>{group.replace('-', '−')}</T>
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
                   <T w="bold" size={15}>{b.name}</T>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <MapPin size={13} color={colors.muted} />
-                    <T size={12} color={colors.muted}>{b.area} · {b.distance}</T>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Clock size={13} color={colors.muted} />
-                    <T size={12} color={colors.muted}>{b.open}</T>
-                  </View>
+                  {place ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <MapPin size={13} color={colors.muted} />
+                      <T size={12} color={colors.muted}>{place}</T>
+                    </View>
+                  ) : null}
+                  {b.hours ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Clock size={13} color={colors.muted} />
+                      <T size={12} color={colors.muted}>{b.hours}</T>
+                    </View>
+                  ) : null}
                 </View>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, backgroundColor: level.bg }}><T w="bold" size={12} color={level.fg}>{level.t}</T></View>
-                <Button title="Request" size="sm" disabled={!ok} onPress={() => navigation.navigate('BloodRaise', { ...route.params, bankId: b.id })} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <View style={{ flexShrink: 1, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, backgroundColor: level.bg }}><T w="bold" size={12} color={level.fg}>{level.t}</T></View>
+                {level.ok ? (
+                  <Button title="Request" size="sm" onPress={() => navigation.navigate('BloodRaise', { ...route.params, bankId: b.id, bankName: b.name })} />
+                ) : b.phone ? (
+                  <Button title="Call bank" size="sm" variant="outline" onPress={() => Linking.openURL(`tel:${b.phone}`)} />
+                ) : null}
               </View>
             </View>
           );
         })}
-        <T size={12} color={colors.muted} center style={{ marginTop: 4 }}>The blood bank confirms availability when you send a request.</T>
+        {list.some((x) => x.level.ok) ? <T size={12} color={colors.muted} center style={{ marginTop: 4 }}>The blood bank confirms and reserves the units after you send a request.</T> : null}
       </ScrollView>
     </View>
   );
@@ -125,8 +183,8 @@ export function BloodBanksScreen({ navigation, route }: any) {
 /* --------------------------------------------------------- Raise request */
 
 export function BloodRaiseScreen({ navigation, route }: any) {
-  const { group, component, units, urgency, bankId } = route.params;
-  const bank = bloodBanks.find((b) => b.id === bankId)!;
+  // The name comes from the live list: a newly added bank may not be in the saved catalogue yet.
+  const { group, component, units, urgency, bankId, bankName } = route.params;
   const { user, addBooking, notify } = useStore();
   const [patient, setPatient] = useState('');
   const [hospital, setHospital] = useState(hospitals[0].id);
@@ -152,20 +210,20 @@ export function BloodRaiseScreen({ navigation, route }: any) {
       id,
       service: 'blood',
       title: `${group.replace('-', '−')} · ${units} unit${units > 1 ? 's' : ''} ${component.toLowerCase()}`,
-      subtitle: bank.name,
+      subtitle: bankName,
       when: urgency === 'Critical' ? 'Needed within hours' : urgency === 'Urgent' ? 'Needed today' : 'Planned',
       status: 'Pending',
       amount: null,
       createdAt: Date.now(),
       meta: { serverId: id, group, component, units, urgency, bankId, patient: patient.trim(), hospital: `${h.name}, ${h.area}` },
     });
-    notify({ title: 'Blood request sent', text: `${bank.name} will respond shortly`, service: 'blood' });
+    notify({ title: 'Blood request sent', text: `${bankName} will respond shortly`, service: 'blood' });
     navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'BloodStatus', params: { id } }] });
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppBar title="Raise request" subtitle={bank.name} />
+      <AppBar title="Raise request" subtitle={bankName} />
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }} keyboardShouldPersistTaps="handled">
         <Section>
           <View style={{ flexDirection: 'row', gap: 10 }}>

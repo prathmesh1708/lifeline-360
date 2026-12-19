@@ -5,6 +5,7 @@ import React from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PartnerStoreProvider } from './src/store/PartnerStore';
+import AppGate from './src/components/AppGate';
 import RootNavigator from './src/navigation/RootNavigator';
 
 export default function App() {
@@ -12,7 +13,9 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
       <PartnerStoreProvider>
-        <RootNavigator />
+        <AppGate>
+          <RootNavigator />
+        </AppGate>
       </PartnerStoreProvider>
     </SafeAreaProvider>
   );

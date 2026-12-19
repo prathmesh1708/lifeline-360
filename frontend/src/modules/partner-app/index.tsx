@@ -15,6 +15,7 @@ import { applyLoginScope, loginForRole, type PartnerLoginRole } from '@/modules/
 import { PartnerStoreProvider } from './store/PartnerStore';
 import { setLoginRole } from './api/client';
 import { authApi } from './api/auth';
+import AppGate from './components/AppGate';
 import RootNavigator from './navigation/RootNavigator';
 
 /**
@@ -57,7 +58,9 @@ export default function PartnerApp({ role = 'vendor' }: { role?: PartnerLoginRol
       <SafeAreaProvider>
         <PartnerStoreProvider>
           <RoleGuard role={role} />
-          <RootNavigator basePath={basePath} />
+          <AppGate>
+            <RootNavigator basePath={basePath} />
+          </AppGate>
         </PartnerStoreProvider>
       </SafeAreaProvider>
     </AppFrame>

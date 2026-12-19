@@ -3,10 +3,17 @@ import Reveal from '@/components/motion/Reveal'
 import Seo from '@/components/seo/Seo'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import ContentButton from '@/components/ui/ContentButton'
+import ContentHeading from '@/components/ui/ContentHeading'
 import Icon from '@/components/ui/Icon'
 import Photo from '@/components/ui/Photo'
 import SectionHeading from '@/components/ui/SectionHeading'
-import { useFaqs, useServiceEnabled, useSiteConfig } from '@/context/SiteDataContext'
+import {
+  useContent,
+  useFaqs,
+  useServiceEnabled,
+  useServices,
+} from '@/context/SiteDataContext'
 import { cn } from '@/lib/cn'
 import CtaBand from '../components/common/CtaBand'
 import FaqAccordion from '../components/common/FaqAccordion'
@@ -20,7 +27,7 @@ import {
   LabReportCard,
   MedicineOrderCard,
 } from '../components/mockups/StatusCards'
-import { getServiceBySlug, servicePath, services, TONES } from '../data/services'
+import { hasServicePage, TONES } from '../data/services'
 import NotFoundPage from './NotFoundPage'
 
 /** The live-status card that floats over each service's hero photo. */
@@ -32,21 +39,23 @@ const HERO_CARDS = {
   'blood-bank': BloodAvailabilityCard,
 }
 
-/** One template for every service page, driven by data/services.js. */
+/** One template for every service page, filled from Admin → Web settings → Service pages. */
 export default function ServiceDetailPage() {
-  const siteConfig = useSiteConfig()
+  const c = useContent()
   const { slug } = useParams()
-  const service = getServiceBySlug(slug)
+  const services = useServices().filter(hasServicePage)
+  const service = services.find((item) => item.slug === slug)
   const { getFaqsForService } = useFaqs()
   const enabled = useServiceEnabled(slug)
 
   if (!service) return <NotFoundPage />
 
   const tone = TONES[service.tone]
-  const HeroCard = HERO_CARDS[service.slug]
+  const HeroCard = c('web.anim.heroCards') ? HERO_CARDS[service.slug] : null
   const others = services.filter((item) => item.slug !== service.slug)
   const faqs = getFaqsForService(service.slug)
   const isUrgent = service.tone === 'emergency'
+  const emergencyNote = service.slug === 'ambulance' ? c('web.home.emergency.note') : ''
 
   return (
     <>
@@ -59,23 +68,19 @@ export default function ServiceDetailPage() {
           { label: service.name },
         ]}
         eyebrow={service.title}
-        title={service.hero.title}
-        description={service.hero.description}
+        title={service.heroTitle || service.title}
+        description={service.heroText || service.summary}
         image={service.image}
         imageAlt={service.imageAlt}
         actions={
           <>
-            <Button
-              to="/#download"
+            <ContentButton
+              name="web.service.button"
               size="lg"
               variant={isUrgent ? 'emergency' : 'primary'}
               icon="arrowRight"
-            >
-              Get the app
-            </Button>
-            <Button to="/contact" size="lg" variant="outline">
-              Ask a question
-            </Button>
+            />
+            <ContentButton name="web.service.button2" size="lg" variant="outline" />
           </>
         }
         aside={
@@ -98,100 +103,103 @@ export default function ServiceDetailPage() {
             help.
           </p>
         ) : null}
-        {service.slug === 'ambulance' ? (
+        {emergencyNote ? (
           <p className="flex items-center gap-2 text-sm text-ink-500">
             <Icon name="info" size={16} className="text-emergency-600" />
-            In a life-threatening emergency, also call {siteConfig.emergencyNumber}.
+            {emergencyNote}
           </p>
         ) : null}
       </PageHero>
 
-      <section className="py-20 sm:py-28">
-        <Container width="wide" className="flex flex-col gap-12">
-          <SectionHeading
-            eyebrow="What you can do"
-            title={`${service.title}, the Lifeline 360 way`}
-            description={service.summary}
-          />
-          <FeatureGrid features={service.features} tone={service.tone} />
-        </Container>
-      </section>
-
-      <section className="bg-ink-50/70 py-20 sm:py-28">
-        <Container
-          width="wide"
-          className="grid items-start gap-12 lg:grid-cols-12 lg:gap-14"
-        >
-          <div className="flex flex-col gap-8 lg:col-span-5">
+      {service.features.length ? (
+        <section className="py-20 sm:py-28">
+          <Container width="wide" className="flex flex-col gap-12">
             <SectionHeading
-              eyebrow="How it works"
-              title="Step by step"
-              description="Here is what happens from the moment you tap until the job is done."
+              eyebrow={c('web.service.features.eyebrow')}
+              title={c('web.service.features.title').replaceAll(
+                '{service}',
+                service.title
+              )}
+              description={service.summary}
             />
-            {service.secondaryImage ? (
-              <Reveal>
-                <Photo
-                  src={service.secondaryImage}
-                  alt={service.secondaryImageAlt}
-                  className="aspect-[4/3] rounded-4xl"
-                />
-              </Reveal>
-            ) : null}
-          </div>
+            <FeatureGrid features={service.features} tone={service.tone} />
+          </Container>
+        </section>
+      ) : null}
 
-          <Reveal delay={0.1} className="lg:col-span-7">
-            <div className="rounded-4xl bg-white p-6 shadow-card ring-1 ring-ink-200/70 sm:p-9">
-              <JourneyTimeline steps={service.journey} tone={service.tone} />
+      {service.steps.length ? (
+        <section className="bg-ink-50/70 py-20 sm:py-28">
+          <Container
+            width="wide"
+            className="grid items-start gap-12 lg:grid-cols-12 lg:gap-14"
+          >
+            <div className="flex flex-col gap-8 lg:col-span-5">
+              <ContentHeading name="web.service.steps" />
+              {service.secondaryImage ? (
+                <Reveal>
+                  <Photo
+                    src={service.secondaryImage}
+                    alt={service.secondaryImageAlt}
+                    className="aspect-[4/3] rounded-4xl"
+                  />
+                </Reveal>
+              ) : null}
             </div>
-          </Reveal>
-        </Container>
-      </section>
 
-      <section className="py-20 sm:py-24">
-        <Container width="wide">
-          <Reveal className="relative flex flex-col gap-8 overflow-hidden rounded-5xl bg-ink-950 px-6 py-10 text-white sm:px-12 sm:py-12 lg:flex-row lg:items-center lg:justify-between">
-            <div aria-hidden="true" className="absolute inset-0 bg-dots-dark" />
-            <div
-              aria-hidden="true"
-              className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-brand-600/40 blur-3xl"
-            />
-            <div className="relative flex max-w-2xl gap-5">
-              <span
-                className={cn(
-                  'hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl sm:flex',
-                  tone.solid
-                )}
-              >
-                <Icon name={service.icon} size={26} />
-              </span>
-              <div>
-                <p className="text-[0.8125rem] font-semibold tracking-[0.14em] text-aqua-300 uppercase">
-                  For {service.partner.label.toLowerCase()}
-                </p>
-                <p className="mt-2 font-display text-2xl font-bold">
-                  Grow with Lifeline 360
-                </p>
-                <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/70">
-                  {service.partner.text}
-                </p>
+            <Reveal delay={0.1} className="lg:col-span-7">
+              <div className="rounded-4xl bg-white p-6 shadow-card ring-1 ring-ink-200/70 sm:p-9">
+                <JourneyTimeline steps={service.steps} tone={service.tone} />
               </div>
-            </div>
-            <Button
-              to="/partners#register"
-              variant="light"
-              icon="arrowRight"
-              className="relative self-start lg:self-center"
-            >
-              Become a partner
-            </Button>
-          </Reveal>
-        </Container>
-      </section>
+            </Reveal>
+          </Container>
+        </section>
+      ) : null}
 
-      <section className="pb-20 sm:pb-24">
+      {service.partnerText ? (
+        <section className="py-20 sm:py-24">
+          <Container width="wide">
+            <Reveal className="relative flex flex-col gap-8 overflow-hidden rounded-5xl bg-ink-950 px-6 py-10 text-white sm:px-12 sm:py-12 lg:flex-row lg:items-center lg:justify-between">
+              <div aria-hidden="true" className="absolute inset-0 bg-dots-dark" />
+              <div
+                aria-hidden="true"
+                className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-brand-600/40 blur-3xl"
+              />
+              <div className="relative flex max-w-2xl gap-5">
+                <span
+                  className={cn(
+                    'hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl sm:flex',
+                    tone.solid
+                  )}
+                >
+                  <Icon name={service.icon} size={26} />
+                </span>
+                <div>
+                  <p className="text-[0.8125rem] font-semibold tracking-[0.14em] text-aqua-300 uppercase">
+                    For {service.partnerLabel.toLowerCase()}
+                  </p>
+                  <p className="mt-2 font-display text-2xl font-bold">
+                    {c('web.service.partner.title')}
+                  </p>
+                  <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/70">
+                    {service.partnerText}
+                  </p>
+                </div>
+              </div>
+              <ContentButton
+                name="web.service.partner.button"
+                variant="light"
+                icon="arrowRight"
+                className="relative self-start lg:self-center"
+              />
+            </Reveal>
+          </Container>
+        </section>
+      ) : null}
+
+      <section className={cn('pb-20 sm:pb-24', !service.partnerText && 'pt-20 sm:pt-24')}>
         <Container width="wide" className="grid gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="flex flex-col gap-6 lg:col-span-4">
-            <SectionHeading eyebrow="FAQs" title="Good to know" />
+            <ContentHeading name="web.service.faq" />
             <Reveal>
               <Button to="/faqs" variant="outline" icon="arrowRight">
                 All FAQs
@@ -207,13 +215,13 @@ export default function ServiceDetailPage() {
       <section className="border-t border-ink-100 bg-ink-50/50 py-16">
         <Container width="wide" className="flex flex-col gap-8">
           <p className="font-display text-xl font-bold text-ink-900">
-            Explore other services
+            {c('web.service.others')}
           </p>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {others.map((item) => (
               <li key={item.slug}>
                 <Link
-                  to={servicePath(item)}
+                  to={item.to}
                   className="group flex items-center gap-3.5 rounded-2xl bg-white p-4 ring-1 ring-ink-200/70 transition-[box-shadow,translate] duration-300 ring-inset hover:-translate-y-0.5 hover:shadow-card"
                 >
                   <span

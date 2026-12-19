@@ -1,9 +1,12 @@
 import Seo from '@/components/seo/Seo'
 import Button from '@/components/ui/Button'
 import Container from '@/components/ui/Container'
+import { useContent } from '@/context/SiteDataContext'
 import PulseLine from '../components/common/PulseLine'
 
 export default function NotFoundPage() {
+  const c = useContent()
+
   return (
     <>
       <Seo title="Page not found" noIndex />
@@ -16,10 +19,10 @@ export default function NotFoundPage() {
             404
           </p>
           <h1 className="text-display-sm sm:text-display-md">
-            We couldn’t find that page
+            {c('web.notFound.title')}
           </h1>
           <p className="max-w-md text-lg leading-relaxed text-ink-500">
-            The link may be broken, or the page may have moved. One of these should help.
+            {c('web.notFound.text')}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button to="/" icon="arrowRight">

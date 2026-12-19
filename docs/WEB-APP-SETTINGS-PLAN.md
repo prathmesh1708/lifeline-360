@@ -1,6 +1,8 @@
 # Web settings & App settings: implementation plan
 
-> **Status: proposed on 19 Dec 2026. Nothing here is built yet.**
+> **Status: built on 19 Dec 2026.** How to use it: [WEB-APP-SETTINGS-GUIDE.md](WEB-APP-SETTINGS-GUIDE.md).
+> Not done: Lottie animation files. Testing them needs a phone app build, so only GIF and animated
+> WebP are supported for now.
 > Goal: every photo, poster, icon, animation, text, address and link on the website and in the
 > apps is changed from the admin panel, without a developer.
 

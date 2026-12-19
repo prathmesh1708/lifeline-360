@@ -64,6 +64,8 @@ export const medicineApi = {
   }) => api<{ data: MedicineOrder }>('POST', '/app/medicine/orders', body).then((r) => r.data),
   list: () => api<{ data: MedicineOrder[] }>('GET', '/app/medicine/orders').then((r) => r.data),
   get: (id: string) => api<{ data: MedicineOrder }>('GET', `/app/medicine/orders/${id}`).then((r) => r.data),
+  /** Where the rider is and the way to you; null while no rider has the order. */
+  tracking: (id: string) => api<{ data: RiderTrack | null }>('GET', `/app/medicine/orders/${id}/tracking`).then((r) => r.data),
   respondToQuote: (id: string, accept: boolean) => api<{ data: MedicineOrder }>('POST', `/app/medicine/orders/${id}/quote`, { accept }).then((r) => r.data),
   cancel: (id: string, reason = '') => api<{ data: MedicineOrder }>('POST', `/app/medicine/orders/${id}/cancel`, { reason }).then((r) => r.data),
   availability: (address: { city?: string; pincode?: string; location?: LatLng }, items?: string[]) =>
@@ -132,20 +134,71 @@ export const MEDICINE_STEP: Record<MedicineStatus, { title: string; badge: strin
 
 export type RiderPosition = { lat: number; lng: number; heading?: number };
 
+/** The rider on the map: last position, the way to you and the time left. */
+export type RiderTrack = {
+  rider: RiderPosition;
+  stage: 'assigned' | 'picked_up';
+  /** Encoded road route; null when there is none and the map draws a direct line. */
+  polyline: string | null;
+  /** The pharmacy, while the rider still has to collect the medicines. */
+  via: LatLng | null;
+  /** Null until the medicines are picked up. */
+  etaMinutes: number | null;
+  distanceKm: number | null;
+};
+
 /**
- * Follows a Lifeline rider live (socket room `delivery:<id>`): their position
- * arrives as they move. Re-joins after a reconnect. Returns a stop function.
+ * Follows a Lifeline rider live (socket room `delivery:<id>`). Starts with
+ * their last known position, then each move and new route as it happens; while
+ * the socket is down it asks every 5 s instead. Returns a stop function.
  */
-export function followDelivery(deliveryId: string, onRider: (p: RiderPosition) => void) {
+export function followDelivery(orderId: string, deliveryId: string, onTrack: (t: RiderTrack | null) => void) {
   const s = getUserSocket();
-  const watch = () => s.emit('delivery:watch', deliveryId);
+  let track: RiderTrack | null = null;
+  let live = true;
+  let moves = 0;
+  const set = (next: RiderTrack | null) => {
+    track = next;
+    if (live) onTrack(next);
+  };
+  const load = () => {
+    const before = moves;
+    medicineApi
+      .tracking(orderId)
+      .then((t) => {
+        // A move that arrived while this was loading is newer than its position.
+        if (t && track && moves !== before) set({ ...t, rider: track.rider });
+        else set(t);
+      })
+      .catch(() => {});
+  };
+  const onMove = ({ etaMinutes, distanceKm, ...rider }: RiderPosition & Pick<RiderTrack, 'etaMinutes' | 'distanceKm'>) => {
+    moves++;
+    if (track) set({ ...track, rider, etaMinutes, distanceKm });
+    else load();
+  };
+  const onRoute = (r: Omit<RiderTrack, 'rider'>) => {
+    if (track) set({ ...track, ...r });
+  };
+  const watch = () => {
+    s.emit('delivery:watch', deliveryId);
+    load();
+  };
   s.on('connect', watch);
-  s.on('rider:location', onRider);
+  s.on('rider:location', onMove);
+  s.on('rider:route', onRoute);
   if (s.connected) watch();
+  else load();
+  const poll = setInterval(() => {
+    if (!s.connected) load();
+  }, 5000);
   return () => {
+    live = false;
+    clearInterval(poll);
     s.emit('delivery:unwatch', deliveryId);
     s.off('connect', watch);
-    s.off('rider:location', onRider);
+    s.off('rider:location', onMove);
+    s.off('rider:route', onRoute);
   };
 }
 

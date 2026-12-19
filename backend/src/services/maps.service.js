@@ -318,11 +318,26 @@ export function straightLineRoute(from, to) {
 /**
  * Driving route with live traffic: { polyline, distanceMeters, durationSec, source }.
  * Falls back to the straight-line estimate; null only when a point is missing.
+ * `via` is a stop on the way (the pharmacy, before a delivery is collected).
  */
-export async function computeRoute(from, to) {
+export async function computeRoute(from, to, { via } = {}) {
   if (!isPoint(from) || !isPoint(to)) return null
-  if (!mapsEnabled()) return straightLineRoute(from, to)
-  const key = `${round(from.lat, 4)},${round(from.lng, 4)}>${round(to.lat, 4)},${round(to.lng, 4)}`
+  const stop = isPoint(via) ? via : null
+  const estimate = () => {
+    if (!stop) return straightLineRoute(from, to)
+    const a = straightLineRoute(from, stop)
+    const b = straightLineRoute(stop, to)
+    return {
+      ...a,
+      distanceMeters: a.distanceMeters + b.distanceMeters,
+      durationSec: a.durationSec + b.durationSec,
+    }
+  }
+  if (!mapsEnabled()) return estimate()
+  const key = [from, stop, to]
+    .filter(Boolean)
+    .map((p) => `${round(p.lat, 4)},${round(p.lng, 4)}`)
+    .join('>')
   const hit = routeCache.get(key)
   if (hit) return hit
   const data = await call('https://routes.googleapis.com/directions/v2:computeRoutes', {
@@ -331,6 +346,7 @@ export async function computeRoute(from, to) {
     body: {
       origin: latLng(from),
       destination: latLng(to),
+      ...(stop ? { intermediates: [latLng(stop)] } : {}),
       travelMode: 'DRIVE',
       routingPreference: 'TRAFFIC_AWARE',
       regionCode: REGION,
@@ -338,7 +354,7 @@ export async function computeRoute(from, to) {
     },
   })
   const r = data?.routes?.[0]
-  if (!r) return straightLineRoute(from, to)
+  if (!r) return estimate()
   const out = {
     polyline: r.polyline?.encodedPolyline || null,
     distanceMeters: r.distanceMeters ?? 0,

@@ -1,0 +1,151 @@
+{
+  "user.brand.logo": "",
+  "user.brand.name": "Lifeline 360",
+  "user.brand.tag": "HEALTHCARE",
+  "user.splash.image": "builtin:user/logo-mark.png",
+  "user.splash.title": "LIFE LINE 360",
+  "user.splash.titleColor": "#701282",
+  "user.splash.subtitle": "SINCE 2026",
+  "user.splash.subtitleColor": "#C62E57",
+  "user.splash.tagline": "Healthcare, one tap away",
+  "user.splash.background": "#FFFFFF",
+  "user.welcome.slides": [
+    {
+      "id": "doctors",
+      "image": "builtin:user/hero-care.jpg",
+      "title": "Doctors you can trust",
+      "text": "Book clinic visits or video consultations with verified doctors near you."
+    },
+    {
+      "id": "home-care",
+      "image": "builtin:user/banner-nurse.jpg",
+      "title": "Care that comes home",
+      "text": "Nurses, caretakers, lab sample pickup and medicines delivered to your door."
+    },
+    {
+      "id": "emergency",
+      "image": "builtin:user/banner-family.jpg",
+      "title": "Help in an emergency",
+      "text": "Book an ambulance in seconds, track it live and find blood when it matters."
+    }
+  ],
+  "user.login.image": "",
+  "user.login.title": "Log in or sign up",
+  "user.login.text": "Enter your mobile number. We’ll send a 6-digit code — new here? Your account is created when you verify.",
+  "user.login.terms": "By continuing you agree to our Terms and Privacy Policy.",
+  "user.home.search": "Search doctors, medicines or tests",
+  "user.home.tiles": [
+    {
+      "id": "ayushman",
+      "on": true,
+      "image": "builtin:user/svc-hospital.jpg",
+      "title": "Hospitals",
+      "text": "Ayushman empanelled",
+      "background": ""
+    },
+    {
+      "id": "medicine",
+      "on": true,
+      "image": "builtin:user/svc-meds.jpg",
+      "title": "Order medicines",
+      "text": "Upload prescription",
+      "background": ""
+    },
+    {
+      "id": "lab",
+      "on": true,
+      "image": "builtin:user/svc-lab.jpg",
+      "title": "Lab tests",
+      "text": "Sample pickup at home",
+      "background": ""
+    },
+    {
+      "id": "nursing",
+      "on": true,
+      "image": "builtin:user/svc-nurse.jpg",
+      "title": "Nursing care",
+      "text": "Caretakers at home",
+      "background": ""
+    }
+  ],
+  "user.home.quick": [
+    {
+      "id": "ambulance",
+      "on": true,
+      "image": "",
+      "title": "Ambulance",
+      "badge": "24/7"
+    },
+    {
+      "id": "blood",
+      "on": true,
+      "image": "",
+      "title": "Blood bank",
+      "badge": ""
+    },
+    {
+      "id": "report",
+      "on": true,
+      "image": "",
+      "title": "Reports",
+      "badge": ""
+    },
+    {
+      "id": "membership",
+      "on": true,
+      "image": "",
+      "title": "Membership",
+      "badge": ""
+    }
+  ],
+  "user.sos.title": "Emergency ambulance",
+  "user.sos.text": "Hold to alert every free ambulance near you",
+  "user.home.checkups": "Popular health checkups",
+  "user.lab.image": "builtin:user/banner-lab.jpg",
+  "user.lab.title": "Tests at home, reports in the app",
+  "user.lab.text": "NABL-accredited partner labs",
+  "user.nursing.image": "builtin:user/banner-nurse.jpg",
+  "user.nursing.title": "Trusted care at home",
+  "user.nursing.text": "Verified nurses and caretakers, background-checked and trained.",
+  "user.nursing.points": [
+    "ID & police verified",
+    "Trained staff",
+    "Replacement on request"
+  ],
+  "user.membership.image": "builtin:user/banner-family.jpg",
+  "user.membership.title": "One membership for the whole family",
+  "user.membership.text": "Consultation benefits and lab discounts across Lifeline 360.",
+  "user.membership.note": "Final benefit list and prices are announced at launch.",
+  "user.empty": [
+    {
+      "id": "bookings",
+      "image": "",
+      "title": "No active bookings",
+      "text": "Book a doctor, order medicines or schedule a test, and it will appear here."
+    },
+    {
+      "id": "reports",
+      "image": "",
+      "title": "No reports yet",
+      "text": "Book a lab test and your digital report will appear here."
+    },
+    {
+      "id": "cart",
+      "image": "",
+      "title": "Your cart is empty",
+      "text": "Add medicines or upload a prescription and the pharmacist will add them for you."
+    },
+    {
+      "id": "notifications",
+      "image": "",
+      "title": "You’re all caught up",
+      "text": "Booking updates, reports and reminders will show up here."
+    }
+  ],
+  "user.support.phone": "",
+  "user.support.whatsapp": "",
+  "user.support.email": "",
+  "user.support.hours": "",
+  "user.about.text": "Lifeline 360 brings doctor consultation, medicines, nursing and caretakers, ambulance, lab tests and blood bank services together in one app, with membership, calling support and live tracking. Since 2026.",
+  "user.maintenance.image": ""
+}

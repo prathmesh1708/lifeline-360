@@ -49,7 +49,7 @@ export default function SettingsPage() {
   const canWrite = can('settings.write')
   const [data, setData] = useState(null)
   const [draft, setDraft] = useState({})
-  const [active, setActive] = useState('general')
+  const [active, setActive] = useState('')
   const [state, setState] = useState({ busy: false, ok: '', error: '', fieldErrors: {} })
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function SettingsPage() {
       .catch((err) => setState((s) => ({ ...s, error: err.message })))
   }, [])
 
-  const group = data?.groups.find((g) => g.key === active)
+  const group = data?.groups.find((g) => g.key === active) ?? data?.groups[0]
   const changedKeys = useMemo(
     () => (group && data ? group.fields.map((f) => f.key).filter((k) => JSON.stringify(draft[k]) !== JSON.stringify(data.values[k])) : []),
     [group, draft, data]
@@ -90,7 +90,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Controls for the website and every app. Changes apply without a new app release." />
+      <PageHeader title="Settings" description="How the platform works: services on or off, timers and languages. Pictures, texts and contact details are in Web settings and App settings." />
       <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="Setting groups" className="flex gap-1 overflow-x-auto lg:flex-col">
           {data.groups.map((g) => (
@@ -98,10 +98,10 @@ export default function SettingsPage() {
               key={g.key}
               type="button"
               onClick={() => pick(g.key)}
-              aria-current={active === g.key ? 'page' : undefined}
+              aria-current={group.key === g.key ? 'page' : undefined}
               className={cn(
                 'rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap',
-                active === g.key ? 'bg-brand-50 text-brand-700' : 'text-ink-600 hover:bg-ink-100'
+                group.key === g.key ? 'bg-brand-50 text-brand-700' : 'text-ink-600 hover:bg-ink-100'
               )}
             >
               {g.label}

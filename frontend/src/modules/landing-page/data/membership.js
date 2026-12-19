@@ -33,30 +33,6 @@ export const membershipPlans = [
   },
 ]
 
-/** Included with every plan. */
-export const membershipIncludes = [
-  {
-    icon: 'idCard',
-    title: 'Digital membership card',
-    text: 'Your card lives in the app, ready to show whenever you use a service.',
-  },
-  {
-    icon: 'sparkles',
-    title: 'Benefits in one view',
-    text: 'See every benefit attached to your plan and how to use it.',
-  },
-  {
-    icon: 'bellRing',
-    title: 'Validity & renewal reminders',
-    text: 'Know when your plan is valid until, with a reminder before it expires.',
-  },
-  {
-    icon: 'clipboardList',
-    title: 'Membership history',
-    text: 'Past plans, purchases and renewals, all in your account.',
-  },
-]
-
 /** Benefits being planned. Final list confirmed at launch. */
 export const membershipBenefits = [
   {

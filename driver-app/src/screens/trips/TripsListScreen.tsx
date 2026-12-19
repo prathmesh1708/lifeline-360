@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ambulance, Calendar, ChevronRight, CheckCircle2 } from 'lucide-react-native';
@@ -8,6 +8,9 @@ import T from '../../components/T';
 import { colors, radius } from '../../theme';
 import { useDriverStore } from '../../store/DriverStore';
 import { rupees } from '../../utils/format';
+import { useAppConfig } from '../../api/appConfig';
+import { emptyScreen } from '../../api/content';
+import { pictureSource } from '../../api/pictures';
 import DeliveriesListScreen from '../delivery/DeliveriesListScreen';
 
 /** Medicine delivery riders see their deliveries here; ambulance drivers their trips. */
@@ -20,6 +23,9 @@ function AmbulanceTripsListScreen() {
   const nav = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { trips } = useDriverStore();
+  useAppConfig();
+  const empty = emptyScreen('driver.ambulance.empty', 'trips');
+  const emptyPicture = pictureSource(empty.image);
   const [filter, setFilter] = useState<'All' | 'Today' | 'Week'>('All');
 
   const filteredTrips = trips.filter((t) => {
@@ -54,6 +60,23 @@ function AmbulanceTripsListScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16 }}>
+        {filteredTrips.length ? null : (
+          <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24, gap: 10 }}>
+            {emptyPicture ? (
+              <Image source={emptyPicture} style={{ width: 200, height: 140 }} resizeMode="contain" />
+            ) : (
+              <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.tealTint, alignItems: 'center', justifyContent: 'center' }}>
+                <Ambulance size={30} color={colors.teal} />
+              </View>
+            )}
+            <T w="bold" size={16} center>
+              {empty.title}
+            </T>
+            <T size={13} color={colors.muted} center lh={19}>
+              {empty.text}
+            </T>
+          </View>
+        )}
         {filteredTrips.map((item) => (
           <Pressable
             key={item.id}
