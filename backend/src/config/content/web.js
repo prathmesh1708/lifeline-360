@@ -1,8 +1,7 @@
-import { createRequire } from 'node:module'
+import lists from './webLists.js'
 import { ICON_ITEM, area, block, button, heading, image, lines, link, list, photo, select, sub, text, toggle } from './fields.js'
 
 /** Today's service pages, partner types and feature lists, as the starting values. */
-const lists = createRequire(import.meta.url)('./webLists.json')
 
 const setting = (key, label, type, value, extra = {}) => ({ key, label, type, default: value, public: true, ...extra })
 const storeLinks = (app, label) =>
