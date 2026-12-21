@@ -21,6 +21,8 @@ so the mark is scaled to 58% of the canvas, which keeps the petal tips inside it
 import os
 from PIL import Image, ImageChops, ImageDraw
 
+import utils.transport
+import utils.session
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'assets', 'brand', 'logo-full.png')
 RES = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'res')
